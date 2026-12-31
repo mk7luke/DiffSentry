@@ -5,6 +5,7 @@ import { FailoverProvider } from "./ai/failover.js";
 import { isAiTimeoutError } from "./ai/timeout.js";
 import { EMPTY_THREAD_SUMMARY, GitHubClient, REVIEW_STATUS_CONTEXT, type ReviewThreadSummary } from "./github.js";
 import { assessShipSignals, renderShipCheck, resolveDisplayVerdict, resolveReviewStatus, type CommitStatusLike, type ThreadGate } from "./ship-check.js";
+import { en, translatorFor } from "./i18n.js";
 import { loadRepoConfig, mergeWithDefaults, shouldReviewPR, isPathIncluded } from "./repo-config.js";
 import { WALKTHROUGH_MARKER, formatWalkthrough, formatWalkthroughInner, wrapWalkthroughCollapse, formatPRSummary } from "./walkthrough.js";
 import { parseCommand, formatHelpMessage, formatConfigMessage, formatUnknownCommandMessage } from "./commands.js";
@@ -621,9 +622,11 @@ export class Reviewer {
       logger.child({ owner, repo, pr: pullNumber }).warn({ err }, "Could not list PR commits for the addressed note");
       return undefined;
     }
+    // The push path has no repo config; the review pass left the language in state.
+    const t = translatorFor(state.language);
     return (fingerprint: string) => {
       const range = addressedCommitRange(findingShas[fingerprint], shas);
-      return range ? renderAddressedNote(range) : null;
+      return range ? renderAddressedNote(range, t) : null;
     };
   }
 
@@ -1080,7 +1083,12 @@ export class Reviewer {
       const response = await this.ai.chat(context, RELEASE_NOTES_PROMPT, repoConfig);
       await this.github.upsertComment(
         installationId, owner, repo, pullNumber,
-        renderAutoReleaseNotes({ notes: response, headSha, botName: this.config.botName }),
+        renderAutoReleaseNotes({
+          notes: response,
+          headSha,
+          botName: this.config.botName,
+          t: translatorFor(repoConfig.language),
+        }),
         AUTO_RELEASE_NOTES_MARKER,
       );
       log.info("Posted automatic release notes");
@@ -1330,6 +1338,7 @@ export class Reviewer {
       log.info("Loading repo configuration");
       const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
       const repoConfig = mergeWithDefaults(rawConfig);
+      const t = translatorFor(repoConfig.language);
 
       // Operator profile override (repo > global default) wins over the
       // .diffsentry.yaml profile. Applied onto repoConfig so it flows through
@@ -2040,6 +2049,9 @@ export class Reviewer {
                 confidence: f.confidence,
               },
               { path: f.path ?? "", line: 0, prLevel: true },
+              undefined,
+              undefined,
+              t,
             ),
           );
         }
@@ -2119,7 +2131,7 @@ export class Reviewer {
       // Append prior-discussions footer to each AI/safety/pattern finding
       if (priorByPath instanceof Map && priorByPath.size > 0) {
         for (const c of reviewResult.comments) {
-          const tail = renderPriorDiscussionsBlock(c.path, c.line, priorByPath as Map<string, any>);
+          const tail = renderPriorDiscussionsBlock(c.path, c.line, priorByPath as Map<string, any>, undefined, t);
           if (tail) c.body = c.body + tail;
         }
       }
@@ -2158,18 +2170,18 @@ export class Reviewer {
       // Post walkthrough comment
       if (walkthroughResult && walkthroughEnabled) {
         const walkthroughConfig = repoConfig.reviews?.walkthrough || {};
-        let inner = formatWalkthroughInner(walkthroughResult, walkthroughConfig);
+        let inner = formatWalkthroughInner(walkthroughResult, walkthroughConfig, t);
 
         // Insight blocks inside the walkthrough collapse. The risk *verdict*
         // is not one of them — it is rendered at top level below, outside the
         // collapse; only the factor table that justifies it belongs in here.
-        const riskFactors = renderRiskFactors(risk);
+        const riskFactors = renderRiskFactors(risk, t);
         if (riskFactors) inner += "\n\n" + riskFactors;
-        const covBlock = renderCoverageBlock(coverage);
+        const covBlock = renderCoverageBlock(coverage, t);
         if (covBlock) inner += "\n\n" + covBlock;
-        const calBlock = renderSeverityCalibrationBlock(calibration);
+        const calBlock = renderSeverityCalibrationBlock(calibration, t);
         if (calBlock) inner += "\n\n" + calBlock;
-        const depBlock = renderDepBlock(depDeltas);
+        const depBlock = renderDepBlock(depDeltas, t);
         if (depBlock) inner += "\n\n" + depBlock;
         // Warning-level drift is now surfaced as PR-level findings on the review
         // (see the fold above); render only the remaining info-level drift here
@@ -2192,12 +2204,12 @@ export class Reviewer {
         // renderer when CODEOWNERS isn't present.
         const combined = combineReviewers(blameReviewers, codeownersOwners, 5);
         const reviewersBlock = combined.length > 0
-          ? renderCombinedReviewers(combined)
-          : renderSuggestedReviewers(blameReviewers);
+          ? renderCombinedReviewers(combined, t)
+          : renderSuggestedReviewers(blameReviewers, t);
         if (reviewersBlock) inner += "\n\n" + reviewersBlock;
-        const deltaBlock = renderReviewerDeltaBlock(reviewerDeltas);
+        const deltaBlock = renderReviewerDeltaBlock(reviewerDeltas, t);
         if (deltaBlock) inner += "\n\n" + deltaBlock;
-        const confBlock = renderConfidenceAggregate(reviewResult);
+        const confBlock = renderConfidenceAggregate(reviewResult, t);
         if (confBlock) inner += "\n\n" + confBlock;
 
         // PR splitting heuristic
@@ -2214,16 +2226,16 @@ export class Reviewer {
             totalChangedLines: totalLines,
           })
         ) {
-          inner += "\n\n" + renderSplitSuggestion(cohorts);
+          inner += "\n\n" + renderSplitSuggestion(cohorts, t);
         }
 
         // Append related PRs and linked issues inside the walkthrough collapse
         if (relatedPRsSection) inner += relatedPRsSection;
         if (linkedIssues.length > 0) {
-          inner += "\n\n" + formatIssuesForWalkthrough(linkedIssues);
+          inner += "\n\n" + formatIssuesForWalkthrough(linkedIssues, t);
         }
 
-        const wrapped = wrapWalkthroughCollapse(inner, walkthroughConfig.collapse !== false);
+        const wrapped = wrapWalkthroughCollapse(inner, walkthroughConfig.collapse !== false, t);
 
         let walkthroughBody =
           WALKTHROUGH_MARKER + "\n" + WALKTHROUGH_START + "\n\n" + wrapped + "\n\n" + WALKTHROUGH_END;
@@ -2231,7 +2243,7 @@ export class Reviewer {
         // The merge-risk verdict, at top level and outside every <details>, so
         // the one judgement DiffSentry has about the whole PR is readable at
         // zero clicks. See renderRiskVerdict.
-        walkthroughBody += "\n\n" + renderRiskVerdict(risk, context.headSha);
+        walkthroughBody += "\n\n" + renderRiskVerdict(risk, context.headSha, t);
 
         // Pre-merge checks block as sibling <details>
         if (preMergeBlock) {
@@ -2262,6 +2274,7 @@ export class Reviewer {
         );
         const newState: WalkthroughState = {
           v: 1,
+          language: repoConfig.language,
           lastReviewedSha: context.headSha,
           fileShas: { ...(priorState?.fileShas ?? {}), ...currentFileShas },
           postedFingerprints,
@@ -2338,7 +2351,7 @@ export class Reviewer {
       // Inject summary into PR description
       if (walkthroughResult && summaryEnabled) {
         try {
-          const prSummary = formatPRSummary(walkthroughResult);
+          const prSummary = formatPRSummary(walkthroughResult, t);
           const written = await this.github.upsertSummaryInPRDescription(
             installationId, owner, repo, pullNumber, prSummary, signal,
           );
@@ -2495,7 +2508,7 @@ export class Reviewer {
       // longer hand-prepend it here, so the flag is the single source of truth
       // and the two can't drift out of sync.
       if (reviewResult.summaryIsFallback) {
-        reviewResult.summary = synthesizeReviewSummary(reviewResult, context);
+        reviewResult.summary = synthesizeReviewSummary(reviewResult, context, t);
       }
 
       // Compose CodeRabbit-style review body before submission
@@ -2519,11 +2532,11 @@ export class Reviewer {
           mode === "incremental" && priorState?.lastReviewedSha
             ? priorState.lastReviewedSha
             : undefined,
-        configUsed: hasYaml ? "`.diffsentry.yaml`" : "defaults",
+        configUsed: hasYaml ? "`.diffsentry.yaml`" : undefined,
         plan: undefined,
         botName: this.config.botName,
         walkthroughPosted: walkthroughEnabled,
-      });
+      }, t);
 
       if (reviewResult.servedBy === "backup") {
         reviewResult.summary +=
@@ -2659,6 +2672,7 @@ export class Reviewer {
           repo,
           botName: this.config.botName,
           riskHistory: (priorState?.riskHistory ?? []).concat(risk.score).slice(-20),
+          t,
         });
         await this.github.upsertComment(installationId, owner, repo, pullNumber, stickyBody, STICKY_MARKER, signal);
       } catch (err) {
@@ -2874,11 +2888,12 @@ export class Reviewer {
 
           const walkthroughResult = await this.ai.generateWalkthrough(context, repoConfig);
           const walkthroughConfig = repoConfig.reviews?.walkthrough || {};
+          const t = translatorFor(repoConfig.language);
           const walkthroughBody =
-            WALKTHROUGH_MARKER + "\n" + formatWalkthrough(walkthroughResult, walkthroughConfig);
+            WALKTHROUGH_MARKER + "\n" + formatWalkthrough(walkthroughResult, walkthroughConfig, t);
           await this.github.upsertComment(installationId, owner, repo, pullNumber, walkthroughBody, WALKTHROUGH_MARKER);
 
-          const prSummary = formatPRSummary(walkthroughResult);
+          const prSummary = formatPRSummary(walkthroughResult, t);
           await this.github.upsertSummaryInPRDescription(installationId, owner, repo, pullNumber, prSummary);
           break;
         }
@@ -3067,7 +3082,8 @@ Only include sections that have entries. Each bullet is one short past-tense sen
               octokit, owner, repo, thisPrNumber: pullNumber, otherPrNumber: targetNum,
             });
             await reply(
-              renderDiffPRReply(pullNumber, result, this.config.botName),
+              // No repo config is loaded for this command, so it stays English.
+              renderDiffPRReply(pullNumber, result, this.config.botName, en),
             );
           } catch (err: any) {
             await reply(

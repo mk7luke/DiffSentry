@@ -107,6 +107,22 @@ describe("replaceState", () => {
 });
 
 describe("autoResolveOnPush", () => {
+  it("draws the addressed note in the language the last review left in state", async () => {
+    const i18n = await import("../../src/i18n.js");
+    const translatorFor = vi.spyOn(i18n, "translatorFor");
+    const { reviewer, notes } = reviewerWith({
+      fingerprints: ["aaa"],
+      commits: ["1111111aaaa", "2222222bbbb"],
+      comment: { id: 9, body: walkthroughBody({ language: "Spanish", findingShas: { aaa: "1111111aaaa" } }) },
+    });
+
+    await reviewer.autoResolveOnPush(1, "o", "r", 7);
+
+    expect(translatorFor).toHaveBeenCalledWith("Spanish");
+    expect(notes).toEqual(["✅ Addressed in commit 2222222"]);
+    translatorFor.mockRestore();
+  });
+
   it("drops the resolved threads' fingerprints from the walkthrough comment", async () => {
     const { reviewer, upsertComment } = reviewerWith({
       fingerprints: ["aaa", "ccc"],

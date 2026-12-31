@@ -1,8 +1,317 @@
 {
+  "common": {
+    "listSeparator": ", "
+  },
+  "severity": {
+    "critical": "Critical",
+    "major": "Major",
+    "minor": "Minor",
+    "trivial": "Trivial",
+    "unrated": "Unrated"
+  },
+  "severityInline": {
+    "critical": "critical",
+    "major": "major",
+    "minor": "minor",
+    "trivial": "trivial"
+  },
   "walkthrough": {
     "section": "## Walkthrough\n\n{{summary}}",
+    "collapse": "<details>\n<summary>📝 Walkthrough</summary>\n\n{{inner}}\n\n</details>",
     "changesHeading": "### Changes",
     "changedFiles_one": "Changed files ({{count}})",
-    "changedFiles_other": "Changed files ({{count}})"
+    "changedFiles_other": "Changed files ({{count}})",
+    "cohortTableHeader": "|Layer / File(s)|Summary|\n|---|---|",
+    "fileTableHeader": "| File | Status | Summary |\n|------|--------|---------|",
+    "sequenceDiagrams": "### Sequence Diagram(s)",
+    "changeType": "**Change:** {{type}}",
+    "changeTypes": {
+      "bug_fix": "Bug fix",
+      "feature": "Feature",
+      "other": "Other"
+    },
+    "effort_one": "**Estimated code review effort:** 🎯 {{level}} ({{word}}) | ⏱️ ~{{count}} minutes",
+    "effort_other": "**Estimated code review effort:** 🎯 {{level}} ({{word}}) | ⏱️ ~{{count}} minutes",
+    "effortWords": {
+      "trivial": "Trivial",
+      "simple": "Simple",
+      "moderate": "Moderate",
+      "complex": "Complex",
+      "veryComplex": "Very Complex"
+    },
+    "suggestedLabels": "**Suggested labels:** {{labels}}",
+    "poem": "**Poem**\n\n{{poem}}",
+    "prSummaryHeading": "## Summary",
+    "prSummaryTableHeader": "### Changes\n| File | Changes |\n|------|---------|",
+    "fallbackSummary": "Walkthrough generated."
+  },
+  "reviewers": {
+    "suggested": "**Suggested reviewers:** {{names}}",
+    "team": "@{{login}} (team)",
+    "touchedAcross": "@{{login}} ({{lines}} touched line(s) across {{files}} file(s))",
+    "touched_one": "{{count}} touched line(s)",
+    "touched_other": "{{count}} touched line(s)",
+    "owns_one": "owns {{count}} file(s)",
+    "owns_other": "owns {{count}} file(s)"
+  },
+  "comment": {
+    "type": {
+      "issue": "Potential issue",
+      "suggestion": "Refactor suggestion",
+      "nitpick": "Nitpick",
+      "documentation": "Documentation",
+      "security": "Security"
+    },
+    "category": {
+      "functional_correctness": "Functional Correctness",
+      "stability_availability": "Stability & Availability",
+      "security_privacy": "Security & Privacy",
+      "data_integrity": "Data Integrity & Integration",
+      "performance_scalability": "Performance & Scalability",
+      "maintainability": "Maintainability & Code Quality"
+    },
+    "effort": {
+      "quick_win": "Quick win",
+      "heavy_lift": "Heavy lift",
+      "low_value": "Low value"
+    },
+    "confidence": {
+      "medium": "🤔 _Medium confidence_ — verify against intent before acting.",
+      "low": "🤔 _Low confidence_ — flagging as a hypothesis; may not apply."
+    },
+    "proposedFix": "🔧 Proposed fix",
+    "suggestedFix": "♻️ Suggested fix",
+    "committableSummary": "📝 Committable suggestion",
+    "committableCaveat": "> ‼️ **IMPORTANT**\n> Review this before committing. Confirm that it replaces the highlighted line exactly, drops no lines, and indents correctly. Test the result.",
+    "aiPromptSummary": "🤖 Prompt for AI Agents",
+    "learningsSummary": "🧠 Learnings used",
+    "learning": {
+      "author": "Learnt from: {{author}}",
+      "repo": "Repo: {{repo}}",
+      "pr": "PR: {{number}}",
+      "file": "File: {{file}}",
+      "timestamp": "Timestamp: {{timestamp}}",
+      "content": "Learning: {{content}}"
+    }
+  },
+  "reviewSummary": {
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "findings_one": "{{count}} finding",
+    "findings_other": "{{count}} findings",
+    "safe": "Reviewed {{files}}. No concerns surfaced — the change looks safe to merge.",
+    "nothing": "Reviewed {{files}}. No actionable findings — see the walkthrough above for an overview of what changed.",
+    "headline": "Reviewed {{files}} and surfaced {{findings}}.",
+    "headlineWithSeverities": "Reviewed {{files}} and surfaced {{findings}} ({{severities}}).",
+    "severities": {
+      "critical_one": "{{count}} critical",
+      "critical_other": "{{count}} critical",
+      "major_one": "{{count}} major",
+      "major_other": "{{count}} major",
+      "minor_one": "{{count}} minor",
+      "minor_other": "{{count}} minor",
+      "trivial_one": "{{count}} trivial",
+      "trivial_other": "{{count}} trivial"
+    },
+    "types": {
+      "security_one": "{{count}} security",
+      "security_other": "{{count}} security",
+      "issue_one": "{{count}} issue",
+      "issue_other": "{{count}} issues",
+      "suggestion_one": "{{count}} suggestion",
+      "suggestion_other": "{{count}} suggestions",
+      "nitpick_one": "{{count}} nitpick",
+      "nitpick_other": "{{count}} nitpicks",
+      "documentation_one": "{{count}} doc note",
+      "documentation_other": "{{count}} doc notes"
+    },
+    "breakdown": "Breakdown: {{types}}.",
+    "seeInline": "See inline comments for details."
+  },
+  "reviewBody": {
+    "parseFailed": "> [!CAUTION]\n> **DiffSentry could not complete this review.** The AI returned a response that couldn't be parsed, so AI-generated inline comments are missing from this pass. Built-in safety and pattern checks still ran and are reflected below.\n>\n> This is usually transient — most often a reasoning model exhausting its token budget on hidden reasoning before emitting any output (server logs show `finishReason: \"length\"` with a high `reasoningTokens` count).\n>\n> DiffSentry will retry this review automatically; you can also re-run it now with `@{{botName}} review`.",
+    "actionable_one": "**Actionable comments posted: {{count}}**",
+    "actionable_other": "**Actionable comments posted: {{count}}**",
+    "nitpickEntry": "`Line {{line}}`: **{{title}}**",
+    "prLevelHeading_one": "### 🔎 Issues not tied to a specific line ({{count}})",
+    "prLevelHeading_other": "### 🔎 Issues not tied to a specific line ({{count}})",
+    "prLevelNote": "<sub>These findings concern the change as a whole (for example, the diff versus the PR description) and can't be attached to a single changed line.</sub>",
+    "uncertainSummary_one": "🤔 Lower-confidence observations about the change as a whole ({{count}})",
+    "uncertainSummary_other": "🤔 Lower-confidence observations about the change as a whole ({{count}})",
+    "uncertainNote": "<sub>DiffSentry is unsure about these — they depend on intent it can't verify from the diff. Worth a glance, not a blocker.</sub>",
+    "nitpicksSummary_one": "🧹 Nitpick comments ({{count}})",
+    "nitpicksSummary_other": "🧹 Nitpick comments ({{count}})",
+    "otherSummary_one": "🟡 Other comments ({{count}})",
+    "otherSummary_other": "🟡 Other comments ({{count}})",
+    "quietNote": "> [!NOTE]\n> Quiet mode is enabled, so only the most important comments were posted inline. Other review comments are grouped below.",
+    "outsideIntro": "> [!CAUTION]\n> Some comments are outside the diff and can't be posted inline due to GitHub limitations.",
+    "outsideHeading_one": "> **⚠️ Outside diff range comments ({{count}})**",
+    "outsideHeading_other": "> **⚠️ Outside diff range comments ({{count}})**",
+    "outsideOutro": "> Each is posted as a file-scoped review thread you can reply to and resolve.",
+    "bulkPromptSummary": "🤖 Prompt for all review comments with AI agents",
+    "autofixSummary": "🪄 Autofix (Beta)",
+    "autofixIntro": "Fix all unresolved DiffSentry comments on this PR:",
+    "autofixBranch": "Push a commit to this branch (recommended)",
+    "autofixStacked": "Create a new PR with the fixes",
+    "infoSummary": "ℹ️ Review info",
+    "runConfigSummary": "⚙️ Run configuration",
+    "commitsSummary": "📥 Commits",
+    "configUsed": "**Configuration used**: {{config}}",
+    "defaults": "defaults",
+    "profile": "**Review profile**: {{profile}}",
+    "plan": "**Plan**: {{plan}}",
+    "runId": "**Run ID**: `{{runId}}`",
+    "incrementalCommits": "Reviewing files that changed from {{from}} to {{to}}. Previously-reviewed commits are not re-reviewed.",
+    "baseCommits": "Reviewing files that changed from the base of the PR and between {{from}} and {{to}}.",
+    "headCommits": "Reviewing files at {{head}} (base SHA unavailable).",
+    "excludedBy": "* `{{path}}` is excluded by `{{reason}}`",
+    "filesIgnored_one": "⛔ Files ignored due to path filters ({{count}})",
+    "filesIgnored_other": "⛔ Files ignored due to path filters ({{count}})",
+    "filesProcessed_one": "📒 Files selected for processing ({{count}})",
+    "filesProcessed_other": "📒 Files selected for processing ({{count}})",
+    "filesNoChanges_one": "💤 Files with no reviewable changes ({{count}})",
+    "filesNoChanges_other": "💤 Files with no reviewable changes ({{count}})",
+    "filesTrivial_one": "✅ Files skipped from review due to trivial changes ({{count}})",
+    "filesTrivial_other": "✅ Files skipped from review due to trivial changes ({{count}})",
+    "filesSimilar_one": "🚧 Files skipped from review as they are similar to previous changes ({{count}})",
+    "filesSimilar_other": "🚧 Files skipped from review as they are similar to previous changes ({{count}})",
+    "filesTruncated_one": "✂️ Files with diffs truncated to fit the review size budget ({{count}})",
+    "filesTruncated_other": "✂️ Files with diffs truncated to fit the review size budget ({{count}})",
+    "filesTooLarge_one": "🪓 Files skipped from review due to size (not sent to the model) ({{count}})",
+    "filesTooLarge_other": "🪓 Files skipped from review due to size (not sent to the model) ({{count}})"
+  },
+  "sticky": {
+    "heading": "# 📌 Status — last updated {{commit}}",
+    "changesRequested": "🔴 **Changes requested**",
+    "approved": "🟢 **Approved**",
+    "commentsOnly": "🟡 **Comments only**",
+    "pending": "⚪ **Pending review**",
+    "reason": "<sub>Reflects the PR's open threads, not just the latest pass: {{reason}}.</sub>",
+    "risk": "| **Risk score** | {{score}}/100 ({{level}}) {{sparkline}} |",
+    "unresolved_one": "| **Unresolved threads** | {{count}} |",
+    "unresolved_other": "| **Unresolved threads** | {{count}} |",
+    "unresolvedBlocking_one": "| **Unresolved threads** | {{count}} ({{blocking}} blocking) |",
+    "unresolvedBlocking_other": "| **Unresolved threads** | {{count}} ({{blocking}} blocking) |",
+    "failing_one": "| **Failing checks** | {{count}} |",
+    "failing_other": "| **Failing checks** | {{count}} |",
+    "pendingChecks_one": "| **Pending checks** | {{count}} |",
+    "pendingChecks_other": "| **Pending checks** | {{count}} |",
+    "reviewed_one": "| **Files reviewed** | {{count}} |",
+    "reviewed_other": "| **Files reviewed** | {{count}} |",
+    "reviewedSkipped_one": "| **Files reviewed** | {{count}} ({{skipped}} skipped) |",
+    "reviewedSkipped_other": "| **Files reviewed** | {{count}} ({{skipped}} skipped) |",
+    "updated": "| **Updated** | <code>{{time}}</code> |",
+    "footer": "<sub>Live-updated by DiffSentry on every push. Use `@{{botName}} ship` for a verdict, `@{{botName}} timeline` for full history.</sub>"
+  },
+  "risk": {
+    "levels": {
+      "low": "Low",
+      "moderate": "Moderate",
+      "elevated": "Elevated",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "factors": {
+      "criticalFindings": {
+        "label": "Critical findings",
+        "detail_one": "{{count}} critical issue flagged",
+        "detail_other": "{{count}} critical issues flagged"
+      },
+      "majorFindings": {
+        "label": "Major findings",
+        "detail_one": "{{count}} major issue flagged",
+        "detail_other": "{{count}} major issues flagged"
+      },
+      "highRiskPaths": {
+        "label": "High-risk paths touched"
+      },
+      "largeChange": {
+        "label": "Large change"
+      },
+      "moderateChange": {
+        "label": "Moderate change"
+      },
+      "linesChanged": "{{lines}} lines changed across {{files}} files",
+      "effort": {
+        "label": "High review effort",
+        "detail": "Effort estimate {{estimate}}/5"
+      },
+      "noTests": {
+        "label": "No new tests",
+        "detail": "Production code added/changed without accompanying tests"
+      }
+    },
+    "verdict": "**Merge Risk:** _{{badge}}_ · {{score}}/100",
+    "verdictUpTo": "**Merge Risk:** _{{badge}}_ · {{score}}/100 · up to `{{sha}}`",
+    "none": "No elevated risk signals detected.",
+    "drivenByOne": "Driven by {{first}}. Full breakdown in the walkthrough.",
+    "drivenByTwo": "Driven by {{first}} and {{second}}. Full breakdown in the walkthrough.",
+    "drivenByThree": "Driven by {{first}}, {{second}} and {{third}}. Full breakdown in the walkthrough.",
+    "drivenByMore_one": "Driven by {{first}}, {{second}} and {{third}}, and {{count}} more factor. Full breakdown in the walkthrough.",
+    "drivenByMore_other": "Driven by {{first}}, {{second}} and {{third}}, and {{count}} more factors. Full breakdown in the walkthrough.",
+    "breakdownHeading": "**Risk factors** — {{score}}/100, {{badge}}",
+    "tableHeader": "| Factor | Weight | Detail |\n|---|---|---|"
+  },
+  "coverage": {
+    "heading": "**Test coverage signal**",
+    "untested_one": "{{count}} line(s) of production code added with no test changes.",
+    "untested_other": "{{count}} line(s) of production code added with no test changes.",
+    "ratio": "{{prod}} prod / {{test}} test lines added.",
+    "noProduction": "No production code changes.",
+    "tableHeader": "| Source files changed | Test files changed | Source lines + | Test lines + |\n|---|---|---|---|"
+  },
+  "calibration": {
+    "heading": "**⚖️ Severity calibration**",
+    "intro": "Some findings were re-weighted by **blast radius** (fan-in) and **test coverage** so severity reflects real risk, not just finding type:",
+    "tableHeader": "| Finding | Change | Why |\n|---|---|---|",
+    "highFanIn_one": "high fan-in ({{count}})",
+    "highFanIn_other": "high fan-in ({{count}})",
+    "riskPath": "high-risk path",
+    "wellTested": "well-tested path",
+    "confidenceLowered_one": "Confidence was lowered for {{count}} well-tested finding.",
+    "confidenceLowered_other": "Confidence was lowered for {{count}} well-tested findings."
+  },
+  "confidenceBreakdown_one": "**📊 Confidence breakdown**\n\n{{count}} finding — 🟢 {{high}} high · 🟡 {{medium}} medium · 🔴 {{low}} low. Treat the medium / low ones as hypotheses to verify.",
+  "confidenceBreakdown_other": "**📊 Confidence breakdown**\n\n{{count}} findings — 🟢 {{high}} high · 🟡 {{medium}} medium · 🔴 {{low}} low. Treat the medium / low ones as hypotheses to verify.",
+  "reviewerDelta": {
+    "heading": "**🔁 Changes since last reviewed**",
+    "entry_one": "- @{{reviewer}}: {{count}} file(s) changed since their last review",
+    "entry_other": "- @{{reviewer}}: {{count}} file(s) changed since their last review",
+    "more_one": "  - _…and {{count}} more_",
+    "more_other": "  - _…and {{count}} more_"
+  },
+  "split": {
+    "heading": "**💡 Suggested PR split**",
+    "intro": "This change spans several distinct cohorts. Splitting it into smaller PRs would make review faster and lower the chance of regressions slipping through. A natural split:",
+    "footer": "<sub>Heuristic suggestion — feel free to ignore if the cohorts truly belong together.</sub>"
+  },
+  "dependencies": {
+    "heading": "**📦 Dependency changes**",
+    "added": "**Added**",
+    "removed": "**Removed**",
+    "changed": "**Version changed**",
+    "unpinned": "(unpinned)",
+    "footer": "<sub>Verify the new versions don't introduce breaking changes or known CVEs. Pinned versions are recommended for production.</sub>"
+  },
+  "linkedIssues": "**Linked issues**\n\n{{bullets}}",
+  "priorDiscussions": "🧠 Prior discussions on this file",
+  "diffPr": {
+    "heading": "# 🔀 Diff vs #{{number}} (this PR)",
+    "comparing": "Comparing against [#{{title}}]({{url}}).",
+    "tableHeader": "| | This PR | Other PR | Overlap |\n|---|---|---|---|",
+    "filesRow": "| Files | {{thisCount}} | {{otherCount}} | **{{overlap}}** |",
+    "noOverlap": "✅ No file overlap — these PRs touch disjoint areas.",
+    "overlap": "⚠️ **Overlapping files** — both PRs modify these. Watch for merge conflicts and racy intent.",
+    "more_one": "- _…and {{count}} more_",
+    "more_other": "- _…and {{count}} more_",
+    "rerun": "<sub>Re-run with `@{{botName}} diff <PR-number>`.</sub>"
+  },
+  "addressed": {
+    "single": "✅ Addressed in commit {{commit}}",
+    "range": "✅ Addressed in commits {{from}} to {{to}}"
+  },
+  "releaseNotes": {
+    "heading": "# Release Notes",
+    "footer": "<sub>Drafted automatically once the review of `{{sha}}` came back green, every check passed and every review thread was resolved, and rewritten in place on later commits. Re-run by hand with `@{{botName}} release-notes`, or set `release_notes.auto: false` in `.diffsentry.yaml` to stop.</sub>"
   }
 }

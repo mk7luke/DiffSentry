@@ -6,6 +6,7 @@ import type {
   ReviewResult,
   SeverityCalibrationConfig,
 } from "./types.js";
+import { en, type Translator } from "./i18n.js";
 
 // ─── Risk score ─────────────────────────────────────────────────
 
@@ -24,7 +25,13 @@ export function isHighRiskFile(path: string): boolean {
   return HIGH_RISK_PATTERNS.some((re) => re.test(path));
 }
 
-export type RiskFactor = { label: string; weight: number; detail: string };
+export type RiskFactor = {
+  /** English, as is `detail`: this is the data. `text` redraws both in another language. */
+  label: string;
+  weight: number;
+  detail: string;
+  text?: (t: Translator) => { label: string; detail: string };
+};
 
 export type RiskAssessment = {
   score: number; // 0-100
@@ -39,6 +46,8 @@ export function assessRisk(opts: {
   hasNewTests: boolean;
 }): RiskAssessment {
   const factors: RiskFactor[] = [];
+  const add = (weight: number, text: NonNullable<RiskFactor["text"]>) =>
+    factors.push({ ...text(en), weight, text });
 
   const totalChangedLines = opts.files.reduce((sum, f) => sum + f.additions + f.deletions, 0);
   const fileCount = opts.files.length;
@@ -47,52 +56,45 @@ export function assessRisk(opts: {
   const majorFindings = opts.review.comments.filter((c) => c.severity === "major").length;
 
   if (criticalFindings > 0) {
-    factors.push({
-      label: "Critical findings",
-      weight: Math.min(40, criticalFindings * 20),
-      detail: `${criticalFindings} critical issue${criticalFindings === 1 ? "" : "s"} flagged`,
-    });
+    add(Math.min(40, criticalFindings * 20), (t) => ({
+      label: t("risk.factors.criticalFindings.label"),
+      detail: t("risk.factors.criticalFindings.detail", { count: criticalFindings }),
+    }));
   }
   if (majorFindings > 0) {
-    factors.push({
-      label: "Major findings",
-      weight: Math.min(20, majorFindings * 5),
-      detail: `${majorFindings} major issue${majorFindings === 1 ? "" : "s"} flagged`,
-    });
+    add(Math.min(20, majorFindings * 5), (t) => ({
+      label: t("risk.factors.majorFindings.label"),
+      detail: t("risk.factors.majorFindings.detail", { count: majorFindings }),
+    }));
   }
   if (highRiskFiles.length > 0) {
-    factors.push({
-      label: "High-risk paths touched",
-      weight: Math.min(20, highRiskFiles.length * 7),
+    add(Math.min(20, highRiskFiles.length * 7), (t) => ({
+      label: t("risk.factors.highRiskPaths.label"),
       detail: highRiskFiles.map((f) => `\`${f.filename}\``).join(", "),
-    });
+    }));
   }
+  const linesChanged = (t: Translator) =>
+    t("risk.factors.linesChanged", { lines: totalChangedLines, files: fileCount });
   if (totalChangedLines >= 500) {
-    factors.push({
-      label: "Large change",
-      weight: Math.min(15, Math.round(totalChangedLines / 200)),
-      detail: `${totalChangedLines} lines changed across ${fileCount} files`,
-    });
+    add(Math.min(15, Math.round(totalChangedLines / 200)), (t) => ({
+      label: t("risk.factors.largeChange.label"),
+      detail: linesChanged(t),
+    }));
   } else if (totalChangedLines >= 200) {
-    factors.push({
-      label: "Moderate change",
-      weight: 5,
-      detail: `${totalChangedLines} lines changed across ${fileCount} files`,
-    });
+    add(5, (t) => ({ label: t("risk.factors.moderateChange.label"), detail: linesChanged(t) }));
   }
-  if (opts.effortEstimate && opts.effortEstimate >= 4) {
-    factors.push({
-      label: "High review effort",
-      weight: opts.effortEstimate === 5 ? 10 : 5,
-      detail: `Effort estimate ${opts.effortEstimate}/5`,
-    });
+  const effort = opts.effortEstimate;
+  if (effort && effort >= 4) {
+    add(effort === 5 ? 10 : 5, (t) => ({
+      label: t("risk.factors.effort.label"),
+      detail: t("risk.factors.effort.detail", { estimate: effort }),
+    }));
   }
   if (!opts.hasNewTests && opts.files.some((f) => isProductionFile(f.filename) && f.additions > 5)) {
-    factors.push({
-      label: "No new tests",
-      weight: 10,
-      detail: "Production code added/changed without accompanying tests",
-    });
+    add(10, (t) => ({
+      label: t("risk.factors.noTests.label"),
+      detail: t("risk.factors.noTests.detail"),
+    }));
   }
 
   const score = Math.min(100, factors.reduce((sum, f) => sum + f.weight, 0));
@@ -108,13 +110,18 @@ function riskLevel(score: number): RiskAssessment["level"] {
   return "low";
 }
 
-const RISK_BADGE: Record<RiskAssessment["level"], string> = {
-  low: "🟢 Low",
-  moderate: "🟡 Moderate",
-  elevated: "🟠 Elevated",
-  high: "🔴 High",
-  critical: "🚨 Critical",
+const RISK_ICON: Record<RiskAssessment["level"], string> = {
+  low: "🟢",
+  moderate: "🟡",
+  elevated: "🟠",
+  high: "🔴",
+  critical: "🚨",
 };
+
+const riskBadge = (t: Translator, level: RiskAssessment["level"]) =>
+  `${RISK_ICON[level]} ${t(`risk.levels.${level}`)}`;
+
+const factorText = (t: Translator, f: RiskFactor) => f.text?.(t) ?? f;
 
 /** Markers bracketing the top-level verdict, so a later pass can find and
  *  replace it without re-rendering the walkthrough it sits under. Named after
@@ -144,31 +151,33 @@ export const RISK_VERDICT_END = "<!-- final_review_risk_end -->";
  * score sitting next to it, and a walkthrough must still render when the model
  * call fails.
  */
-export function renderRiskVerdict(risk: RiskAssessment, headSha?: string): string {
-  const sha = headSha ? ` · up to \`${headSha.slice(0, 7)}\`` : "";
+export function renderRiskVerdict(risk: RiskAssessment, headSha?: string, t: Translator = en): string {
+  const values = { badge: riskBadge(t, risk.level), score: risk.score };
   const lines: string[] = [
     RISK_VERDICT_START,
-    `**Merge Risk:** _${RISK_BADGE[risk.level]}_ · ${risk.score}/100${sha}`,
+    headSha ? t("risk.verdictUpTo", { ...values, sha: headSha.slice(0, 7) }) : t("risk.verdict", values),
     "",
-    riskRationale(risk),
+    riskRationale(risk, t),
     RISK_VERDICT_END,
   ];
   return lines.join("\n");
 }
 
 /** Prose for the top three factors by weight, naming how many were left out. */
-function riskRationale(risk: RiskAssessment): string {
-  if (risk.factors.length === 0) return "No elevated risk signals detected.";
+function riskRationale(risk: RiskAssessment, t: Translator): string {
+  if (risk.factors.length === 0) return t("risk.none");
 
   // Stable sort (V8 guarantees it), so equal weights keep assessRisk's own
   // order — findings first, then paths, size, effort, tests.
   const ranked = [...risk.factors].sort((a, b) => b.weight - a.weight);
-  const top = ranked.slice(0, 3).map((f) => `${f.label} (+${f.weight})`);
-  const named =
-    top.length === 1 ? top[0] : `${top.slice(0, -1).join(", ")} and ${top[top.length - 1]}`;
-  const rest = ranked.length - top.length;
-  const more = rest > 0 ? `, and ${rest} more factor${rest === 1 ? "" : "s"}` : "";
-  return `Driven by ${named}${more}. Full breakdown in the walkthrough.`;
+  const [first, second, third] = ranked
+    .slice(0, 3)
+    .map((f) => `${factorText(t, f).label} (+${f.weight})`);
+  const rest = ranked.length - 3;
+  if (rest > 0) return t("risk.drivenByMore", { first, second, third, count: rest });
+  if (third) return t("risk.drivenByThree", { first, second, third });
+  if (second) return t("risk.drivenByTwo", { first, second });
+  return t("risk.drivenByOne", { first });
 }
 
 /**
@@ -176,15 +185,15 @@ function riskRationale(risk: RiskAssessment): string {
  * Empty when there is nothing to break down — the verdict line already said
  * "No elevated risk signals detected." and a table of nothing repeats it.
  */
-export function renderRiskFactors(risk: RiskAssessment): string {
+export function renderRiskFactors(risk: RiskAssessment, t: Translator = en): string {
   if (risk.factors.length === 0) return "";
   const lines: string[] = [];
-  lines.push(`**Risk factors** — ${risk.score}/100, ${RISK_BADGE[risk.level]}`);
+  lines.push(t("risk.breakdownHeading", { score: risk.score, badge: riskBadge(t, risk.level) }));
   lines.push("");
-  lines.push("| Factor | Weight | Detail |");
-  lines.push("|---|---|---|");
+  lines.push(t("risk.tableHeader"));
   for (const f of risk.factors) {
-    lines.push(`| ${f.label} | +${f.weight} | ${f.detail} |`);
+    const { label, detail } = factorText(t, f);
+    lines.push(`| ${label} | +${f.weight} | ${detail} |`);
   }
   return lines.join("\n");
 }
@@ -211,7 +220,9 @@ export type CoverageSignal = {
   testFiles: number;
   testAdditions: number;
   flag: "ok" | "warn" | "missing";
+  /** English; `detailText` redraws it in another language. */
   detail: string;
+  detailText?: (t: Translator) => string;
 };
 
 export function assessCoverage(files: FileChange[]): CoverageSignal {
@@ -223,28 +234,28 @@ export function assessCoverage(files: FileChange[]): CoverageSignal {
   const testAdditions = tests.reduce((s, f) => s + f.additions, 0);
 
   let flag: CoverageSignal["flag"] = "ok";
-  let detail = "";
+  let detailText: CoverageSignal["detailText"];
   if (productionAdditions > 0 && testAdditions === 0) {
     flag = productionAdditions > 30 ? "missing" : "warn";
-    detail = `${productionAdditions} line(s) of production code added with no test changes.`;
+    detailText = (t) => t("coverage.untested", { count: productionAdditions });
   } else if (productionAdditions > 0 && testAdditions > 0) {
-    detail = `${productionAdditions} prod / ${testAdditions} test lines added.`;
+    detailText = (t) => t("coverage.ratio", { prod: productionAdditions, test: testAdditions });
   } else if (productionAdditions === 0) {
-    detail = "No production code changes.";
+    detailText = (t) => t("coverage.noProduction");
   }
-  return { productionFiles, productionAdditions, testFiles, testAdditions, flag, detail };
+  const detail = detailText?.(en) ?? "";
+  return { productionFiles, productionAdditions, testFiles, testAdditions, flag, detail, detailText };
 }
 
-export function renderCoverageBlock(c: CoverageSignal): string {
+export function renderCoverageBlock(c: CoverageSignal, t: Translator = en): string {
   if (c.productionFiles === 0 && c.testFiles === 0) return "";
   const icon = c.flag === "missing" ? "🔴" : c.flag === "warn" ? "🟡" : "🟢";
   const lines: string[] = [];
-  lines.push(`**Test coverage signal**`);
+  lines.push(t("coverage.heading"));
   lines.push("");
-  lines.push(`${icon} ${c.detail}`);
+  lines.push(`${icon} ${c.detailText?.(t) ?? c.detail}`);
   lines.push("");
-  lines.push(`| Source files changed | Test files changed | Source lines + | Test lines + |`);
-  lines.push(`|---|---|---|---|`);
+  lines.push(t("coverage.tableHeader"));
   lines.push(`| ${c.productionFiles} | ${c.testFiles} | ${c.productionAdditions} | ${c.testAdditions} |`);
   return lines.join("\n");
 }
@@ -442,7 +453,9 @@ export interface SeverityAdjustment {
   title?: string;
   from: CommentSeverity;
   to: CommentSeverity;
+  /** English; `reasonText` redraws them in another language. */
   reasons: string[];
+  reasonText?: (t: Translator) => string[];
 }
 
 export interface CalibrationResult {
@@ -484,18 +497,18 @@ export function calibrateSeverities(opts: {
   for (const c of opts.comments) {
     if (!c.severity) continue;
     const key = normPath(c.path);
-    const reasons: string[] = [];
+    const why: Array<(t: Translator) => string> = [];
 
     // ── escalation (applies to every finding source) ──
     let up = 0;
     const fileFanIn = fanIn[key] ?? 0;
     if (w.escalateHighFanIn > 0 && fileFanIn >= w.highFanInThreshold) {
       up += w.escalateHighFanIn;
-      reasons.push(`high fan-in (${fileFanIn})`);
+      why.push((t) => t("calibration.highFanIn", { count: fileFanIn }));
     }
     if (w.escalateRiskPath > 0 && isHighRiskFile(c.path)) {
       up += w.escalateRiskPath;
-      reasons.push("high-risk path");
+      why.push((t) => t("calibration.riskPath"));
     }
     up = Math.min(up, w.maxEscalation);
 
@@ -507,7 +520,7 @@ export function calibrateSeverities(opts: {
     const wellTested = tested.has(key) && !deterministic && !isSecurity;
     if (wellTested && w.deescalateWellTested > 0) {
       down += w.deescalateWellTested;
-      reasons.push("well-tested path");
+      why.push((t) => t("calibration.wellTested"));
     }
 
     const net = up - down;
@@ -527,39 +540,36 @@ export function calibrateSeverities(opts: {
     if (net === 0) continue;
     const to = shiftSeverity(c.severity, net);
     if (to === c.severity) continue;
-    adjustments.push({ path: c.path, line: c.line, title: c.title, from: c.severity, to, reasons });
+    const reasonText = (t: Translator) => why.map((reason) => reason(t));
+    adjustments.push({ path: c.path, line: c.line, title: c.title, from: c.severity, to, reasons: reasonText(en), reasonText });
     c.severity = to;
   }
 
   return { adjustments, confidenceLowered };
 }
 
-export function renderSeverityCalibrationBlock(result: CalibrationResult): string {
+export function renderSeverityCalibrationBlock(result: CalibrationResult, t: Translator = en): string {
   // Render whenever calibration mutated anything — severity adjustments OR a
   // confidence-only downgrade — so the walkthrough always explains changes the
   // pass made (matching the logging path in reviewer.ts).
   if (result.adjustments.length === 0 && result.confidenceLowered === 0) return "";
   const arrow = (a: SeverityAdjustment) => (SEVERITY_ORDER.indexOf(a.to) > SEVERITY_ORDER.indexOf(a.from) ? "⬆️" : "⬇️");
   const lines: string[] = [];
-  lines.push("**⚖️ Severity calibration**");
+  lines.push(t("calibration.heading"));
   lines.push("");
-  lines.push(
-    "Some findings were re-weighted by **blast radius** (fan-in) and **test coverage** so severity reflects real risk, not just finding type:",
-  );
+  lines.push(t("calibration.intro"));
   lines.push("");
   if (result.adjustments.length > 0) {
-    lines.push("| Finding | Change | Why |");
-    lines.push("|---|---|---|");
+    lines.push(t("calibration.tableHeader"));
     for (const a of result.adjustments) {
       const label = a.title ? a.title : `\`${a.path}\`:${a.line}`;
-      lines.push(`| ${label} | ${arrow(a)} ${a.from} → ${a.to} | ${a.reasons.join(", ")} |`);
+      const reasons = (a.reasonText?.(t) ?? a.reasons).join(t("common.listSeparator"));
+      lines.push(`| ${label} | ${arrow(a)} ${t(`severityInline.${a.from}`)} → ${t(`severityInline.${a.to}`)} | ${reasons} |`);
     }
   }
   if (result.confidenceLowered > 0) {
     if (result.adjustments.length > 0) lines.push("");
-    lines.push(
-      `Confidence was lowered for ${result.confidenceLowered} well-tested finding${result.confidenceLowered === 1 ? "" : "s"}.`,
-    );
+    lines.push(t("calibration.confidenceLowered", { count: result.confidenceLowered }));
   }
   return lines.join("\n");
 }
@@ -579,15 +589,14 @@ export function shouldSuggestSplit(opts: {
 
 // ─── Confidence aggregate ───────────────────────────────────────
 
-export function renderConfidenceAggregate(review: ReviewResult): string {
+export function renderConfidenceAggregate(review: ReviewResult, t: Translator = en): string {
   if (review.comments.length === 0) return "";
   const counts: Record<Confidence, number> = { high: 0, medium: 0, low: 0 };
   for (const c of review.comments) {
     counts[(c.confidence ?? "high") as Confidence] += 1;
   }
   if (counts.medium === 0 && counts.low === 0) return "";
-  const total = review.comments.length;
-  return `**📊 Confidence breakdown**\n\n${total} finding${total === 1 ? "" : "s"} — 🟢 ${counts.high} high · 🟡 ${counts.medium} medium · 🔴 ${counts.low} low. Treat the medium / low ones as hypotheses to verify.`;
+  return t("confidenceBreakdown", { count: review.comments.length, ...counts });
 }
 
 // ─── Reviewer-delta block (what changed since each reviewer last looked) ──
@@ -621,31 +630,32 @@ export function computeReviewerDeltas(opts: {
   return out;
 }
 
-export function renderReviewerDeltaBlock(deltas: ReviewerDelta[]): string {
+export function renderReviewerDeltaBlock(deltas: ReviewerDelta[], t: Translator = en): string {
   if (deltas.length === 0) return "";
   const lines: string[] = [];
-  lines.push("**🔁 Changes since last reviewed**");
+  lines.push(t("reviewerDelta.heading"));
   lines.push("");
   for (const d of deltas) {
-    lines.push(`- @${d.reviewer}: ${d.filesChanged} file(s) changed since their last review`);
+    lines.push(t("reviewerDelta.entry", { reviewer: d.reviewer, count: d.filesChanged }));
     for (const p of d.paths.slice(0, 5)) lines.push(`  - \`${p}\``);
-    if (d.paths.length > 5) lines.push(`  - _…and ${d.paths.length - 5} more_`);
+    if (d.paths.length > 5) lines.push(t("reviewerDelta.more", { count: d.paths.length - 5 }));
   }
   return lines.join("\n");
 }
 
-export function renderSplitSuggestion(cohorts: Array<{ label: string; files: string[] }>): string {
+export function renderSplitSuggestion(
+  cohorts: Array<{ label: string; files: string[] }>,
+  t: Translator = en,
+): string {
   const lines: string[] = [];
-  lines.push(`**💡 Suggested PR split**`);
+  lines.push(t("split.heading"));
   lines.push("");
-  lines.push(
-    "This change spans several distinct cohorts. Splitting it into smaller PRs would make review faster and lower the chance of regressions slipping through. A natural split:",
-  );
+  lines.push(t("split.intro"));
   lines.push("");
   for (const [i, c] of cohorts.entries()) {
     lines.push(`${i + 1}. **${c.label}** — \`${c.files.join("`, `")}\``);
   }
   lines.push("");
-  lines.push("<sub>Heuristic suggestion — feel free to ignore if the cohorts truly belong together.</sub>");
+  lines.push(t("split.footer"));
   return lines.join("\n");
 }

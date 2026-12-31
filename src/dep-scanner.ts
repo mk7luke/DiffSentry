@@ -1,4 +1,5 @@
 import type { FileChange } from "./types.js";
+import { en, type Translator } from "./i18n.js";
 
 /**
  * Detect dependency-manifest changes and surface the added / removed /
@@ -117,33 +118,32 @@ export function scanDependencyChanges(files: FileChange[]): DepDelta[] {
   return out;
 }
 
-export function renderDepBlock(deltas: DepDelta[]): string {
+export function renderDepBlock(deltas: DepDelta[], t: Translator = en): string {
   if (deltas.length === 0) return "";
+  // "(unpinned)" is parsed data, compared to spot changes; only its drawing is translated.
+  const version = (v: string) => (v === "(unpinned)" ? t("dependencies.unpinned") : v);
   const lines: string[] = [];
-  lines.push("**📦 Dependency changes**");
+  lines.push(t("dependencies.heading"));
   lines.push("");
   for (const d of deltas) {
     lines.push(`\`${d.manifest}\``);
     if (d.added.length) {
       lines.push("");
-      lines.push("**Added**");
-      for (const a of d.added) lines.push(`- ➕ \`${a.name}\` @ \`${a.version}\``);
+      lines.push(t("dependencies.added"));
+      for (const a of d.added) lines.push(`- ➕ \`${a.name}\` @ \`${version(a.version)}\``);
     }
     if (d.removed.length) {
       lines.push("");
-      lines.push("**Removed**");
-      for (const r of d.removed) lines.push(`- ➖ \`${r.name}\` @ \`${r.version}\``);
+      lines.push(t("dependencies.removed"));
+      for (const r of d.removed) lines.push(`- ➖ \`${r.name}\` @ \`${version(r.version)}\``);
     }
     if (d.changed.length) {
       lines.push("");
-      lines.push("**Version changed**");
-      for (const c of d.changed) lines.push(`- 🔁 \`${c.name}\`: \`${c.from}\` → \`${c.to}\``);
+      lines.push(t("dependencies.changed"));
+      for (const c of d.changed) lines.push(`- 🔁 \`${c.name}\`: \`${version(c.from)}\` → \`${version(c.to)}\``);
     }
     lines.push("");
   }
-  lines.push(
-    "<sub>Verify the new versions don't introduce breaking changes or known CVEs. " +
-      "Pinned versions are recommended for production.</sub>",
-  );
+  lines.push(t("dependencies.footer"));
   return lines.join("\n");
 }

@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { AIProvider, PRContext, ReviewResult, WalkthroughResult, RepoConfig, Learning, IssueContext } from "../types.js";
 import { buildReviewPrompt, buildWalkthroughPrompt, buildChatPrompt, buildIssueChatPrompt } from "./prompt.js";
 import { parseReviewResponse, parseWalkthroughResponse } from "./parse.js";
+import { translatorFor } from "../i18n.js";
 import { recordAiUsage } from "./cost.js";
 import { withAiTimeout, DEFAULT_AI_REQUEST_TIMEOUT_MS } from "./timeout.js";
 import { logger } from "../logger.js";
@@ -65,7 +66,7 @@ export class AnthropicProvider implements AIProvider {
     );
     this.track(response.usage, "review");
 
-    return parseReviewResponse(text, context, learnings);
+    return parseReviewResponse(text, context, learnings, translatorFor(repoConfig?.language));
   }
 
   async generateWalkthrough(context: PRContext, repoConfig?: RepoConfig): Promise<WalkthroughResult> {
@@ -93,7 +94,7 @@ export class AnthropicProvider implements AIProvider {
     );
     this.track(response.usage, "walkthrough");
 
-    return parseWalkthroughResponse(text);
+    return parseWalkthroughResponse(text, translatorFor(repoConfig?.language));
   }
 
   async chat(context: PRContext, userMessage: string, repoConfig?: RepoConfig): Promise<string> {

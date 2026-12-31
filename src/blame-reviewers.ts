@@ -1,5 +1,6 @@
 import type { Octokit } from "@octokit/rest";
 import { logger } from "./logger.js";
+import { en, type Translator } from "./i18n.js";
 
 export type ReviewerCandidate = {
   login: string;
@@ -150,12 +151,14 @@ function parseChangedLeftLines(patch: string): Set<number> {
  * The per-reviewer evidence survives in parentheses — that part is about *this*
  * PR and is the reason to trust the suggestion.
  */
-export function renderSuggestedReviewers(reviewers: ReviewerCandidate[]): string {
+export function renderSuggestedReviewers(reviewers: ReviewerCandidate[], t: Translator = en): string {
   if (reviewers.length === 0) return "";
   const names = reviewers
-    .map((r) => `@${r.login} (${r.changedLinesAuthored} touched line(s) across ${r.filesAuthored} file(s))`)
-    .join(", ");
-  return `**Suggested reviewers:** ${names}`;
+    .map((r) =>
+      t("reviewers.touchedAcross", { login: r.login, lines: r.changedLinesAuthored, files: r.filesAuthored }),
+    )
+    .join(t("common.listSeparator"));
+  return t("reviewers.suggested", { names });
 }
 
 /**
@@ -212,18 +215,18 @@ export function combineReviewers(
 
 /** The ranked blame+CODEOWNERS list, on the same single bold line — see
  *  {@link renderSuggestedReviewers} for why it stopped being a section. */
-export function renderCombinedReviewers(rows: CombinedReviewerRow[]): string {
+export function renderCombinedReviewers(rows: CombinedReviewerRow[], t: Translator = en): string {
   if (rows.length === 0) return "";
+  const separator = t("common.listSeparator");
   const names = rows
     .map((r) => {
       const tags = r.sources.map((s) => `\`${s}\``).join("+");
-      const teamSuffix = r.isTeam ? " (team)" : "";
-      const detailParts: string[] = [];
-      if (r.blameLines > 0) detailParts.push(`${r.blameLines} touched line(s)`);
-      if (r.ownedFiles > 0) detailParts.push(`owns ${r.ownedFiles} file(s)`);
-      const detail = detailParts.length ? `, ${detailParts.join(", ")}` : "";
-      return `@${r.login}${teamSuffix} (${tags}${detail})`;
+      const name = r.isTeam ? t("reviewers.team", { login: r.login }) : `@${r.login}`;
+      const details = [tags];
+      if (r.blameLines > 0) details.push(t("reviewers.touched", { count: r.blameLines }));
+      if (r.ownedFiles > 0) details.push(t("reviewers.owns", { count: r.ownedFiles }));
+      return `${name} (${details.join(separator)})`;
     })
-    .join(", ");
-  return `**Suggested reviewers:** ${names}`;
+    .join(separator);
+  return t("reviewers.suggested", { names });
 }

@@ -6,6 +6,7 @@ import {
   renderSuggestionBlock,
   stripAiAgentPromptPreamble,
 } from "./ai/parse.js";
+import { en, type Translator } from "./i18n.js";
 
 export type ReviewBodyMeta = {
   profile: string;
@@ -38,25 +39,6 @@ export type ReviewBodyMeta = {
 };
 
 export const REVIEW_BODY_MARKER = "<!-- This is an auto-generated comment by DiffSentry for review status -->";
-
-/**
- * Honest banner for the parse-failure path. When the AI's response can't be
- * parsed as JSON there are NO AI-generated inline comments — only built-in
- * safety/pattern findings ran. Without this, a parse failure renders as a
- * clean "0 actionable comments / no concerns surfaced" review, which is a
- * silent failure: the user believes the code was reviewed and approved when it
- * wasn't. This makes the gap explicit and promises a retry.
- */
-function parseFailureBanner(botName: string): string {
-  return [
-    "> [!CAUTION]",
-    "> **DiffSentry could not complete this review.** The AI returned a response that couldn't be parsed, so AI-generated inline comments are missing from this pass. Built-in safety and pattern checks still ran and are reflected below.",
-    ">",
-    "> This is usually transient — most often a reasoning model exhausting its token budget on hidden reasoning before emitting any output (server logs show `finishReason: \"length\"` with a high `reasoningTokens` count).",
-    ">",
-    `> DiffSentry will retry this review automatically; you can also re-run it now with \`@${botName} review\`.`,
-  ].join("\n");
-}
 
 /**
  * Bucket logic: only critical/major bugs and security findings are
@@ -171,10 +153,10 @@ function fileHeading(path: string, count: number): string {
   return `<details>\n<summary>${path} (${count})</summary><blockquote>\n`;
 }
 
-function renderNitpickEntry(c: ReviewComment): string {
+function renderNitpickEntry(c: ReviewComment, t: Translator): string {
   const title = c.title?.trim() || c.body.split("\n")[0].slice(0, 120);
   const lines: string[] = [];
-  lines.push(`\`Line ${c.line}\`: **${title.replace(/\*\*/g, "")}**`);
+  lines.push(t("reviewBody.nitpickEntry", { line: c.line, title: title.replace(/\*\*/g, "") }));
   if (c.body && c.body.trim()) {
     lines.push("");
     lines.push(c.body.trim());
@@ -182,11 +164,11 @@ function renderNitpickEntry(c: ReviewComment): string {
   if (c.suggestion && c.suggestion.trim()) {
     const lang = c.suggestionLanguage === "diff" ? "diff" : "suggestion";
     lines.push("");
-    lines.push(renderSuggestionBlock(c.suggestion, lang, "♻️ Suggested fix"));
+    lines.push(renderSuggestionBlock(c.suggestion, lang, t("comment.suggestedFix"), t));
   }
   if (c.aiAgentPrompt && c.aiAgentPrompt.trim()) {
     lines.push("");
-    lines.push(renderAiAgentPromptBlock(c.aiAgentPrompt));
+    lines.push(renderAiAgentPromptBlock(c.aiAgentPrompt, t));
   }
   return lines.join("\n");
 }
@@ -206,13 +188,13 @@ function renderNitpickEntry(c: ReviewComment): string {
  * review — so entry is gated on high confidence by isVisiblyActionable.
  * Everything else goes to renderUncertainPrLevelSection below.
  */
-function renderPrLevelSection(prLevel: ReviewComment[]): string {
+function renderPrLevelSection(prLevel: ReviewComment[], t: Translator): string {
   if (prLevel.length === 0) return "";
   const blocks = prLevel.map((c) => c.body.trim()).join("\n\n---\n\n");
   return [
-    `### 🔎 Issues not tied to a specific line (${prLevel.length})`,
+    t("reviewBody.prLevelHeading", { count: prLevel.length }),
     "",
-    "<sub>These findings concern the change as a whole (for example, the diff versus the PR description) and can't be attached to a single changed line.</sub>",
+    t("reviewBody.prLevelNote"),
     "",
     blocks,
   ].join("\n");
@@ -225,14 +207,14 @@ function renderPrLevelSection(prLevel: ReviewComment[]): string {
  * the actionable count. Same treatment the nitpick collapse gives uncertain
  * inline findings.
  */
-function renderUncertainPrLevelSection(prLevel: ReviewComment[]): string {
+function renderUncertainPrLevelSection(prLevel: ReviewComment[], t: Translator): string {
   if (prLevel.length === 0) return "";
   const blocks = prLevel.map((c) => c.body.trim()).join("\n\n---\n\n");
   return [
     `<details>`,
-    `<summary>🤔 Lower-confidence observations about the change as a whole (${prLevel.length})</summary><blockquote>`,
+    `<summary>${t("reviewBody.uncertainSummary", { count: prLevel.length })}</summary><blockquote>`,
     "",
-    "<sub>DiffSentry is unsure about these — they depend on intent it can't verify from the diff. Worth a glance, not a blocker.</sub>",
+    t("reviewBody.uncertainNote"),
     "",
     blocks,
     "",
@@ -245,7 +227,7 @@ function renderUncertainPrLevelSection(prLevel: ReviewComment[]): string {
  * bucket and the quiet-mode overflow bucket so the two read identically: a
  * reader who has opened one already knows how the other is laid out.
  */
-function renderBucketSection(comments: ReviewComment[], summary: string): string {
+function renderBucketSection(comments: ReviewComment[], summary: string, t: Translator): string {
   if (comments.length === 0) return "";
 
   const byFile = new Map<string, ReviewComment[]>();
@@ -260,7 +242,7 @@ function renderBucketSection(comments: ReviewComment[], summary: string): string
     const block: string[] = [];
     block.push(fileHeading(path, group.length));
     for (const c of group) {
-      block.push(renderNitpickEntry(c));
+      block.push(renderNitpickEntry(c, t));
       block.push("");
     }
     block.push("</blockquote></details>");
@@ -269,7 +251,7 @@ function renderBucketSection(comments: ReviewComment[], summary: string): string
 
   return [
     `<details>`,
-    `<summary>${summary} (${comments.length})</summary><blockquote>`,
+    `<summary>${summary}</summary><blockquote>`,
     "",
     fileBlocks.join("\n"),
     "",
@@ -277,8 +259,8 @@ function renderBucketSection(comments: ReviewComment[], summary: string): string
   ].join("\n");
 }
 
-function renderNitpicksSection(nitpicks: ReviewComment[]): string {
-  return renderBucketSection(nitpicks, "🧹 Nitpick comments");
+function renderNitpicksSection(nitpicks: ReviewComment[], t: Translator): string {
+  return renderBucketSection(nitpicks, t("reviewBody.nitpicksSummary", { count: nitpicks.length }), t);
 }
 
 /**
@@ -290,13 +272,12 @@ function renderNitpicksSection(nitpicks: ReviewComment[]): string {
  * The note is not decoration. Without it a quiet review looks like a review
  * that found nothing, which is the one way this profile could do harm.
  */
-function renderQuietOverflowSection(overflow: ReviewComment[]): string {
+function renderQuietOverflowSection(overflow: ReviewComment[], t: Translator): string {
   if (overflow.length === 0) return "";
   return [
-    "> [!NOTE]",
-    "> Quiet mode is enabled, so only the most important comments were posted inline. Other review comments are grouped below.",
+    t("reviewBody.quietNote"),
     "",
-    renderBucketSection(overflow, "🟡 Other comments"),
+    renderBucketSection(overflow, t("reviewBody.otherSummary", { count: overflow.length }), t),
   ].join("\n");
 }
 
@@ -311,7 +292,7 @@ function renderQuietOverflowSection(overflow: ReviewComment[]): string {
  * zero clicks, and a flat list delivers that better than a collapse does: it is
  * promoted out of the `<details>` entirely rather than into a `<summary>`.
  */
-function renderOutsideDiffCallout(outside: ReviewComment[]): string {
+function renderOutsideDiffCallout(outside: ReviewComment[], t: Translator): string {
   if (outside.length === 0) return "";
   const rows = outside.map((c) => {
     // Every finding that reaches this callout is demoted here specifically
@@ -322,34 +303,33 @@ function renderOutsideDiffCallout(outside: ReviewComment[]): string {
     // location at zero clicks; a future call site that breaks the invariant
     // should not silently drop a third of that promise. Render a neutral
     // marker rather than nothing.
-    const severity = c.severity ? SEVERITY_PREVIEW[c.severity] : "⚪ Unrated";
+    const severity = `${c.severity ? SEVERITY_PREVIEW[c.severity] : "⚪"} ${t(`severity.${c.severity ?? "unrated"}`)}`;
     const title = (c.title?.trim() || c.body.split("\n")[0].slice(0, 120)).replace(/\*\*/g, "");
     const claimed = c.outsideDiff?.claimedLine;
     const where = claimed !== null && claimed !== undefined ? `${c.path}:${claimed}` : c.path;
     return `> * _${severity}_ · ${title} · \`${where}\``;
   });
   return [
-    "> [!CAUTION]",
-    "> Some comments are outside the diff and can't be posted inline due to GitHub limitations.",
+    t("reviewBody.outsideIntro"),
     ">",
-    `> **⚠️ Outside diff range comments (${outside.length})**`,
+    t("reviewBody.outsideHeading", { count: outside.length }),
     ">",
     ...rows,
     ">",
-    "> Each is posted as a file-scoped review thread you can reply to and resolve.",
+    t("reviewBody.outsideOutro"),
   ].join("\n");
 }
 
-/** Severity as it reads in a one-line preview — glyph plus label, matching the
- *  inline header's vocabulary so the two surfaces never disagree. */
+/** Severity glyph in a one-line preview; the label beside it comes from the same
+ *  catalog keys as the inline header, so the two surfaces never disagree. */
 const SEVERITY_PREVIEW: Record<NonNullable<ReviewComment["severity"]>, string> = {
-  critical: "🔴 Critical",
-  major: "🟠 Major",
-  minor: "🟡 Minor",
-  trivial: "🔵 Trivial",
+  critical: "🔴",
+  major: "🟠",
+  minor: "🟡",
+  trivial: "🔵",
 };
 
-function renderBulkAiPrompt(comments: ReviewComment[]): string {
+function renderBulkAiPrompt(comments: ReviewComment[], t: Translator): string {
   const withPrompts = comments.filter((c) => c.aiAgentPrompt && c.aiAgentPrompt.trim());
   if (withPrompts.length === 0) return "";
 
@@ -377,7 +357,7 @@ function renderBulkAiPrompt(comments: ReviewComment[]): string {
 
   return [
     `<details>`,
-    `<summary>🤖 Prompt for all review comments with AI agents</summary>`,
+    `<summary>${t("reviewBody.bulkPromptSummary")}</summary>`,
     "",
     "```text",
     sections.join("\n").trim(),
@@ -403,28 +383,28 @@ function renderBulkAiPrompt(comments: ReviewComment[]): string {
  * unchanged. `action`/`delivery` live in the HTML comment, which is where
  * CodeRabbit keeps its own checkbox routing.
  */
-function renderAutofixSection(): string {
+function renderAutofixSection(t: Translator): string {
   const box = (delivery: "branch" | "stacked", label: string) =>
     `- [ ] <!-- ${JSON.stringify({ checkboxId: randomUUID(), action: "autofix", delivery })} --> ${label}`;
   return [
     `<details>`,
-    `<summary>🪄 Autofix (Beta)</summary>`,
+    `<summary>${t("reviewBody.autofixSummary")}</summary>`,
     "",
-    "Fix all unresolved DiffSentry comments on this PR:",
+    t("reviewBody.autofixIntro"),
     "",
-    box("branch", "Push a commit to this branch (recommended)"),
-    box("stacked", "Create a new PR with the fixes"),
+    box("branch", t("reviewBody.autofixBranch")),
+    box("stacked", t("reviewBody.autofixStacked")),
     "",
     `</details>`,
   ].join("\n");
 }
 
-function renderFileList(label: string, items: string[] | undefined, emoji: string): string {
+function renderFileList(summary: string, items: string[] | undefined): string {
   if (!items || items.length === 0) return "";
   const bullets = items.map((p) => `* \`${p}\``).join("\n");
   return [
     `<details>`,
-    `<summary>${emoji} ${label} (${items.length})</summary>`,
+    `<summary>${summary}</summary>`,
     "",
     bullets,
     "",
@@ -432,31 +412,12 @@ function renderFileList(label: string, items: string[] | undefined, emoji: strin
   ].join("\n");
 }
 
-function renderFileListWithReason(
-  label: string,
-  items: Array<{ path: string; reason: string }> | undefined,
-  emoji: string,
-): string {
-  if (!items || items.length === 0) return "";
-  const bullets = items
-    .map((it) => `* \`${it.path}\` is excluded by \`${it.reason}\``)
-    .join("\n");
-  return [
-    `<details>`,
-    `<summary>${emoji} ${label} (${items.length})</summary>`,
-    "",
-    bullets,
-    "",
-    `</details>`,
-  ].join("\n");
-}
-
-function renderReviewInfo(meta: ReviewBodyMeta, runId: string): string {
+function renderReviewInfo(meta: ReviewBodyMeta, runId: string, t: Translator): string {
   const config = [
-    `**Configuration used**: ${meta.configUsed ?? "defaults"}`,
-    `**Review profile**: ${meta.profile.toUpperCase()}`,
-    meta.plan ? `**Plan**: ${meta.plan}` : "",
-    `**Run ID**: \`${runId}\``,
+    t("reviewBody.configUsed", { config: meta.configUsed ?? t("reviewBody.defaults") }),
+    t("reviewBody.profile", { profile: meta.profile.toUpperCase() }),
+    meta.plan ? t("reviewBody.plan", { plan: meta.plan }) : "",
+    t("reviewBody.runId", { runId }),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -464,10 +425,24 @@ function renderReviewInfo(meta: ReviewBodyMeta, runId: string): string {
   const commitLink = (sha: string) =>
     `[\`${sha.slice(0, 7)}\`](https://github.com/${meta.owner}/${meta.repo}/commit/${sha})`;
   const commits = meta.incrementalFromSha
-    ? `Reviewing files that changed from ${commitLink(meta.incrementalFromSha)} to ${commitLink(meta.headSha)}. Previously-reviewed commits are not re-reviewed.`
+    ? t("reviewBody.incrementalCommits", { from: commitLink(meta.incrementalFromSha), to: commitLink(meta.headSha) })
     : meta.baseSha
-    ? `Reviewing files that changed from the base of the PR and between ${commitLink(meta.baseSha)} and ${commitLink(meta.headSha)}.`
-    : `Reviewing files at ${commitLink(meta.headSha)} (base SHA unavailable).`;
+    ? t("reviewBody.baseCommits", { from: commitLink(meta.baseSha), to: commitLink(meta.headSha) })
+    : t("reviewBody.headCommits", { head: commitLink(meta.headSha) });
+
+  const ignored = (meta.filesIgnoredByPathFilter ?? []).map((it) =>
+    t("reviewBody.excludedBy", { path: it.path, reason: it.reason }),
+  );
+  const list = (
+    key:
+      | "filesProcessed"
+      | "filesNoChanges"
+      | "filesTrivial"
+      | "filesSimilar"
+      | "filesTruncated"
+      | "filesTooLarge",
+    items: string[] | undefined,
+  ) => renderFileList(t(`reviewBody.${key}`, { count: items?.length ?? 0 }), items);
 
   // Optional file-list blocks return "" when the list is empty — drop those
   // entries (only those entries) so we don't emit double blank lines. The
@@ -476,41 +451,38 @@ function renderReviewInfo(meta: ReviewBodyMeta, runId: string): string {
   // blank line after <summary>. Without them, [text](url) renders literally.
   const sections = [
     `<details>`,
-    `<summary>ℹ️ Review info</summary>`,
+    `<summary>${t("reviewBody.infoSummary")}</summary>`,
     "",
     `<details>`,
-    `<summary>⚙️ Run configuration</summary>`,
+    `<summary>${t("reviewBody.runConfigSummary")}</summary>`,
     "",
     config,
     "",
     `</details>`,
     "",
     `<details>`,
-    `<summary>📥 Commits</summary>`,
+    `<summary>${t("reviewBody.commitsSummary")}</summary>`,
     "",
     commits,
     "",
     `</details>`,
     "",
-    renderFileListWithReason("Files ignored due to path filters", meta.filesIgnoredByPathFilter, "⛔"),
-    renderFileList("Files selected for processing", meta.filesProcessed, "📒"),
-    renderFileList("Files with no reviewable changes", meta.filesNoReviewableChanges, "💤"),
-    renderFileList("Files skipped from review due to trivial changes", meta.filesSkippedTrivial, "✅"),
-    renderFileList(
-      "Files skipped from review as they are similar to previous changes",
-      meta.filesSkippedSimilar,
-      "🚧",
-    ),
-    renderFileList(
-      "Files with diffs truncated to fit the review size budget",
-      meta.filesTruncatedForSize,
-      "✂️",
-    ),
-    renderFileList(
-      "Files skipped from review due to size (not sent to the model)",
-      meta.filesSkippedForSize,
-      "🪓",
-    ),
+    ignored.length === 0
+      ? ""
+      : [
+          `<details>`,
+          `<summary>${t("reviewBody.filesIgnored", { count: ignored.length })}</summary>`,
+          "",
+          ignored.join("\n"),
+          "",
+          `</details>`,
+        ].join("\n"),
+    list("filesProcessed", meta.filesProcessed),
+    list("filesNoChanges", meta.filesNoReviewableChanges),
+    list("filesTrivial", meta.filesSkippedTrivial),
+    list("filesSimilar", meta.filesSkippedSimilar),
+    list("filesTruncated", meta.filesTruncatedForSize),
+    list("filesTooLarge", meta.filesSkippedForSize),
     `</details>`,
   ];
   // Stitch with single newlines but interleave blank lines between non-empty
@@ -527,6 +499,7 @@ function renderReviewInfo(meta: ReviewBodyMeta, runId: string): string {
 export function formatReviewBody(
   result: ReviewResult,
   meta: ReviewBodyMeta,
+  t: Translator = en,
 ): string {
   // Buckets, by where each finding ends up in the rendered PR.
   //
@@ -559,12 +532,13 @@ export function formatReviewBody(
 
   // Parse failure: lead with the honest banner so the review never reads as a
   // clean pass. The flag is threaded straight from ReviewResult (set in
-  // parse.ts when JSON extraction fails) — see parseFailureBanner.
+  // parse.ts when JSON extraction fails). With no AI inline comments, a silent
+  // body would read as approval, so the gap is explicit and promises a retry.
   if (result.parseFailed) {
-    sections.push(parseFailureBanner(meta.botName));
+    sections.push(t("reviewBody.parseFailed", { botName: meta.botName }));
   }
 
-  sections.push(`**Actionable comments posted: ${actionableCount}**`);
+  sections.push(t("reviewBody.actionable", { count: actionableCount }));
 
   // The review body goes from its header straight into structured blocks.
   //
@@ -589,33 +563,33 @@ export function formatReviewBody(
 
   // Above every collapse: the findings that wanted a line and could not get
   // one. A reader who stops here has still seen what fell outside the diff.
-  const outsideDiffBlock = renderOutsideDiffCallout(outsideDiff);
+  const outsideDiffBlock = renderOutsideDiffCallout(outsideDiff, t);
   if (outsideDiffBlock) sections.push(outsideDiffBlock);
 
-  const prLevelBlock = renderPrLevelSection(prBodyProminent);
+  const prLevelBlock = renderPrLevelSection(prBodyProminent, t);
   if (prLevelBlock) sections.push(prLevelBlock);
 
-  const quietBlock = renderQuietOverflowSection(quietOverflow);
+  const quietBlock = renderQuietOverflowSection(quietOverflow, t);
   if (quietBlock) sections.push(quietBlock);
 
-  const nitpicksBlock = renderNitpicksSection(nitpicks);
+  const nitpicksBlock = renderNitpicksSection(nitpicks, t);
   if (nitpicksBlock) sections.push(nitpicksBlock);
 
-  const uncertainBlock = renderUncertainPrLevelSection(prBodyUncertain);
+  const uncertainBlock = renderUncertainPrLevelSection(prBodyUncertain, t);
   if (uncertainBlock) sections.push(uncertainBlock);
 
   // Only inline comments feed the bulk agent prompt — its entries are keyed by
   // `path`/`line`, which PR-level findings don't have (their agent prompt is
   // already shown inline in the PR-level section above).
-  const bulkPrompt = renderBulkAiPrompt(inline);
+  const bulkPrompt = renderBulkAiPrompt(inline, t);
   if (bulkPrompt) sections.push(bulkPrompt);
 
   if (result.comments.length > 0) {
-    sections.push(renderAutofixSection());
+    sections.push(renderAutofixSection(t));
   }
 
   sections.push("---");
-  sections.push(renderReviewInfo(meta, runId));
+  sections.push(renderReviewInfo(meta, runId, t));
   sections.push(REVIEW_BODY_MARKER);
 
   return sections.join("\n\n");

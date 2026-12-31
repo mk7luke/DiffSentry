@@ -1,5 +1,6 @@
 import { sanitiseReleaseNotes } from "./release-notes.js";
 import type { RepoConfig } from "./types.js";
+import { en, type Translator } from "./i18n.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Release notes posted without anyone asking, once the PR's head commit has a
@@ -74,16 +75,17 @@ export function renderAutoReleaseNotes(opts: {
   notes: string;
   headSha: string;
   botName: string;
+  t?: Translator;
 }): string {
+  const t = opts.t ?? en;
   return [
     AUTO_RELEASE_NOTES_MARKER,
     headMarker(opts.headSha),
     "",
-    "# Release Notes",
+    t("releaseNotes.heading"),
     "",
     sanitiseReleaseNotes(opts.notes),
     "",
-    `<sub>Drafted automatically once the review of \`${opts.headSha.slice(0, 7)}\` came back green, every check passed and every review thread was resolved, and rewritten in place on later commits. ` +
-      `Re-run by hand with \`@${opts.botName} release-notes\`, or set \`release_notes.auto: false\` in \`.diffsentry.yaml\` to stop.</sub>`,
+    t("releaseNotes.footer", { sha: opts.headSha.slice(0, 7), botName: opts.botName }),
   ].join("\n");
 }

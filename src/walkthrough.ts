@@ -1,5 +1,5 @@
 import type { WalkthroughResult, WalkthroughConfig } from "./types.js";
-import { CHANGE_TYPE_LABEL } from "./ai/parse.js";
+import { en, type Translator } from "./i18n.js";
 
 /** HTML comment marker used to find and upsert the walkthrough comment on a
  * PR. Single source of truth — both the reviewer (which posts the comment)
@@ -7,13 +7,13 @@ import { CHANGE_TYPE_LABEL } from "./ai/parse.js";
  * so the string must not be duplicated or drift apart. */
 export const WALKTHROUGH_MARKER = "<!-- DiffSentry Walkthrough -->";
 
-const EFFORT_LABELS: Record<number, string> = {
-  1: "Trivial",
-  2: "Simple",
-  3: "Moderate",
-  4: "Complex",
-  5: "Very Complex",
-};
+const EFFORT_WORDS = {
+  1: "trivial",
+  2: "simple",
+  3: "moderate",
+  4: "complex",
+  5: "veryComplex",
+} as const;
 
 const DEFAULT_EFFORT_MINUTES: Record<number, number> = {
   1: 5,
@@ -23,17 +23,17 @@ const DEFAULT_EFFORT_MINUTES: Record<number, number> = {
   5: 120,
 };
 
-function formatEffortLine(level: number, minutes?: number): string {
+function formatEffortLine(t: Translator, level: number, minutes?: number): string {
   const clamped = Math.max(1, Math.min(5, Math.round(level)));
-  const word = EFFORT_LABELS[clamped] ?? "Moderate";
+  const word = t(`walkthrough.effortWords.${EFFORT_WORDS[clamped as keyof typeof EFFORT_WORDS] ?? "moderate"}`);
   const mins = minutes && minutes > 0 ? minutes : DEFAULT_EFFORT_MINUTES[clamped];
-  return `🎯 ${clamped} (${word}) | ⏱️ ~${mins} minutes`;
+  return t("walkthrough.effort", { level: clamped, word, count: mins });
 }
 
-/** `|Layer / File(s)|Summary|`, replacing `Cohort` — a ride-along rename with no
- *  user value of its own, carried so the parity rubric holds one vocabulary
- *  (backlog row A13). The grouping above it is the change that matters. */
-const CHANGES_TABLE_HEADER = "|Layer / File(s)|Summary|\n|---|---|";
+/** The cohort table's header reads `Layer / File(s)`, replacing `Cohort` — a
+ *  ride-along rename with no user value of its own, carried so the parity rubric
+ *  holds one vocabulary (backlog row A13). The grouping above it is the change
+ *  that matters. */
 
 /**
  * Make model-authored prose safe to drop into a Markdown table cell.
@@ -70,7 +70,7 @@ function cohortRow(c: { label: string; files: string[]; summary: string }): stri
  * no theme collect into a single untitled table — byte-for-byte the rendering
  * this function produced before themes existed.
  */
-function renderChangesTable(result: WalkthroughResult): string | null {
+function renderChangesTable(result: WalkthroughResult, t: Translator): string | null {
   const cohorts = result.cohorts;
   if (cohorts && cohorts.length > 0) {
     const groups = new Map<string, typeof cohorts>();
@@ -82,22 +82,22 @@ function renderChangesTable(result: WalkthroughResult): string | null {
     }
     const tables = Array.from(groups.entries()).map(([theme, members]) => {
       const rows = members.map(cohortRow).join("\n");
-      const table = `${CHANGES_TABLE_HEADER}\n${rows}`;
+      const table = `${t("walkthrough.cohortTableHeader")}\n${rows}`;
       return theme ? `**${theme}**\n\n${table}` : table;
     });
-    return `### Changes\n\n${tables.join("\n\n")}`;
+    return `${t("walkthrough.changesHeading")}\n\n${tables.join("\n\n")}`;
   }
 
   if (result.fileDescriptions.length > 0) {
-    const header = "| File | Status | Summary |\n|------|--------|---------|";
+    const header = t("walkthrough.fileTableHeader");
     const rows = result.fileDescriptions.map(
       (f) => `| \`${f.filename}\` | ${f.status} | ${f.changeDescription} |`,
     );
     const table = `${header}\n${rows.join("\n")}`;
     if (result.fileDescriptions.length > 10) {
-      return `### Changes\n\n<details>\n<summary>Changed files (${result.fileDescriptions.length})</summary>\n\n${table}\n\n</details>`;
+      return `${t("walkthrough.changesHeading")}\n\n<details>\n<summary>${t("walkthrough.changedFiles", { count: result.fileDescriptions.length })}</summary>\n\n${table}\n\n</details>`;
     }
-    return `### Changes\n\n${table}`;
+    return `${t("walkthrough.changesHeading")}\n\n${table}`;
   }
 
   return null;
@@ -111,13 +111,14 @@ function renderChangesTable(result: WalkthroughResult): string | null {
 export function formatWalkthroughInner(
   result: WalkthroughResult,
   config: WalkthroughConfig,
+  t: Translator = en,
 ): string {
   const sections: string[] = [];
 
-  sections.push(`## Walkthrough\n\n${result.summary}`);
+  sections.push(t("walkthrough.section", { summary: result.summary }));
 
   if (config.changed_files_summary !== false) {
-    const changes = renderChangesTable(result);
+    const changes = renderChangesTable(result, t);
     if (changes) sections.push(changes);
   }
 
@@ -129,7 +130,7 @@ export function formatWalkthroughInner(
       : [];
   if (config.sequence_diagrams && diagrams.length > 0) {
     const blocks = diagrams.map((d) => `\`\`\`mermaid\n${d}\n\`\`\``).join("\n\n");
-    sections.push(`### Sequence Diagram(s)\n\n${blocks}`);
+    sections.push(`${t("walkthrough.sequenceDiagrams")}\n\n${blocks}`);
   }
 
   // The change-assessment pair: what kind of change this is, and what reading
@@ -137,29 +138,27 @@ export function formatWalkthroughInner(
   // it (or names a value outside the enum, which the parser drops) leaves the
   // effort line standing alone rather than printing a gap.
   if (result.changeType) {
-    sections.push(`**Change:** ${CHANGE_TYPE_LABEL[result.changeType]}`);
+    sections.push(t("walkthrough.changeType", { type: t(`walkthrough.changeTypes.${result.changeType}`) }));
   }
 
   if (config.estimate_effort && result.effortEstimate !== undefined) {
-    sections.push(
-      `**Estimated code review effort:** ${formatEffortLine(result.effortEstimate, result.effortMinutes)}`,
-    );
+    sections.push(formatEffortLine(t, result.effortEstimate, result.effortMinutes));
   }
 
   if (config.suggested_labels && result.suggestedLabels?.length) {
     const labels = result.suggestedLabels.map((l) => `\`${l}\``).join(", ");
-    sections.push(`**Suggested labels:** ${labels}`);
+    sections.push(t("walkthrough.suggestedLabels", { labels }));
   }
 
   if (config.suggested_reviewers && result.suggestedReviewers?.length) {
     const reviewers = result.suggestedReviewers
       .map((r) => (r.startsWith("@") ? r : `@${r}`))
       .join(", ");
-    sections.push(`**Suggested reviewers:** ${reviewers}`);
+    sections.push(t("reviewers.suggested", { names: reviewers }));
   }
 
   if (config.poem && result.poem) {
-    sections.push(`**Poem**\n\n${result.poem}`);
+    sections.push(t("walkthrough.poem", { poem: result.poem }));
   }
 
   return sections.join("\n\n");
@@ -169,9 +168,9 @@ export function formatWalkthroughInner(
  * Wrap an arbitrary inner block in the walkthrough <details> collapse
  * (or return as-is when collapse is disabled).
  */
-export function wrapWalkthroughCollapse(inner: string, collapse: boolean): string {
+export function wrapWalkthroughCollapse(inner: string, collapse: boolean, t: Translator = en): string {
   if (!collapse) return inner;
-  return `<details>\n<summary>📝 Walkthrough</summary>\n\n${inner}\n\n</details>`;
+  return t("walkthrough.collapse", { inner });
 }
 
 /**
@@ -180,23 +179,24 @@ export function wrapWalkthroughCollapse(inner: string, collapse: boolean): strin
 export function formatWalkthrough(
   result: WalkthroughResult,
   config: WalkthroughConfig,
+  t: Translator = en,
 ): string {
-  return wrapWalkthroughCollapse(formatWalkthroughInner(result, config), config.collapse !== false);
+  return wrapWalkthroughCollapse(formatWalkthroughInner(result, config, t), config.collapse !== false, t);
 }
 
 // ─── formatPRSummary ──────────────────────────────────────────
 
-export function formatPRSummary(result: WalkthroughResult): string {
+export function formatPRSummary(result: WalkthroughResult, t: Translator = en): string {
   const rows = result.fileDescriptions
     .map((f) => `| \`${f.filename}\` | ${f.changeDescription} |`)
     .join("\n");
 
   const table =
     result.fileDescriptions.length > 0
-      ? `\n### Changes\n| File | Changes |\n|------|---------|${rows ? "\n" + rows : ""}`
+      ? `\n${t("walkthrough.prSummaryTableHeader")}${rows ? "\n" + rows : ""}`
       : "";
 
-  return `<!-- DiffSentry Summary -->\n## Summary\n\n${result.summary}\n${table}\n<!-- End DiffSentry Summary -->`;
+  return `<!-- DiffSentry Summary -->\n${t("walkthrough.prSummaryHeading")}\n\n${result.summary}\n${table}\n<!-- End DiffSentry Summary -->`;
 }
 
 // ─── injectSummaryIntoPRBody ──────────────────────────────────
