@@ -1,4 +1,4 @@
-import type { AIProvider, Confidence, FileChange, LicenseHeaderConfig, PRContext, ReviewResult } from "./types.js";
+import type { AIProvider, Confidence, FileChange, LicenseHeaderConfig, PRContext, RepoConfig, ReviewResult } from "./types.js";
 import { minimatch } from "minimatch";
 import { stripFences } from "./ai/parse.js";
 
@@ -37,6 +37,7 @@ export async function detectDescriptionDrift(opts: {
    *  model is told to stay silent about these rather than reporting them as
    *  unsupported description claims. */
   unavailableFiles?: string[];
+  repoConfig?: RepoConfig;
 }): Promise<DriftFinding[]> {
   const desc = opts.context.description.trim();
   if (desc.length < 30) {
@@ -86,7 +87,7 @@ Be specific — name files and identifiers, don't say "various changes".`;
           .join(", ")}. Do NOT report drift about them — you cannot see their contents, so you have no evidence either way. Report a claim as unsupported only when the file it concerns IS shown above and plainly lacks the change.`
       : "";
 
-  const raw = await opts.ai.chat(opts.context, ask + scopeNote);
+  const raw = await opts.ai.chat(opts.context, ask + scopeNote, opts.repoConfig);
   const cleaned = stripFences(raw);
   // A path only earns a file-scoped thread if it names a file whose diff we
   // actually put in front of the model — so it excludes the unavailable set

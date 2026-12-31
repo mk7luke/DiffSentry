@@ -71,6 +71,7 @@ export function runSafetyScanners(files: FileChange[]): ReviewComment[] {
               suggestionLanguage: "diff",
               aiAgentPrompt,
               fingerprint,
+              safetyScanner: true,
               body: renderInlineCommentBody({
                 title,
                 body,
@@ -101,6 +102,7 @@ export function runSafetyScanners(files: FileChange[]): ReviewComment[] {
               title,
               aiAgentPrompt,
               fingerprint,
+              safetyScanner: true,
               body: renderInlineCommentBody({
                 title,
                 body,

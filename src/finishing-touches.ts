@@ -132,12 +132,13 @@ async function runTouch(
   octokit: Octokit,
   context: PRContext,
   ai: AIProvider,
-  repoConfig: RepoConfig | undefined,
+  _repoConfig: RepoConfig | undefined,
   delivery: Delivery,
   spec: TouchSpec,
   prompt: string,
 ): Promise<StackedPrOutcome> {
-  const response = await ai.chat(context, prompt, repoConfig);
+  // No repo config: the reply is file contents, which `language` must not touch.
+  const response = await ai.chat(context, prompt);
   const edits = parseFileEdits(response);
   if (!edits) {
     logger.warn({ touch: spec.touch }, "AI response did not contain valid file edits");

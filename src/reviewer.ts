@@ -42,6 +42,8 @@ import {
 import { recordRepo, recordPR, recordReview, recordFindings, recordPatternHits, recordIssue, recordIssueAction, getSuppressedFingerprints, listCustomRulesForRepo, deleteReviewJob, getWalkthroughState, saveWalkthroughState } from "./storage/dao.js";
 import { applyReactionFeedback } from "./feedback.js";
 import { runSafetyScanners } from "./safety-scanner.js";
+import { findingSource } from "./finding-source.js";
+import { languageInstruction } from "./i18n.js";
 import { runPatternChecks } from "./pattern-checks.js";
 import { runStaticAnalysis, resolveCheckoutDir, dedupeStaticFindings } from "./static-analysis.js";
 import { scanDependencyChanges, renderDepBlock } from "./dep-scanner.js";
@@ -1621,11 +1623,12 @@ export class Reviewer {
       const knowledgeLearnings = [...relevantLearnings];
 
       // Inject language preference
-      if (repoConfig.language) {
+      const instruction = languageInstruction(repoConfig.language);
+      if (instruction) {
         knowledgeLearnings.unshift({
           id: "__lang__",
           repo: repoFullName,
-          content: `Respond in ${repoConfig.language} language.`,
+          content: instruction,
           createdAt: "",
         });
       }
@@ -1992,6 +1995,7 @@ export class Reviewer {
             ...(context.cappedFiles ?? []),
             ...driftBudget.filesOmitted,
           ],
+          repoConfig,
         });
       } catch (err) {
         log.debug({ err }, "Drift detection failed");
@@ -2543,24 +2547,7 @@ export class Reviewer {
       // above (the review row didn't exist when they were made) and flush them.
       setCostReviewId(reviewId);
       if (reviewId !== null) {
-        recordFindings(reviewId, reviewResult.comments, (c) => {
-          // Tag source by which producer emitted the finding. Safety-scanner
-          // findings carry "security"/"issue" + "critical" for secrets/markers,
-          // and have a fingerprint shape we already use; pattern-checks produce
-          // anti-pattern findings. Map heuristically — close enough for the
-          // dashboard's source filter.
-          // Static-analysis findings carry an explicit analyzer tag — record the
-          // producing tool ("eslint" / "tsc" / "semgrep") verbatim.
-          if (c.staticSource) return c.staticSource;
-          if (c.fingerprint && c.body?.includes("DiffSentry's safety scanner")) return "safety";
-          // Pattern-engine findings carry an explicit origin tag; fall back to
-          // body-sniffing only for anything that predates it.
-          if (c.patternSource === "builtin") return "builtin";
-          if (c.patternSource === "custom") return "custom";
-          if (c.body?.includes("DiffSentry built-in pattern check")) return "builtin";
-          if (c.body?.includes("Project anti-pattern")) return "custom";
-          return "ai";
-        });
+        recordFindings(reviewId, reviewResult.comments, findingSource);
         recordPatternHits({
           owner,
           repo,
@@ -2569,7 +2556,7 @@ export class Reviewer {
             ...safetyFindings.map((f) => ({ ruleName: f.title ?? "safety", source: "safety" as const, fingerprint: f.fingerprint })),
             ...patternFindings.map((f) => ({
               ruleName: f.title ?? "pattern",
-              source: (f.patternSource ?? (f.body?.includes("Project anti-pattern") ? "custom" : "builtin")) as "builtin" | "custom",
+              source: f.patternSource ?? "builtin",
               fingerprint: f.fingerprint,
               customRuleId: f.customRuleId,
             })),
@@ -3175,7 +3162,8 @@ Output ONLY valid JSON (no fences, no prose):
                   "## Bot reply",
                   response,
                 ].join("\n");
-                const verdict = (await this.ai.chat(context, judgePrompt, repoConfig)).trim().toUpperCase();
+                // No repo config: the verdict is matched as YES/NO, so `language` must not touch it.
+                const verdict = (await this.ai.chat(context, judgePrompt)).trim().toUpperCase();
                 if (verdict.startsWith("YES")) {
                   const ok = await this.github.resolveThreadById(
                     installationId, owner, repo, pullNumber, thread.threadId

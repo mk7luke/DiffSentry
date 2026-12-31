@@ -441,6 +441,8 @@ export interface ReviewComment {
   /** Set by the static-analysis integration so callers can record the producing
    *  analyzer ("eslint" / "tsc" / "semgrep") without sniffing the rendered body. */
   staticSource?: "eslint" | "tsc" | "semgrep";
+  /** Set by the diff safety scanner (secrets, merge markers). */
+  safetyScanner?: true;
 }
 
 // ─── Review Result ─────────────────────────────────────────────

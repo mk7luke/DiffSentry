@@ -315,8 +315,8 @@ export class OpenAIProvider implements AIProvider {
     return parseWalkthroughResponse(text);
   }
 
-  async chat(context: PRContext, userMessage: string, _repoConfig?: RepoConfig): Promise<string> {
-    const { system, user } = buildChatPrompt(context, userMessage);
+  async chat(context: PRContext, userMessage: string, repoConfig?: RepoConfig): Promise<string> {
+    const { system, user } = buildChatPrompt(context, userMessage, repoConfig);
     const log = logger.child({ provider: "openai", model: this.model });
 
     log.info("Sending chat request to OpenAI");
