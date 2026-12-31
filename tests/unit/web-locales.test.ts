@@ -16,9 +16,28 @@ describe("dashboard locale catalogs", () => {
   });
 });
 
+// <Trans> closes a void element at once, so a tag named like one loses its text and link.
+const VOID_TAG = /<\/?(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)\b[^>]*>/gi;
+
+describe("dashboard English catalog", () => {
+  it("names no <Trans> tag after a void element", () => {
+    const tags = JSON.stringify(load("en.json")).match(VOID_TAG) ?? [];
+    expect(tags.filter((tag) => tag !== "<br/>")).toEqual([]);
+  });
+});
+
+describe("catalogProblems on formatted counts", () => {
+  it("lets a single-number form leave out {{count, number}}", () => {
+    const n = "{{count, number}} matches";
+    const en = { a: { n_one: n, n_other: n } };
+    expect(catalogProblems(en, { a: { n_one: "one match", n_other: n } }, "en")).toEqual([]);
+    expect(catalogProblems(en, { a: { n_one: n, n_other: "matches" } }, "en")).toEqual(["placeholders differ in a.n_other"]);
+  });
+});
+
 describe("catalogProblems on <Trans> tags", () => {
   it.each([
-    ["Read <link>the docs</link>.", "Lee <link>la guía</link>.", "Lee <enlace>la guía</enlace>."],
+    ["Read <docs>the docs</docs>.", "Lee <docs>la guía</docs>.", "Lee <enlace>la guía</enlace>."],
     ["Read <1>the docs</1>.", "Lee <1>la guía</1>.", "Lee <1>la guía."],
   ])("compares %s", (a, good, bad) => {
     expect(catalogProblems({ a }, { a: good }, "es")).toEqual([]);

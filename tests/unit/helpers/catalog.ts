@@ -12,7 +12,7 @@ const matches = (s: string, pattern: RegExp) =>
   [...new Set(Array.from(s.matchAll(pattern), (m) => m[1]))].sort().join("\n");
 
 const placeholders = (s: string) => matches(s, /\{\{\s*(.*?)\s*\}\}/g);
-const withoutCount = (names: string) => names.split("\n").filter((n) => n !== "count").join("\n");
+const withoutCount = (names: string) => names.split("\n").filter((n) => n.split(",")[0] !== "count").join("\n");
 
 // Markup and code that is literal in every language.
 const LITERALS = {

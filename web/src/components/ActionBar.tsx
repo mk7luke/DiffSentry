@@ -54,7 +54,7 @@ export function ActionBar({ owner, repo, number, variant = "pr" }: ActionBarProp
     <div className="action-bar">
       {variant === "repo" ? (
         <span className="action-bar-note">
-          <Trans i18nKey="actions.target" values={{ number }} components={{ link: <Link to={prPath} /> }} />
+          <Trans i18nKey="actions.target" values={{ number }} components={{ pr: <Link to={prPath} /> }} />
         </span>
       ) : null}
 

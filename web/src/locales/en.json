@@ -230,7 +230,7 @@
     "forbidden": "You don't have permission for this action.",
     "failed": "Action failed.",
     "queuing": "Queuing…",
-    "target": "Actions target <link>#{{number}}</link>",
+    "target": "Actions target <pr>#{{number}}</pr>",
     "reReview": "Re-review",
     "reReviewQueued": "Re-review queued",
     "fullReReview": "Full re-review",
@@ -503,6 +503,12 @@
     "global": "global",
     "learningsDeleted": "{{who}} · deleted {{count}} learnings",
     "learningAction": "{{who}} · learning {{action}}",
+    "learning": {
+      "create": "{{who}} · learning create",
+      "update": "{{who}} · learning update",
+      "delete": "{{who}} · learning delete",
+      "promote": "{{who}} · learning promote"
+    },
     "webhookReplayed": "{{who}} replayed webhook · {{event}}",
     "newDelivery": "New delivery #{{newId}} (from #{{id}})",
     "replayed": "Replayed delivery #{{id}}"

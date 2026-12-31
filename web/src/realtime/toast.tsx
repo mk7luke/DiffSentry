@@ -210,7 +210,9 @@ function StreamToasts() {
         const title =
           p.action === "bulk_delete"
             ? t("toast.learningsDeleted", { who, count: p.count ?? 0 })
-            : t("toast.learningAction", { who, action: p.action });
+            : p.action === "create" || p.action === "update" || p.action === "delete" || p.action === "promote"
+              ? t(`toast.learning.${p.action}`, { who })
+              : t("toast.learningAction", { who, action: p.action });
         push({ tone: "info", title, body: where });
         return;
       }

@@ -8,6 +8,7 @@ import { usePWA } from "../pwa/usePWA";
 import { purgePersistedCache } from "../lib/persist";
 import { useInstanceBranding } from "../theme/useBranding";
 import { SidebarThemeToggle } from "./appearance";
+import { RoleBadge } from "./badges";
 import type { Capabilities } from "../api/types";
 import {
   AlertIcon,
@@ -141,7 +142,7 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
             <span className="avatar">{initial}</span>
             <span className="login" title={`@${login}`}>
               @{login}
-              {role ? <span className={`rolechip role-${role}`}>{t(`role.${role}`)}</span> : null}
+              {role ? <RoleBadge role={role} /> : null}
             </span>
           </>
         ) : (
