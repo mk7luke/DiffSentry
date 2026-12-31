@@ -8,8 +8,17 @@ function flatten(catalog: Catalog, prefix = ""): [string, string][] {
   );
 }
 
-const placeholders = (s: string) =>
-  [...new Set(Array.from(s.matchAll(/\{\{\s*(.*?)\s*\}\}/g), (m) => m[1]))].sort().join();
+const matches = (s: string, pattern: RegExp) =>
+  [...new Set(Array.from(s.matchAll(pattern), (m) => m[1]))].sort().join("\n");
+
+const placeholders = (s: string, key: string) => {
+  const names = matches(s, /\{\{\s*(.*?)\s*\}\}/g).split("\n");
+  // Some languages say "one file" or "a pair of files" without the number.
+  return names.filter((n) => !(n === "count" && /_(zero|one|two)$/.test(key))).join();
+};
+
+// Commands and config keys live in code spans and are literal in every language.
+const codeSpans = (s: string) => matches(s, /(`[^`\n]*`)/g);
 
 export function catalogProblems(en: Catalog, other: Catalog): string[] {
   const english = new Map(flatten(en));
@@ -22,6 +31,9 @@ export function catalogProblems(en: Catalog, other: Catalog): string[] {
   return flatten(other).flatMap(([key, value]) => {
     const source = byBase.get(key.replace(PLURAL, ""));
     if (source === undefined) return [`unknown key ${key}`];
-    return placeholders(source) === placeholders(value) ? [] : [`placeholders differ in ${key}`];
+    return [
+      ...(placeholders(source, key) === placeholders(value, key) ? [] : [`placeholders differ in ${key}`]),
+      ...(codeSpans(source) === codeSpans(value) ? [] : [`code spans differ in ${key}`]),
+    ];
   });
 }

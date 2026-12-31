@@ -237,8 +237,8 @@ describe("command, check and scanner text comes from the catalog", () => {
     expectAllTranslated(formatUnknownCommandMessage("bot-x", "reveiw", "slash-namespaced", fakeT), ["bot-x", "reveiw", "review"]);
     expectAllTranslated(formatUnknownCommandMessage("bot-x", "zzzzzzz", "slash-bare", fakeT), ["zzzzzzz", "help"]);
     const env = { aiProvider: "prov-x", maxFilesPerReview: 7, botName: "bot-x" };
-    expectAllTranslated(formatConfigMessage({}, env, fakeT), ["prov-x", "bot-x"]);
-    expectAllTranslated(formatConfigMessage({ language: "lang-x" }, env, fakeT), ["prov-x", "bot-x", "language", "lang-x"]);
+    expectAllTranslated(formatConfigMessage({}, env, fakeT), ["prov-x", "bot-x", ".diffsentry.yaml"]);
+    expectAllTranslated(formatConfigMessage({ language: "lang-x" }, env, fakeT), ["prov-x", "bot-x", "language", "lang-x", ".diffsentry.yaml"]);
   });
 
   it("pre-merge checks, including built-in names and fallback messages", async () => {
@@ -256,6 +256,11 @@ describe("command, check and scanner text comes from the catalog", () => {
     for (const rs of [all, all.filter((r) => r.mode === "warning"), [all[3]], [all[2], all[3]]]) {
       expectAllTranslated(describePreMergeStatus(rs, fakeT), ["custom-x", "custom-y", "custom-z"]);
     }
+  });
+
+  it("keeps the configured name of a custom check that is called like a built-in one", () => {
+    const out = formatCheckResults([{ name: "PR Title", mode: "error", outcome: "failed", message: "m" }], fakeT);
+    expect(out).toContain("| PR Title |");
   });
 
   it("never splits a surrogate pair when shortening a status description", () => {
@@ -350,14 +355,23 @@ describe("command, check and scanner text comes from the catalog", () => {
       expect(c.body).not.toBe(english[i].body);
       expectAllTranslated(c.body.replace(AGENT_PROMPT, ""), ["name-c", "message-c", "advice-c", "name-d", ...SECRET_PATTERNS.map((p) => p.id)]);
     });
-    // The review body draws titles too.
-    const nits = fake.filter((c) => c.severity === "trivial").map((c) => ({ ...c, body: "" , aiAgentPrompt: undefined }));
-    const body = formatReviewBody(
-      { summary: "", comments: nits, approval: "COMMENT" },
+    // The review body and the calibration table draw titles too.
+    const spread = fake.find((c) => c.severity === "trivial")!;
+    expect(spread.displayTitle).toContain("⟦");
+    const bare = { ...spread, body: "", aiAgentPrompt: undefined };
+    const reviewBody = (comment: ReviewComment) => formatReviewBody(
+      { summary: "", comments: [comment], approval: "COMMENT" },
       { profile: "chill", owner: "o", repo: "r", headSha: "2222222", botName: "bot-x", filesProcessed: [], filesSkippedSimilar: [], filesSkippedTrivial: [] } as never,
       fakeT,
     );
-    expect(body).not.toContain("**Object.assign as object spread**");
+    const calibration = calibrateSeverities({ comments: [{ ...bare, path: "auth/x.ts" }], files: [], fanInByFile: { "auth/x.ts": 9 } });
+    for (const out of [
+      reviewBody(bare),
+      reviewBody({ ...bare, severity: "major", prLevel: true, line: 0, outsideDiff: { claimedLine: 9 } }),
+      renderSeverityCalibrationBlock(calibration, fakeT),
+    ]) {
+      expect(out).toContain(spread.displayTitle);
+    }
     for (const p of SECRET_PATTERNS) expect(en(`safety.secrets.${p.id}` as never)).toBe(p.label);
   });
 

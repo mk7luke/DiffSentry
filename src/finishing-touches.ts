@@ -8,6 +8,7 @@ import {
   StackedPrOutcome,
   deliver,
   formatDeliveryReply,
+  TouchKind,
 } from "./stacked-pr.js";
 
 export type { Delivery } from "./stacked-pr.js";
@@ -149,7 +150,7 @@ async function runTouch(
   });
 }
 
-const SPECS: Record<"docstrings" | "tests" | "simplify" | "autofix", TouchSpec> = {
+const SPECS: Record<TouchKind, TouchSpec> = {
   docstrings: {
     touch: "docstrings",
     commitMessage: "[DiffSentry] Add docstrings",
@@ -181,14 +182,14 @@ const SPECS: Record<"docstrings" | "tests" | "simplify" | "autofix", TouchSpec> 
  * command branches share one formatter and none of them can drop a failure.
  */
 export function formatTouchReply(
-  kind: keyof typeof SPECS,
+  kind: TouchKind,
   outcome: StackedPrOutcome,
   t: Translator = en,
 ): string {
   // The one outcome error written here; the rest come from stacked-pr.ts.
   const drawn =
     outcome.error === en("touch.autofixUnreadable") ? { ...outcome, error: t("touch.autofixUnreadable") } : outcome;
-  return formatDeliveryReply(drawn, t(`touch.subjects.${kind}`), t(`touch.empty.${kind}`), t);
+  return formatDeliveryReply(drawn, kind, t(`touch.empty.${kind}`), t);
 }
 
 // ─── Public API ───────────────────────────────────────────────

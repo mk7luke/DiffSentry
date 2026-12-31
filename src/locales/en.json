@@ -325,9 +325,8 @@
     "footer": "<sub>Drafted automatically once the review of `{{sha}}` came back green, every check passed and every review thread was resolved, and rewritten in place on later commits. Re-run by hand with `@{{botName}} release-notes`, or set `release_notes.auto: false` in `.diffsentry.yaml` to stop.</sub>"
   },
   "commands": {
-    "unknown": "> [!NOTE]\n> Unknown command `{{command}}`. {{hint}}",
-    "didYouMean": "Did you mean `{{command}}`?",
-    "runHelp": "Run `{{command}}` for the full list.",
+    "unknownSuggest": "> [!NOTE]\n> Unknown command `{{command}}`. Did you mean `{{suggestion}}`?",
+    "unknownHelp": "> [!NOTE]\n> Unknown command `{{command}}`. Run `{{help}}` for the full list.",
     "help": {
       "title": "## DiffSentry Commands",
       "intro": "Start a comment with a slash command. `/{{botName}} <command>` always works; the\nshort form is a convenience that other bots on this repo may also claim.",
@@ -379,7 +378,7 @@
   },
   "configuration": {
     "title": "## DiffSentry Configuration",
-    "repoHeading": "### Repository Configuration (.diffsentry.yaml)",
+    "repoHeading": "### Repository Configuration ({{file}})",
     "none": "_No repository configuration file found. Using defaults._",
     "serverHeading": "### Server Configuration",
     "tableHeader": "| Setting | Value |\n|---------|-------|",
@@ -442,10 +441,10 @@
     "failingChecks_other": "{{count}} failing commit status checks: {{checks}}.",
     "pendingChecks_one": "{{count}} pending check: {{checks}}.",
     "pendingChecks_other": "{{count}} pending checks: {{checks}}.",
-    "allResolved_one": "all {{count}} DiffSentry thread is resolved",
-    "allResolved_other": "all {{count}} DiffSentry threads are resolved",
-    "staleCleared": "Cleared a stale failing `{{check}}` check — {{allResolved}}. GitHub's check list may take a moment to catch up.",
-    "staleNotCleared": "The failing `{{check}}` check is stale ({{allResolved}}), but refreshing it failed. Re-run `@{{botName}} ship`, or push a commit to trigger a fresh review.",
+    "staleCleared_one": "Cleared a stale failing `{{check}}` check — all {{count}} DiffSentry thread is resolved. GitHub's check list may take a moment to catch up.",
+    "staleNotCleared_one": "The failing `{{check}}` check is stale (all {{count}} DiffSentry thread is resolved), but refreshing it failed. Re-run `@{{botName}} ship`, or push a commit to trigger a fresh review.",
+    "staleCleared_other": "Cleared a stale failing `{{check}}` check — all {{count}} DiffSentry threads are resolved. GitHub's check list may take a moment to catch up.",
+    "staleNotCleared_other": "The failing `{{check}}` check is stale (all {{count}} DiffSentry threads are resolved), but refreshing it failed. Re-run `@{{botName}} ship`, or push a commit to trigger a fresh review.",
     "staleReview": "The `CHANGES_REQUESTED` review is stale — every thread it opened is resolved. GitHub still counts it against branch protection, so dismiss it if the merge button stays blocked.",
     "tableHeader": "| Surface | Status |\n|---|---|",
     "reviewRow": "| DiffSentry review | `{{state}}` |",
@@ -612,12 +611,6 @@
     "semgrepFallback": "Semgrep matched a rule."
   },
   "touch": {
-    "subjects": {
-      "docstrings": "docstrings",
-      "tests": "unit tests",
-      "simplify": "simplifications",
-      "autofix": "fixes"
-    },
     "empty": {
       "docstrings": "No files needed docstring updates.",
       "tests": "Could not generate tests for these changes.",
@@ -627,13 +620,37 @@
     "autofixUnreadable": "I couldn't read the review comments on this PR, so there was nothing to fix."
   },
   "delivery": {
-    "opened_one": "Opened {{url}} with {{subject}} for {{count}} file(s), stacked on `{{base}}`.",
-    "opened_other": "Opened {{url}} with {{subject}} for {{count}} file(s), stacked on `{{base}}`.",
+    "opened": {
+      "docstrings_one": "Opened {{url}} with docstrings for {{count}} file(s), stacked on `{{base}}`.",
+      "docstrings_other": "Opened {{url}} with docstrings for {{count}} file(s), stacked on `{{base}}`.",
+      "tests_one": "Opened {{url}} with unit tests for {{count}} file(s), stacked on `{{base}}`.",
+      "tests_other": "Opened {{url}} with unit tests for {{count}} file(s), stacked on `{{base}}`.",
+      "simplify_one": "Opened {{url}} with simplifications for {{count}} file(s), stacked on `{{base}}`.",
+      "simplify_other": "Opened {{url}} with simplifications for {{count}} file(s), stacked on `{{base}}`.",
+      "autofix_one": "Opened {{url}} with fixes for {{count}} file(s), stacked on `{{base}}`.",
+      "autofix_other": "Opened {{url}} with fixes for {{count}} file(s), stacked on `{{base}}`."
+    },
     "orphanBranch": "The generated changes are on `{{branch}}` — nothing was deleted, so you can open the PR by hand or delete the branch.",
-    "applied_one": "Applied {{subject}} to {{count}} file(s).",
-    "applied_other": "Applied {{subject}} to {{count}} file(s).",
-    "appliedCommit_one": "Applied {{subject}} to {{count}} file(s). Commit: `{{sha}}`",
-    "appliedCommit_other": "Applied {{subject}} to {{count}} file(s). Commit: `{{sha}}`",
+    "applied": {
+      "docstrings_one": "Applied docstrings to {{count}} file(s).",
+      "docstrings_other": "Applied docstrings to {{count}} file(s).",
+      "tests_one": "Applied unit tests to {{count}} file(s).",
+      "tests_other": "Applied unit tests to {{count}} file(s).",
+      "simplify_one": "Applied simplifications to {{count}} file(s).",
+      "simplify_other": "Applied simplifications to {{count}} file(s).",
+      "autofix_one": "Applied fixes to {{count}} file(s).",
+      "autofix_other": "Applied fixes to {{count}} file(s)."
+    },
+    "appliedCommit": {
+      "docstrings_one": "Applied docstrings to {{count}} file(s). Commit: `{{sha}}`",
+      "docstrings_other": "Applied docstrings to {{count}} file(s). Commit: `{{sha}}`",
+      "tests_one": "Applied unit tests to {{count}} file(s). Commit: `{{sha}}`",
+      "tests_other": "Applied unit tests to {{count}} file(s). Commit: `{{sha}}`",
+      "simplify_one": "Applied simplifications to {{count}} file(s). Commit: `{{sha}}`",
+      "simplify_other": "Applied simplifications to {{count}} file(s). Commit: `{{sha}}`",
+      "autofix_one": "Applied fixes to {{count}} file(s). Commit: `{{sha}}`",
+      "autofix_other": "Applied fixes to {{count}} file(s). Commit: `{{sha}}`"
+    },
     "failures_one": "I couldn't write {{count}} file(s):",
     "failures_other": "I couldn't write {{count}} file(s):"
   }

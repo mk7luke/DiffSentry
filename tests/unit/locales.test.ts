@@ -30,4 +30,16 @@ describe("catalogProblems", () => {
   it("reports a changed placeholder", () => {
     expect(catalogProblems(en, { a: { hi: "Hola {{nombre}}" } })).toEqual(["placeholders differ in a.hi"]);
   });
+
+  it("reports a changed code span", () => {
+    const source = { a: "Run `/review` or set `key: false`." };
+    expect(catalogProblems(source, { a: "Pon `key: false` o usa `/review`." })).toEqual([]);
+    expect(catalogProblems(source, { a: "Usa `/revisar` o `key: false`." })).toEqual(["code spans differ in a"]);
+  });
+
+  it("lets the zero, one and two forms leave out the number", () => {
+    expect(catalogProblems(en, { a: { n_zero: "none", n_one: "a file", n_two: "a pair" } })).toEqual([]);
+    expect(catalogProblems(en, { a: { n_few: "files" } })).toEqual(["placeholders differ in a.n_few"]);
+    expect(catalogProblems(en, { a: { n_one: "{{total}}" } })).toEqual(["placeholders differ in a.n_one"]);
+  });
 });

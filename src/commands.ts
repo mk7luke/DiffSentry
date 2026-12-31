@@ -285,10 +285,10 @@ export function formatUnknownCommandMessage(
 ): string {
   const prefix = syntax === "slash-namespaced" ? `/${botName} ` : "/";
   const suggestion = suggestCommand(name);
-  const hint = suggestion
-    ? t("commands.didYouMean", { command: `${prefix}${suggestion}${COMMAND_ARGS[suggestion] ?? ""}` })
-    : t("commands.runHelp", { command: `${prefix}help` });
-  return t("commands.unknown", { command: `${prefix}${name}`, hint });
+  const command = `${prefix}${name}`;
+  return suggestion
+    ? t("commands.unknownSuggest", { command, suggestion: `${prefix}${suggestion}${COMMAND_ARGS[suggestion] ?? ""}` })
+    : t("commands.unknownHelp", { command, help: `${prefix}help` });
 }
 
 /**
@@ -376,7 +376,7 @@ export function formatConfigMessage(
 
   return `${t("configuration.title")}
 
-${t("configuration.repoHeading")}
+${t("configuration.repoHeading", { file: ".diffsentry.yaml" })}
 
 ${repoBody}
 

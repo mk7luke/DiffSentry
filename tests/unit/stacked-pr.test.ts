@@ -363,7 +363,7 @@ describe("formatDeliveryReply", () => {
   it("tells the user where an orphaned branch is", () => {
     const reply = formatDeliveryReply(
       { ...base, filesChanged: 1, error: "PR refused", orphanBranch: "diffsentry/tests/pr-1-a-b" },
-      "unit tests",
+      "tests",
       "nothing to do",
     );
     expect(reply).toContain("diffsentry/tests/pr-1-a-b");

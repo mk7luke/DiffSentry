@@ -756,6 +756,8 @@ export interface CustomCheck {
 export type CheckOutcome = "passed" | "failed" | "inconclusive";
 
 export interface CheckResult {
+  /** Set on our own title and description checks, whose names get translated. */
+  builtin?: "title" | "description";
   name: string;
   mode: CheckMode;
   outcome: CheckOutcome;

@@ -51,7 +51,7 @@ export function parseCheckResponse(raw: string): { outcome: CheckOutcome; messag
     const failed = (): { outcome: CheckOutcome; message: string } =>
       message
         ? { outcome: "failed", message }
-        : { outcome: "inconclusive", message: "The model reported a failure but gave no reason." };
+        : { outcome: "inconclusive", message: en("preMerge.messages.noReason") };
     const o = typeof parsed.outcome === "string" ? parsed.outcome.toLowerCase() : undefined;
     if (o === "pass" || o === "passed") return { outcome: "passed", message };
     if (o === "fail" || o === "failed") return failed();
@@ -61,7 +61,7 @@ export function parseCheckResponse(raw: string): { outcome: CheckOutcome; messag
   } catch {
     // fall through
   }
-  return { outcome: "inconclusive", message: "Could not evaluate — the model's answer was unreadable." };
+  return { outcome: "inconclusive", message: en("preMerge.messages.unreadable") };
 }
 
 /**
@@ -77,45 +77,46 @@ export async function runPreMergeChecks(
   // ── Title check ──────────────────────────────────────────────
   if (config.title && config.title.mode !== "off") {
     const mode = config.title.mode ?? "warning";
+    const check = { builtin: "title" as const, name: en("preMerge.checkNames.title"), mode };
     logger.debug("Running pre-merge title check");
 
     if (!context.title || context.title.trim().length === 0) {
-      results.push({ name: "PR Title", mode, outcome: "failed", message: "Title is empty" });
+      results.push({ ...check, outcome: "failed", message: en("preMerge.messages.titleEmpty") });
     } else if (context.title.startsWith("WIP") || context.title.startsWith("Draft")) {
-      results.push({ name: "PR Title", mode, outcome: "failed", message: "Title starts with WIP or Draft" });
+      results.push({ ...check, outcome: "failed", message: en("preMerge.messages.titleWip") });
     } else if (config.title.requirements) {
       const result = await aiCheck(
-        "PR Title",
+        check.name,
         `Evaluate the PR title against these requirements.\n\nTitle: "${context.title}"\n\nRequirements: ${config.title.requirements}`,
       );
-      results.push({ name: "PR Title", mode, ...result });
+      results.push({ ...check, ...result });
     } else {
-      results.push({ name: "PR Title", mode, outcome: "passed", message: "Title follows conventions" });
+      results.push({ ...check, outcome: "passed", message: en("preMerge.messages.titleOk") });
     }
   }
 
   // ── Description check ────────────────────────────────────────
   if (config.description && config.description.mode !== "off") {
     const mode = config.description.mode ?? "warning";
+    const check = { builtin: "description" as const, name: en("preMerge.checkNames.description"), mode };
     logger.debug("Running pre-merge description check");
 
     if (!context.description || context.description.trim().length === 0) {
-      results.push({ name: "PR Description", mode, outcome: "failed", message: "Description is empty" });
+      results.push({ ...check, outcome: "failed", message: en("preMerge.messages.descriptionEmpty") });
     } else if (context.description.trim().length <= 20) {
       results.push({
-        name: "PR Description",
-        mode,
+        ...check,
         outcome: "failed",
-        message: "Description is too short (must be more than 20 characters)",
+        message: en("preMerge.messages.descriptionShort"),
       });
     } else if (config.description.requirements) {
       const result = await aiCheck(
-        "PR Description",
+        check.name,
         `Evaluate the PR description (shown above) against these requirements.\n\nRequirements: ${config.description.requirements}`,
       );
-      results.push({ name: "PR Description", mode, ...result });
+      results.push({ ...check, ...result });
     } else {
-      results.push({ name: "PR Description", mode, outcome: "passed", message: "Description meets requirements" });
+      results.push({ ...check, outcome: "passed", message: en("preMerge.messages.descriptionOk") });
     }
   }
 
@@ -155,10 +156,8 @@ function cell(text: string): string {
 
 // Our own names and messages are stored in English and translated only when
 // drawn. Anything else is a configured check name or model text.
-function drawnName(name: string, t: Translator): string {
-  if (name === "PR Title") return t("preMerge.checkNames.title");
-  if (name === "PR Description") return t("preMerge.checkNames.description");
-  return name;
+function drawnName(result: CheckResult, t: Translator): string {
+  return result.builtin ? t(`preMerge.checkNames.${result.builtin}`) : result.name;
 }
 
 const FIXED_MESSAGES = [
@@ -206,7 +205,7 @@ export function formatCheckResults(results: CheckResult[], t: Translator = en): 
     sections.push(t("preMerge.tableHeader"));
     for (const r of failed) {
       const status = r.mode === "warning" ? t("preMerge.statusWarning") : t("preMerge.statusBlocks");
-      sections.push(`| ${cell(drawnName(r.name, t))} | ${status} | ${cell(drawnMessage(r.message, t))} |`);
+      sections.push(`| ${cell(drawnName(r, t))} | ${status} | ${cell(drawnMessage(r.message, t))} |`);
     }
     sections.push("");
   }
@@ -217,7 +216,7 @@ export function formatCheckResults(results: CheckResult[], t: Translator = en): 
     sections.push("");
     sections.push(t("preMerge.unverifiedHeader"));
     for (const r of inconclusive) {
-      sections.push(`| ${cell(drawnName(r.name, t))} | ${cell(drawnMessage(r.message, t))} |`);
+      sections.push(`| ${cell(drawnName(r, t))} | ${cell(drawnMessage(r.message, t))} |`);
     }
     sections.push("");
     sections.push(`</details>`);
@@ -230,7 +229,7 @@ export function formatCheckResults(results: CheckResult[], t: Translator = en): 
     sections.push("");
     sections.push(t("preMerge.tableHeader"));
     for (const r of passed) {
-      sections.push(`| ${cell(drawnName(r.name, t))} | ${t("preMerge.statusPassed")} | ${cell(drawnMessage(r.message, t))} |`);
+      sections.push(`| ${cell(drawnName(r, t))} | ${t("preMerge.statusPassed")} | ${cell(drawnMessage(r.message, t))} |`);
     }
     sections.push("");
     sections.push(`</details>`);
@@ -269,7 +268,7 @@ export function clampStatusDescription(text: string): string {
  * through the walkthrough to find out which one.
  */
 export function describePreMergeStatus(results: CheckResult[], t: Translator = en): string {
-  const names = (rs: CheckResult[]) => rs.map((r) => drawnName(r.name, t)).join(t("common.listSeparator"));
+  const names = (rs: CheckResult[]) => rs.map((r) => drawnName(r, t)).join(t("common.listSeparator"));
   const errors = results.filter((r) => r.outcome === "failed" && r.mode === "error");
   const warnings = results.filter((r) => r.outcome === "failed" && r.mode === "warning");
 

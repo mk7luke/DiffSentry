@@ -126,11 +126,7 @@ export function renderShipCheck(input: {
   blockers.push(...(input.extraBlockers ?? []));
 
   if (staleFailing.length > 0) {
-    const values = {
-      check: REVIEW_STATUS_CONTEXT,
-      allResolved: t("ship.allResolved", { count: threads.botTotal }),
-      botName,
-    };
+    const values = { check: REVIEW_STATUS_CONTEXT, count: threads.botTotal, botName };
     notes.push(statusRefreshed ? t("ship.staleCleared", values) : t("ship.staleNotCleared", values));
   }
   if (staleReviewState) {

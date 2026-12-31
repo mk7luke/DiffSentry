@@ -373,12 +373,14 @@ export async function deliver(
  * The receipt DiffSentry posts after a finishing touch.
  *
  * Single source for all four touches so no path can forget to mention a
- * failure. `subject` is the noun phrase for what was produced ("docstrings",
- * "unit tests"), `emptyNote` what to say when the model returned nothing.
+ * failure. `kind` says what was produced, `emptyNote` what to say when the model returned nothing.
  */
+/** The finishing touches; each has its own receipt sentences in the catalog. */
+export type TouchKind = "docstrings" | "tests" | "simplify" | "autofix";
+
 export function formatDeliveryReply(
   outcome: StackedPrOutcome,
-  subject: string,
+  kind: TouchKind,
   emptyNote: string,
   t: Translator = en,
 ): string {
@@ -386,9 +388,8 @@ export function formatDeliveryReply(
 
   if (outcome.stacked) {
     lines.push(
-      t("delivery.opened", {
+      t(`delivery.opened.${kind}`, {
         url: outcome.stacked.url,
-        subject,
         count: outcome.filesChanged,
         base: outcome.stacked.base,
       }),
@@ -399,11 +400,11 @@ export function formatDeliveryReply(
       lines.push("", t("delivery.orphanBranch", { branch: outcome.orphanBranch }));
     }
   } else if (outcome.filesChanged > 0) {
-    const values = { subject, count: outcome.filesChanged };
+    const values = { count: outcome.filesChanged };
     lines.push(
       outcome.commitSha
-        ? t("delivery.appliedCommit", { ...values, sha: outcome.commitSha.slice(0, 7) })
-        : t("delivery.applied", values),
+        ? t(`delivery.appliedCommit.${kind}`, { ...values, sha: outcome.commitSha.slice(0, 7) })
+        : t(`delivery.applied.${kind}`, values),
     );
   } else {
     lines.push(emptyNote);
