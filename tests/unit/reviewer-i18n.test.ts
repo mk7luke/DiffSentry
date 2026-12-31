@@ -285,6 +285,17 @@ describe("the config read never gets in a command's way", () => {
     expect(h.posts[1].body).toContain("> ## DiffSentry resumed");
   });
 
+  it("still replies in English when GitHub refuses the client for the read", async () => {
+    const h = setup();
+    const { github } = h.reviewer as unknown as { github: { getInstallationOctokit: () => Promise<unknown> } };
+    // Only the first call fails; the reply gets a working client.
+    vi.spyOn(github, "getInstallationOctokit").mockRejectedValueOnce(new Error("reason-x"));
+    await h.command("@diffsentry help");
+    expect(h.configLoads).toEqual([]);
+    expect(h.posts).toHaveLength(1);
+    expect(h.posts[0].body).toContain("## DiffSentry Commands");
+  });
+
   it("pauses before the read finishes", async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
