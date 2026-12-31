@@ -41,15 +41,17 @@ describe("findingSource reads tags, not body text", () => {
   });
 });
 
-describe("extractFindingMeta rule", () => {
-  it("reads today's English built-in footer", () => {
+describe("extractFindingMeta on a built-in finding", () => {
+  it("takes the title but no rule from today's English footer", () => {
     const [finding] = runPatternChecks(added("const o = Object.assign({}, a);"), {});
     expect(finding.body).toContain("built-in pattern check");
-    expect(extractFindingMeta(finding.body).rule).toBe("builtin_patterns");
+    const meta = extractFindingMeta(finding.body);
+    expect(meta.title).toBe(finding.title);
+    expect(meta.rule).toBeUndefined();
   });
 
-  it("reads a translated footer", () => {
-    const body = "_Comprobación integrada de DiffSentry: desactívela con `reviews.builtin_patterns: false`._";
-    expect(extractFindingMeta(body).rule).toBe("builtin_patterns");
+  it("takes the title but no rule from a translated footer", () => {
+    const body = "**Copia innecesaria.**\n\n_Comprobación integrada de DiffSentry: desactívela con `reviews.builtin_patterns: false`._";
+    expect(extractFindingMeta(body)).toEqual({ title: "Copia innecesaria." });
   });
 });

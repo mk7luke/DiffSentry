@@ -5,6 +5,7 @@ import type { AntiPattern, CommentSeverity, CommentType, IssueContext, PRContext
 import type { RiskAssessment } from "../insights.js";
 import type { WalkthroughState } from "../walkthrough-state.js";
 import { logger } from "../logger.js";
+import type { FindingSource } from "../finding-source.js";
 
 /** Best-effort upsert of a (owner, repo) row. */
 export function recordRepo(opts: {
@@ -143,7 +144,7 @@ export function recordReview(opts: {
 }
 
 /** Bulk insert findings for a review. */
-export function recordFindings(reviewId: number, comments: ReviewComment[], sourceFor: (c: ReviewComment) => "ai" | "safety" | "builtin" | "custom" | "eslint" | "tsc" | "semgrep" = () => "ai"): void {
+export function recordFindings(reviewId: number, comments: ReviewComment[], sourceFor: (c: ReviewComment) => FindingSource = () => "ai"): void {
   const db = openDatabase();
   if (!db || comments.length === 0) return;
   try {

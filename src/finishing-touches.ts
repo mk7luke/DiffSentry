@@ -132,7 +132,6 @@ async function runTouch(
   octokit: Octokit,
   context: PRContext,
   ai: AIProvider,
-  _repoConfig: RepoConfig | undefined,
   delivery: Delivery,
   spec: TouchSpec,
   prompt: string,
@@ -206,7 +205,7 @@ export async function generateDocstrings(
   octokit: Octokit,
   context: PRContext,
   ai: AIProvider,
-  repoConfig?: RepoConfig,
+  _repoConfig?: RepoConfig,
   delivery: Delivery = "branch",
 ): Promise<StackedPrOutcome> {
   logger.info({ pr: context.pullNumber, delivery }, "Generating docstrings for PR");
@@ -218,14 +217,14 @@ export async function generateDocstrings(
 
 ${buildFileContext(files)}`;
 
-  return runTouch(octokit, context, ai, repoConfig, delivery, SPECS.docstrings, prompt);
+  return runTouch(octokit, context, ai, delivery, SPECS.docstrings, prompt);
 }
 
 export async function generateTests(
   octokit: Octokit,
   context: PRContext,
   ai: AIProvider,
-  repoConfig?: RepoConfig,
+  _repoConfig?: RepoConfig,
   delivery: Delivery = "branch",
 ): Promise<StackedPrOutcome> {
   logger.info({ pr: context.pullNumber, delivery }, "Generating tests for PR");
@@ -237,14 +236,14 @@ export async function generateTests(
 
 ${buildFileContext(files)}`;
 
-  return runTouch(octokit, context, ai, repoConfig, delivery, SPECS.tests, prompt);
+  return runTouch(octokit, context, ai, delivery, SPECS.tests, prompt);
 }
 
 export async function simplifyCode(
   octokit: Octokit,
   context: PRContext,
   ai: AIProvider,
-  repoConfig?: RepoConfig,
+  _repoConfig?: RepoConfig,
   delivery: Delivery = "branch",
 ): Promise<StackedPrOutcome> {
   logger.info({ pr: context.pullNumber, delivery }, "Simplifying code for PR");
@@ -256,14 +255,14 @@ export async function simplifyCode(
 
 ${buildFileContext(files)}`;
 
-  return runTouch(octokit, context, ai, repoConfig, delivery, SPECS.simplify, prompt);
+  return runTouch(octokit, context, ai, delivery, SPECS.simplify, prompt);
 }
 
 export async function autofix(
   octokit: Octokit,
   context: PRContext,
   ai: AIProvider,
-  repoConfig?: RepoConfig,
+  _repoConfig?: RepoConfig,
   delivery: Delivery = "branch",
 ): Promise<StackedPrOutcome> {
   logger.info({ pr: context.pullNumber, delivery }, "Auto-fixing review comments for PR");
@@ -321,5 +320,5 @@ ${commentText}
 ### Files
 ${buildFileContext(files)}`;
 
-  return runTouch(octokit, context, ai, repoConfig, delivery, SPECS.autofix, prompt);
+  return runTouch(octokit, context, ai, delivery, SPECS.autofix, prompt);
 }
