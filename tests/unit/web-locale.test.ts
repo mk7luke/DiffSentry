@@ -76,8 +76,8 @@ describe("number helpers", () => {
     expect([950, 1234, 12_300, 4_100_000, 1_234_000_000, null].map(formatTokens)).toEqual(["950", "1.2k", "12k", "4.1M", "1234M", "0"]);
     expect([0, 0.0012, 0.0615, 0.5, 1234.5, -2, null].map(formatUsd)).toEqual(["$0.00", "$0.0012", "$0.061", "$0.500", "$1,234.50", "$-2.00", "$0.00"]);
     expect([null, 512, 1536, 1010 * 1024, 20 * 1024 ** 2].map(formatBytes)).toEqual(["—", "512 B", "1.5 KB", "1010 KB", "20 MB"]);
-    expect(formatMinutesSaved(390)).toEqual({ value: "6.5", unit: "hours" });
-    expect(formatMinutesSaved(480 * 1234)).toEqual({ value: "1234", unit: "work-days" });
+    expect(formatMinutesSaved(390)).toEqual({ value: "6.5", unit: "hours", count: 6.5 });
+    expect(formatMinutesSaved(480 * 1234)).toEqual({ value: "1234", unit: "workDays", count: 1234 });
     expect(formatNumber(1234567)).toBe("1,234,567");
   });
 

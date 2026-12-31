@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { createBrowserRouter, Link, Navigate } from "react-router";
+import { useTranslation } from "react-i18next";
 import { DEMO, DEMO_BASENAME } from "./demo/mode";
 import { Shell } from "./components/Shell";
 import { useAuth } from "./auth/useAuth";
@@ -34,13 +35,14 @@ import { LoadingState, NotFoundState, RouteErrorBoundary } from "./components/st
 const RepoConfigPage = lazy(() => import("./pages/RepoConfig").then((m) => ({ default: m.RepoConfigPage })));
 
 function NotFoundPage() {
+  const { t } = useTranslation();
   return (
     <div style={{ marginTop: 14 }}>
       <NotFoundState
-        message="That page doesn't exist."
+        message={t("states.noSuchPage")}
         action={
           <Link to="/overview" className="btn btn-primary">
-            ← Back to overview
+            {t("states.backToOverviewArrow")}
           </Link>
         }
       />
@@ -48,12 +50,17 @@ function NotFoundPage() {
   );
 }
 
+function ConfigEditorFallback() {
+  const { t } = useTranslation();
+  return <LoadingState label={t("states.loadingEditor")} />;
+}
+
 // The "/" landing tab is role-aware: admins drop straight into the live Ops
 // Console; everyone else lands on the repo Overview. We wait for /me so the
 // first paint doesn't flash the wrong tab and then bounce.
 function RootLanding() {
   const { role, isLoading } = useAuth();
-  if (isLoading) return <LoadingState label="Loading…" />;
+  if (isLoading) return <LoadingState />;
   return <Navigate to={role === "admin" ? "/ops" : "/overview"} replace />;
 }
 
@@ -77,7 +84,7 @@ export const router = createBrowserRouter(
       {
         path: "/repos/:owner/:repo/config",
         element: (
-          <Suspense fallback={<LoadingState label="Loading config editor…" />}>
+          <Suspense fallback={<ConfigEditorFallback />}>
             <RepoConfigPage />
           </Suspense>
         ),

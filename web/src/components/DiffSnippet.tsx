@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { parseUnifiedDiff, langFromPath, type DiffLine } from "../lib/unified-diff";
 import { highlightLine } from "../lib/highlight";
 
@@ -28,6 +29,7 @@ export function DiffSnippet({
   line: number | null;
   truncated?: boolean;
 }) {
+  const { t } = useTranslation();
   const window = useMemo(() => {
     if (!diff || !path || line == null) return null;
     const files = parseUnifiedDiff(diff);
@@ -44,7 +46,7 @@ export function DiffSnippet({
     return { lines: all.slice(start, end), anchorIdx: idx - start, lang: langFromPath(path) };
   }, [diff, path, line]);
 
-  const location = path ? `${path}${line != null ? `:${line}` : ""}` : "Unknown location";
+  const location = path ? `${path}${line != null ? `:${line}` : ""}` : t("diff.unknownLocation");
 
   if (!window) {
     return (
@@ -53,18 +55,18 @@ export function DiffSnippet({
         <span className="muted">
           {" — "}
           {diff
-            ? "the changed lines aren't in the current diff (the PR moved on since this finding, or the line is in a truncated hunk)."
-            : "the diff for this PR couldn't be loaded."}
+            ? t("diff.snippetMoved")
+            : t("diff.snippetUnloaded")}
         </span>
       </div>
     );
   }
 
   return (
-    <figure className="triage-snippet" aria-label={`Diff around ${location}`}>
+    <figure className="triage-snippet" aria-label={t("diff.around", { location })}>
       <figcaption className="triage-snippet-head mono">
         {location}
-        {truncated ? <span className="muted"> · diff truncated</span> : null}
+        {truncated ? <span className="muted"> {t("diff.snippetTruncated")}</span> : null}
       </figcaption>
       <table className="diffv-code">
         <tbody>

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TKey } from "../i18n";
 import { useAuth } from "../auth/useAuth";
 import { useToast } from "../realtime/toast";
 import { useBulkTriage, useTriageFinding, type TriageVars } from "../api/hooks";
@@ -34,13 +36,14 @@ interface TriageMenuProps {
   compact?: boolean;
 }
 
-const STATES: Array<{ value: TriageState; label: string; tone: string }> = [
-  { value: "accepted", label: "Accept", tone: "good" },
-  { value: "dismissed", label: "Dismiss", tone: "danger" },
-  { value: "snoozed", label: "Snooze", tone: "warn" },
+const STATES: Array<{ value: TriageState; labelKey: TKey; markedKey: TKey }> = [
+  { value: "accepted", labelKey: "triage.accept", markedKey: "triage.markedAccepted" },
+  { value: "dismissed", labelKey: "triage.dismiss", markedKey: "triage.markedDismissed" },
+  { value: "snoozed", labelKey: "triage.snooze", markedKey: "triage.markedSnoozed" },
 ];
 
-export function TriageMenu({ target, label = "Triage", variant = "ghost", onDone, compact }: TriageMenuProps) {
+export function TriageMenu({ target, label, variant = "ghost", onDone, compact }: TriageMenuProps) {
+  const { t } = useTranslation();
   const { capabilities } = useAuth();
   const { push } = useToast();
   const single = useTriageFinding();
@@ -76,7 +79,7 @@ export function TriageMenu({ target, label = "Triage", variant = "ghost", onDone
 
   async function apply() {
     if (state === "snoozed" && !until) {
-      push({ tone: "danger", title: "Pick a snooze-until date first." });
+      push({ tone: "danger", title: t("triage.pickDate") });
       return;
     }
     const vars: TriageVars = {
@@ -97,8 +100,8 @@ export function TriageMenu({ target, label = "Triage", variant = "ghost", onDone
       }
       push({
         tone: "success",
-        title: `Marked ${state}`,
-        body: changed > 0 ? `${changed} finding${changed === 1 ? "" : "s"} updated` : "Already up to date",
+        title: t(STATES.find((s) => s.value === state)!.markedKey),
+        body: changed > 0 ? t("triage.updated", { count: changed }) : t("triage.upToDate"),
       });
       setOpen(false);
       setNote("");
@@ -111,10 +114,10 @@ export function TriageMenu({ target, label = "Triage", variant = "ghost", onDone
       const message =
         err instanceof ApiError
           ? err.code === "forbidden"
-            ? "You don't have permission to triage."
+            ? t("triage.forbidden")
             : err.message
-          : "Triage failed.";
-      push({ tone: "danger", title: "Triage failed", body: message });
+          : t("triage.failed");
+      push({ tone: "danger", title: t("triage.failedTitle"), body: message });
     }
   }
 
@@ -135,7 +138,7 @@ export function TriageMenu({ target, label = "Triage", variant = "ghost", onDone
         ) : succeeded ? (
           <CheckIcon className="btn-success-check" aria-hidden="true" />
         ) : null}
-        {label}
+        {label ?? t("triage.button")}
         {targetCount !== undefined ? ` (${targetCount})` : ""}
       </button>
       {open ? (
@@ -148,7 +151,7 @@ export function TriageMenu({ target, label = "Triage", variant = "ghost", onDone
           />
           <div
             role="dialog"
-            aria-label="Triage finding"
+            aria-label={t("triage.dialog")}
             style={{
               position: "fixed",
               top: pos?.top ?? 0,
@@ -174,14 +177,14 @@ export function TriageMenu({ target, label = "Triage", variant = "ghost", onDone
                     onClick={() => setState(s.value)}
                     aria-pressed={active}
                   >
-                    {s.label}
+                    {t(s.labelKey)}
                   </button>
                 );
               })}
             </div>
             {state === "snoozed" ? (
               <label className="field" style={{ display: "block", marginBottom: 10 }}>
-                <span style={{ fontSize: 11, color: "var(--text-3)" }}>Snooze until</span>
+                <span style={{ fontSize: 11, color: "var(--text-3)" }}>{t("triage.snoozeUntil")}</span>
                 <input
                   type="date"
                   value={until}
@@ -191,22 +194,22 @@ export function TriageMenu({ target, label = "Triage", variant = "ghost", onDone
               </label>
             ) : null}
             <label className="field" style={{ display: "block", marginBottom: 12 }}>
-              <span style={{ fontSize: 11, color: "var(--text-3)" }}>Note (optional)</span>
+              <span style={{ fontSize: 11, color: "var(--text-3)" }}>{t("triage.note")}</span>
               <input
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Why?"
+                placeholder={t("triage.notePlaceholder")}
                 maxLength={2000}
                 style={{ width: "100%", marginTop: 4 }}
               />
             </label>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
               <button type="button" className="btn btn-link" onClick={() => setOpen(false)}>
-                Cancel
+                {t("common.cancel")}
               </button>
               <button type="button" className="btn btn-primary" onClick={apply} disabled={pending}>
-                {pending ? "Applying…" : "Apply"}
+                {pending ? t("triage.applying") : t("triage.apply")}
               </button>
             </div>
           </div>

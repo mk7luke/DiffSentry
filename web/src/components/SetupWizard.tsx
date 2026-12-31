@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { useTranslation } from "react-i18next";
 import { useDiagnostics } from "../api/hooks";
 import { CheckRow } from "./diagnostics";
 import { AlertIcon } from "./icons";
@@ -24,6 +25,7 @@ function wasDismissed(): boolean {
 }
 
 export function SetupWizard() {
+  const { t } = useTranslation();
   const query = useDiagnostics();
   const [dismissed, setDismissed] = useState(wasDismissed);
 
@@ -45,19 +47,18 @@ export function SetupWizard() {
   }
 
   return (
-    <section className="wizard" role="region" aria-label="Setup required">
+    <section className="wizard" role="region" aria-label={t("wizard.region")}>
       <div className="wizard-head">
         <span className="wizard-icon" aria-hidden="true">
           <AlertIcon style={{ width: 20, height: 20 }} />
         </span>
         <div className="wizard-title-block">
-          <h2>Finish setting up DiffSentry</h2>
+          <h2>{t("wizard.title")}</h2>
           <p>
-            {blocking.length} {blocking.length === 1 ? "thing needs" : "things need"} attention before reviews can run.
-            Each item below tells you exactly what to set.
+            {t("wizard.blocking", { count: blocking.length })}
           </p>
         </div>
-        <button type="button" className="wizard-dismiss" onClick={dismiss} aria-label="Dismiss setup guide">
+        <button type="button" className="wizard-dismiss" onClick={dismiss} aria-label={t("wizard.dismiss")}>
           ✕
         </button>
       </div>
@@ -76,17 +77,17 @@ export function SetupWizard() {
       {advisories.length > 0 ? (
         <div className="wizard-advisories">
           <span className="muted" style={{ fontSize: 12 }}>
-            Also worth a look: {advisories.map((a) => a.label).join(", ")}.
+            {t("wizard.advisories", { list: advisories.map((a) => a.label).join(", ") })}
           </span>
         </div>
       ) : null}
 
       <div className="wizard-foot">
         <Link to="/settings/diagnostics" className="btn btn-primary btn-sm" onClick={dismiss}>
-          Open Diagnostics
+          {t("wizard.open")}
         </Link>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => query.refetch()}>
-          Re-check
+          {t("wizard.recheck")}
         </button>
       </div>
     </section>

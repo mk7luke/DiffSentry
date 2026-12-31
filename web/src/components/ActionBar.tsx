@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { Trans, useTranslation } from "react-i18next";
 import { useAuth } from "../auth/useAuth";
 import { ActionButton } from "./ActionButton";
 import { GithubIcon } from "./icons";
@@ -32,16 +33,10 @@ interface ActionBarProps {
 
 /** Chat commands surfaced as buttons. `token` is the allowlisted value the
  * /command endpoint maps back to a real "@bot <phrase>". */
-const COMMANDS: { token: string; label: string; title: string }[] = [
-  { token: "summary", label: "Summary", title: "Regenerate the PR summary + walkthrough" },
-  { token: "tldr", label: "TL;DR", title: "Post a one-paragraph TL;DR of the PR" },
-  { token: "ship", label: "Ship check", title: "Pre-flight verdict — is this PR ready to merge?" },
-  { token: "changelog", label: "Changelog", title: "Post a Keep-a-Changelog entry for this PR" },
-  { token: "generate_tests", label: "Gen tests", title: "Generate unit tests and commit to the branch" },
-  { token: "generate_docstrings", label: "Docstrings", title: "Add missing docstrings and commit to the branch" },
-];
+const COMMANDS = ["summary", "tldr", "ship", "changelog", "generate_tests", "generate_docstrings"] as const;
 
 export function ActionBar({ owner, repo, number, variant = "pr" }: ActionBarProps) {
+  const { t } = useTranslation();
   const { capabilities } = useAuth();
   const canAct = capabilities.triggerReview;
   const enc = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/prs/${number}`;
@@ -59,7 +54,7 @@ export function ActionBar({ owner, repo, number, variant = "pr" }: ActionBarProp
     <div className="action-bar">
       {variant === "repo" ? (
         <span className="action-bar-note">
-          Actions target <Link to={prPath}>#{number}</Link>
+          <Trans i18nKey="actions.target" values={{ number }} components={{ link: <Link to={prPath} /> }} />
         </span>
       ) : null}
 
@@ -73,11 +68,11 @@ export function ActionBar({ owner, repo, number, variant = "pr" }: ActionBarProp
               hideWhenDenied
               optimistic
               variant="primary"
-              successTitle="Re-review queued"
-              pendingLabel="Queuing…"
+              successTitle={t("actions.reReviewQueued")}
+              pendingLabel={t("actions.queuing")}
               invalidateKeys={invalidateKeys}
             >
-              Re-review
+              {t("actions.reReview")}
             </ActionButton>
             <ActionButton
               path={`${enc}/review`}
@@ -85,41 +80,41 @@ export function ActionBar({ owner, repo, number, variant = "pr" }: ActionBarProp
               capability="triggerReview"
               hideWhenDenied
               optimistic
-              successTitle="Full re-review queued"
-              pendingLabel="Queuing…"
+              successTitle={t("actions.fullReReviewQueued")}
+              pendingLabel={t("actions.queuing")}
               invalidateKeys={invalidateKeys}
             >
-              Full re-review
+              {t("actions.fullReReview")}
             </ActionButton>
             <ActionButton
               path={`${enc}/resolve`}
               capability="triggerReview"
               hideWhenDenied
               optimistic
-              successTitle="Threads resolved"
+              successTitle={t("actions.threadsResolved")}
               invalidateKeys={invalidateKeys}
             >
-              Resolve threads
+              {t("actions.resolveThreads")}
             </ActionButton>
             <ActionButton
               path={`${enc}/pause`}
               capability="triggerReview"
               hideWhenDenied
               optimistic
-              successTitle="Reviews paused"
+              successTitle={t("actions.paused")}
               invalidateKeys={invalidateKeys}
             >
-              Pause
+              {t("actions.pause")}
             </ActionButton>
             <ActionButton
               path={`${enc}/resume`}
               capability="triggerReview"
               hideWhenDenied
               optimistic
-              successTitle="Reviews resumed"
+              successTitle={t("actions.resumed")}
               invalidateKeys={invalidateKeys}
             >
-              Resume
+              {t("actions.resume")}
             </ActionButton>
             <ActionButton
               path={`${enc}/cancel`}
@@ -127,11 +122,11 @@ export function ActionBar({ owner, repo, number, variant = "pr" }: ActionBarProp
               hideWhenDenied
               optimistic
               variant="danger"
-              successTitle="Review canceled"
-              confirm="Abort any in-flight review for this PR?"
+              successTitle={t("actions.canceled")}
+              confirm={t("actions.cancelConfirm")}
               invalidateKeys={invalidateKeys}
             >
-              Cancel
+              {t("common.cancel")}
             </ActionButton>
           </div>
 
@@ -140,18 +135,18 @@ export function ActionBar({ owner, repo, number, variant = "pr" }: ActionBarProp
           <div className="action-bar-group">
             {COMMANDS.map((c) => (
               <ActionButton
-                key={c.token}
+                key={c}
                 path={`${enc}/command`}
-                body={{ command: c.token }}
+                body={{ command: c }}
                 capability="triggerReview"
                 hideWhenDenied
                 optimistic
-                successTitle={`${c.label} queued`}
-                pendingLabel="Queuing…"
+                successTitle={t(`actions.${c}.queued`)}
+                pendingLabel={t("actions.queuing")}
                 invalidateKeys={invalidateKeys}
-                title={c.title}
+                title={t(`actions.${c}.title`)}
               >
-                {c.label}
+                {t(`actions.${c}.label`)}
               </ActionButton>
             ))}
           </div>
@@ -161,7 +156,7 @@ export function ActionBar({ owner, repo, number, variant = "pr" }: ActionBarProp
       <span className="action-bar-spacer" />
       <a href={ghHref} className="btn btn-ghost" target="_blank" rel="noopener noreferrer">
         <GithubIcon />
-        {variant === "repo" ? `Open #${number}` : "Open in GitHub"}
+        {variant === "repo" ? t("actions.openNumber", { number }) : t("actions.openInGithub")}
       </a>
     </div>
   );

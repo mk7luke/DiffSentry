@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { Trans, useTranslation } from "react-i18next";
 import { useImpact } from "../api/hooks";
 import { useEventStream, type StreamEnvelope } from "../realtime/useEventStream";
-import { formatCompact, formatMinutesSaved, pluralize } from "../lib/format";
+import { formatCompact, formatMinutesSaved } from "../lib/format";
 import { ClockIcon, ImpactIcon, ShieldIcon } from "./icons";
 
 // ── useCountUp ──────────────────────────────────────────────────────
@@ -66,6 +67,7 @@ function useCountUp(target: number, durationMs = 950): number {
 // It owns its own 7-day Impact query so it degrades independently of the repo
 // grid below — a slow or empty impact response never blanks the page.
 export function OverviewHero() {
+  const { t } = useTranslation();
   const query = useImpact("7d");
   const qc = useQueryClient();
 
@@ -115,7 +117,7 @@ export function OverviewHero() {
         className="ov-hero ov-hero-skeleton"
         role="status"
         aria-busy="true"
-        aria-label="Loading impact summary…"
+        aria-label={t("hero.loading")}
       />
     );
   }
@@ -135,22 +137,18 @@ export function OverviewHero() {
       <section className="ov-hero ov-hero-firstrun">
         <div className="ov-hero-main">
           <div className="ov-hero-eyebrow">
-            <ShieldIcon /> DiffSentry · on watch
+            <ShieldIcon /> {t("hero.onWatch")}
           </div>
           <div className="ov-hero-headline">
             <span className="rest rest-lead">
-              Reviewing every pull request,
-              <br />
-              catching issues before they merge
+              <Trans i18nKey="hero.firstHeadline" />
             </span>
           </div>
           <div className="ov-hero-sub">
-            Open or update a pull request in an installed repo and DiffSentry starts
-            surfacing findings here — critical &amp; major issues caught, and reviewer
-            time saved.
+            {t("hero.firstSub")}
           </div>
           <Link className="ov-hero-cta" to="/impact">
-            See how impact is measured <span aria-hidden>→</span>
+            {t("hero.howMeasured")} <span aria-hidden>→</span>
           </Link>
         </div>
         <div className="ov-hero-aside">
@@ -158,8 +156,8 @@ export function OverviewHero() {
             <ClockIcon />
           </div>
           <div className="ov-hero-aside-value">0</div>
-          <div className="ov-hero-aside-unit">issues caught so far</div>
-          <div className="ov-hero-aside-note">waiting on your first review</div>
+          <div className="ov-hero-aside-unit">{t("hero.caughtSoFar")}</div>
+          <div className="ov-hero-aside-note">{t("hero.waiting")}</div>
         </div>
       </section>
     );
@@ -172,22 +170,26 @@ export function OverviewHero() {
           <ImpactIcon /> DiffSentry · {report.range.label.toLowerCase()}
         </div>
         <div className="ov-hero-headline">
-          <span className="big" aria-label={`${formatCompact(caught + bonus)} caught`}>
+          <span className="big" aria-label={t("hero.caughtLabel", { total: formatCompact(caught + bonus) })}>
             {formatCompact(headline)}
           </span>
           <span className="rest">
-            critical &amp; major {pluralize(caught + bonus, "issue")} caught
-            <br />
-            before merge
+            <Trans i18nKey="hero.headline" count={caught + bonus} />
           </span>
         </div>
         <div className="ov-hero-sub">
-          on <b>{formatCompact(c.mergedPrsCovered)}</b> merged{" "}
-          {pluralize(c.mergedPrsCovered, "PR")} · ~<b>{saved.value} {saved.unit}</b> of
-          reviewer time saved
+          <Trans
+            i18nKey="hero.sub"
+            count={c.mergedPrsCovered}
+            values={{
+              merged: formatCompact(c.mergedPrsCovered),
+              saved: t(`hero.saved.${saved.unit}`, { count: saved.count, value: saved.value }),
+            }}
+            components={{ b: <b /> }}
+          />
         </div>
         <Link className="ov-hero-cta" to="/impact">
-          View impact report <span aria-hidden>→</span>
+          {t("hero.viewReport")} <span aria-hidden>→</span>
         </Link>
       </div>
       <div className="ov-hero-aside">
@@ -195,8 +197,8 @@ export function OverviewHero() {
           <ClockIcon />
         </div>
         <div className="ov-hero-aside-value">{saved.value}</div>
-        <div className="ov-hero-aside-unit">{saved.unit} saved</div>
-        <div className="ov-hero-aside-note">≈ {report.minutesPerFinding} min/finding</div>
+        <div className="ov-hero-aside-unit">{t(`hero.unitSaved.${saved.unit}`, { count: saved.count })}</div>
+        <div className="ov-hero-aside-note">{t("hero.perFinding", { minutes: report.minutesPerFinding })}</div>
       </div>
     </section>
   );

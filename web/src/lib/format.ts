@@ -22,6 +22,13 @@ export function formatDate(iso: string): string {
   return date.toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" });
 }
 
+/** MM-DD for chart axes; the usual month and day form in other languages. */
+export function formatMonthDay(iso: string): string {
+  const locale = currentLocale();
+  if (locale === "en") return iso.slice(5, 10);
+  return new Date(iso).toLocaleDateString(locale, { month: "2-digit", day: "2-digit", timeZone: "UTC" });
+}
+
 /** Relative "3h ago" style timestamps; falls back to a date past 30 days. */
 export function relativeTime(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -162,19 +169,19 @@ export function formatCompact(n: number): string {
  * Reviewer-time saved, from minutes into a human headline.
  * < 60m → "45 min"; < 1 workday → "6.5 hrs"; else "3.2 days" (8h workdays).
  */
-export function formatMinutesSaved(minutes: number): { value: string; unit: string } {
+export function formatMinutesSaved(minutes: number): { value: string; unit: "minutes" | "hours" | "workDays"; count: number } {
   // Clamp malformed/negative input (e.g. a bad env value) to zero so the hero
   // never renders "NaN minutes" or "-5 minutes" — mirrors formatCompact's guard.
   const safe = Number.isFinite(minutes) ? Math.max(0, minutes) : 0;
-  if (safe < 60) return { value: formatFixed(safe, 0), unit: safe === 1 ? "minute" : "minutes" };
+  if (safe < 60) return { value: formatFixed(safe, 0), unit: "minutes", count: safe };
   const hours = safe / 60;
   if (hours < 8) {
     const v = hours >= 10 ? Math.round(hours) : Math.round(hours * 10) / 10;
-    return { value: v.toLocaleString(currentLocale(), { useGrouping: false }), unit: v === 1 ? "hour" : "hours" };
+    return { value: v.toLocaleString(currentLocale(), { useGrouping: false }), unit: "hours", count: v };
   }
   const days = hours / 8; // 8-hour working days
   const v = days >= 10 ? Math.round(days) : Math.round(days * 10) / 10;
-  return { value: v.toLocaleString(currentLocale(), { useGrouping: false }), unit: v === 1 ? "work-day" : "work-days" };
+  return { value: v.toLocaleString(currentLocale(), { useGrouping: false }), unit: "workDays", count: v };
 }
 
 /** Percent-change of `current` vs `prev`; null when there's no comparable prior. */

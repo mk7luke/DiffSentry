@@ -1,4 +1,5 @@
 import { createContext, useContext, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import type { JsonSchema } from "../api/types";
 import { emptyValueFor, humanizeKey } from "../lib/schema";
 
@@ -27,6 +28,7 @@ function setProp(obj: Obj, key: string, value: unknown): Obj {
 }
 
 function BoolField({ value, onChange }: { value: unknown; onChange: (v: boolean | undefined) => void }) {
+  const { t } = useTranslation();
   const disabled = useContext(DisabledCtx);
   const state = value === undefined ? "" : value ? "on" : "off";
   return (
@@ -39,9 +41,9 @@ function BoolField({ value, onChange }: { value: unknown; onChange: (v: boolean 
         onChange(v === "" ? undefined : v === "on");
       }}
     >
-      <option value="">default</option>
-      <option value="on">on</option>
-      <option value="off">off</option>
+      <option value="">{t("configForm.unset")}</option>
+      <option value="on">{t("configForm.on")}</option>
+      <option value="off">{t("configForm.off")}</option>
     </select>
   );
 }
@@ -55,6 +57,7 @@ function EnumField({
   value: unknown;
   onChange: (v: string | undefined) => void;
 }) {
+  const { t } = useTranslation();
   const disabled = useContext(DisabledCtx);
   return (
     <select
@@ -63,7 +66,7 @@ function EnumField({
       value={typeof value === "string" ? value : ""}
       onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
     >
-      <option value="">(default)</option>
+      <option value="">{t("configForm.unsetOption")}</option>
       {(schema.enum ?? []).map((opt) => (
         <option key={String(opt)} value={String(opt)}>
           {String(opt)}
@@ -84,6 +87,7 @@ function StringField({
   required?: boolean;
   onChange: (v: string | undefined) => void;
 }) {
+  const { t } = useTranslation();
   const disabled = useContext(DisabledCtx);
   const str = typeof value === "string" ? value : "";
   const mono = schema.widget === "glob" || schema.widget === "regex";
@@ -104,7 +108,7 @@ function StringField({
       className={`cfg-input${mono ? " mono" : ""}`}
       disabled={disabled}
       value={str}
-      placeholder={schema.widget === "glob" ? "src/**/*.ts" : schema.widget === "regex" ? "regex source" : ""}
+      placeholder={schema.widget === "glob" ? "src/**/*.ts" : schema.widget === "regex" ? t("configForm.regexPlaceholder") : ""}
       onChange={(e) => set(e.target.value)}
     />
   );
@@ -138,6 +142,7 @@ function NumberField({
 }
 
 function StringArrayField({ value, item, onChange }: { value: unknown; item: JsonSchema; onChange: (v: string[] | undefined) => void }) {
+  const { t } = useTranslation();
   const disabled = useContext(DisabledCtx);
   const arr = Array.isArray(value) ? (value as string[]) : [];
   const mono = item.widget === "glob" || item.widget === "regex";
@@ -162,13 +167,14 @@ function StringArrayField({ value, item, onChange }: { value: unknown; item: Jso
         </div>
       ))}
       <button type="button" className="btn btn-ghost cfg-add" disabled={disabled} onClick={() => update([...arr, ""])}>
-        + Add
+        {t("configForm.add")}
       </button>
     </div>
   );
 }
 
 function ObjectArrayField({ value, item, onChange }: { value: unknown; item: JsonSchema; onChange: (v: Obj[] | undefined) => void }) {
+  const { t } = useTranslation();
   const disabled = useContext(DisabledCtx);
   const arr = Array.isArray(value) ? (value as Obj[]) : [];
   const update = (next: Obj[]) => onChange(next.length ? next : undefined);
@@ -179,7 +185,7 @@ function ObjectArrayField({ value, item, onChange }: { value: unknown; item: Jso
           <div className="cfg-card-head">
             <span className="mono muted">#{i + 1}</span>
             <button type="button" className="btn btn-ghost cfg-remove" disabled={disabled} onClick={() => update(arr.filter((_, j) => j !== i))}>
-              Remove
+              {t("common.remove")}
             </button>
           </div>
           <ObjectFields
@@ -194,7 +200,7 @@ function ObjectArrayField({ value, item, onChange }: { value: unknown; item: Jso
         </div>
       ))}
       <button type="button" className="btn btn-ghost cfg-add" disabled={disabled} onClick={() => update([...arr, emptyValueFor(item) as Obj])}>
-        + Add
+        {t("configForm.add")}
       </button>
     </div>
   );

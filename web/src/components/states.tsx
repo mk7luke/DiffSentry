@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Link, isRouteErrorResponse, useRouteError } from "react-router";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
 import { AlertIcon, LogoIcon } from "./icons";
 
@@ -86,11 +87,12 @@ export function EmptyBoxArt() {
   );
 }
 
-export function LoadingState({ label = "Loading…" }: { label?: string }) {
+export function LoadingState({ label }: { label?: string }) {
+  const { t } = useTranslation();
   return (
     <div className="center-pad">
       <span className="spinner" />
-      <span>{label}</span>
+      <span>{label ?? t("common.loading")}</span>
     </div>
   );
 }
@@ -136,10 +138,12 @@ export function SkeletonText({ lines = 3, gap = 8 }: { lines?: number; gap?: num
 }
 
 /** Wrapper that labels a block of skeletons as a single loading region. */
-export function SkeletonBlock({ label = "Loading…", children }: { label?: string; children: ReactNode }) {
+export function SkeletonBlock({ label, children }: { label?: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  const text = label ?? t("common.loading");
   return (
-    <div role="status" aria-busy="true" aria-label={label}>
-      <span className="sr-only">{label}</span>
+    <div role="status" aria-busy="true" aria-label={text}>
+      <span className="sr-only">{text}</span>
       <div aria-hidden="true">{children}</div>
     </div>
   );
@@ -240,8 +244,9 @@ export function LiveCount({
 }
 
 export function ErrorState({ error }: { error: unknown }) {
+  const { t } = useTranslation();
   const isApi = error instanceof ApiError;
-  const message = error instanceof Error ? error.message : "Something went wrong.";
+  const message = error instanceof Error ? error.message : t("common.somethingWrong");
   const code = isApi ? error.code : undefined;
   return (
     <section className="card tone-danger">
@@ -253,7 +258,7 @@ export function ErrorState({ error }: { error: unknown }) {
           <div>
             <div style={{ color: "var(--sev-crit)", fontWeight: 600, fontSize: 13 }}>{message}</div>
             <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
-              {code ? `Error code: ${code}.` : "Check server logs for details."}
+              {code ? t("states.errorCode", { code }) : t("states.checkLogs")}
             </div>
           </div>
         </div>
@@ -263,13 +268,14 @@ export function ErrorState({ error }: { error: unknown }) {
 }
 
 export function NotFoundState({ message, action }: { message: string; action?: ReactNode }) {
+  const { t } = useTranslation();
   return (
     <section className="card">
       <div className="empty has-art">
         <div className="empty-art" aria-hidden="true">
           <EmptyBoxArt />
         </div>
-        <div className="mono empty-code">404 · NOT FOUND</div>
+        <div className="mono empty-code">{t("states.notFoundCode")}</div>
         <div className="title">{message}</div>
         {action ? <div className="empty-cta">{action}</div> : null}
       </div>
@@ -281,18 +287,19 @@ export function NotFoundState({ message, action }: { message: string; action?: R
 // and loader errors thrown anywhere under the Shell and shows a friendly,
 // on-brand recovery page instead of a blank screen or React's dev overlay.
 export function RouteErrorBoundary() {
+  const { t } = useTranslation();
   const error = useRouteError();
   const routeResp = isRouteErrorResponse(error) ? error : null;
   const is404 = routeResp?.status === 404;
 
-  const title = is404 ? "We couldn't find that page" : "Something went wrong";
+  const title = is404 ? t("states.pageNotFound") : t("states.somethingWrong");
   const detail = is404
-    ? "The page may have moved, or the link might be out of date."
+    ? t("states.moved")
     : routeResp
       ? `${routeResp.status} ${routeResp.statusText}`.trim()
       : error instanceof Error
         ? error.message
-        : "An unexpected error interrupted this page.";
+        : t("states.unexpected");
 
   return (
     <div className="error-page" role="alert">
@@ -308,10 +315,10 @@ export function RouteErrorBoundary() {
         <p className="error-detail">{detail}</p>
         <div className="error-actions">
           <Link className="btn btn-primary" to="/overview">
-            Back to overview
+            {t("common.backToOverview")}
           </Link>
           <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>
-            Reload page
+            {t("states.reloadPage")}
           </button>
         </div>
       </div>

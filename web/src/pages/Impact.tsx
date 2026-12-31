@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { useCreateImpactShare, useImpact } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
@@ -175,6 +176,7 @@ export function ImpactReportBody({
   onRange: (r: string) => void;
   extraActions?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const c = report.current;
           const p = report.previous;
           const saved = formatMinutesSaved(c.timeSavedMinutes);
@@ -231,7 +233,7 @@ export function ImpactReportBody({
                     <ClockIcon />
                   </div>
                   <div className="impact-hero-aside-value">{saved.value}</div>
-                  <div className="impact-hero-aside-unit">{saved.unit} of reviewer time saved</div>
+                  <div className="impact-hero-aside-unit">{t(`duration.${saved.unit}`, { count: saved.count })} of reviewer time saved</div>
                   <div className="impact-hero-aside-note">≈ {minutesNote}</div>
                 </div>
               </section>
@@ -258,7 +260,7 @@ export function ImpactReportBody({
                 />
                 <StatCard
                   label="Reviewer time saved"
-                  value={`${saved.value} ${saved.unit}`}
+                  value={`${saved.value} ${t(`duration.${saved.unit}`, { count: saved.count })}`}
                   sub={minutesNote}
                   delta={<Delta current={c.timeSavedMinutes} prev={p?.timeSavedMinutes} />}
                 />

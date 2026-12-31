@@ -8,6 +8,7 @@
 // fixtures and writes are refused — NO network request is made, so the demo can
 // neither read nor mutate real data.
 
+import i18n from "i18next";
 import { DEMO } from "../demo/mode";
 import { resolveDemoGet } from "../demo/fixtures";
 
@@ -76,7 +77,7 @@ export async function apiGet<T>(path: string, params?: Record<string, string | n
       credentials: "same-origin",
     });
   } catch (err) {
-    throw new ApiError(0, { code: "network", message: `Network error: ${(err as Error).message}` });
+    throw new ApiError(0, { code: "network", message: i18n.t("apiError.network", { message: (err as Error).message }) });
   }
 
   let json: unknown = null;
@@ -88,7 +89,7 @@ export async function apiGet<T>(path: string, params?: Record<string, string | n
       // Non-JSON body (e.g. an HTML error page) — surface a clean error.
       throw new ApiError(resp.status, {
         code: "bad_response",
-        message: `Expected JSON, got ${resp.headers.get("content-type") ?? "unknown"} (HTTP ${resp.status}).`,
+        message: i18n.t("apiError.notJson", { type: resp.headers.get("content-type") ?? "unknown", status: resp.status }),
       });
     }
   }
@@ -135,7 +136,7 @@ export async function apiSend<T>(
   if (DEMO) {
     throw new ApiError(403, {
       code: "demo_readonly",
-      message: "This is a read-only demo. Install DiffSentry on your own repo to make changes.",
+      message: i18n.t("apiError.demoReadonly"),
     });
   }
 
@@ -153,7 +154,7 @@ export async function apiSend<T>(
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
     });
   } catch (err) {
-    throw new ApiError(0, { code: "network", message: `Network error: ${(err as Error).message}` });
+    throw new ApiError(0, { code: "network", message: i18n.t("apiError.network", { message: (err as Error).message }) });
   }
 
   let json: unknown = null;

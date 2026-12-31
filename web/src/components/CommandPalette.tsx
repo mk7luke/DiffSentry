@@ -11,6 +11,8 @@ import {
 } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { TKey } from "../i18n";
 import { useSearch } from "../api/hooks";
 import { apiSend, ApiError } from "../api/client";
 import { useAuth } from "../auth/useAuth";
@@ -62,10 +64,12 @@ type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
 interface Item {
   id: string;
-  group: "Actions" | "Navigation" | "Results";
+  group: "actions" | "navigation" | "results";
   label: ReactNode;
   /** Plain-text label used for substring filtering of nav/action items. */
   text: string;
+  /** English name, so nav/actions still match it in other languages. */
+  english?: string;
   sublabel?: string;
   Icon: Icon;
   tag?: { label: string; tone: string };
@@ -73,22 +77,29 @@ interface Item {
   run: () => void;
 }
 
-const NAV: Array<{ to: string; label: string; Icon: Icon; cap?: keyof Capabilities }> = [
-  { to: "/ops", label: "Ops Console", Icon: OpsIcon },
-  { to: "/overview", label: "Overview", Icon: OverviewIcon },
-  { to: "/feed", label: "Feed", Icon: FeedIcon, cap: "viewDashboard" },
-  { to: "/findings", label: "Findings", Icon: FindingsIcon },
-  { to: "/patterns", label: "Patterns", Icon: PatternsIcon },
-  { to: "/audit", label: "Audit log", Icon: AuditIcon, cap: "viewAudit" },
-  { to: "/settings", label: "Settings", Icon: SettingsIcon },
+const NAV: Array<{ to: string; labelKey: TKey; Icon: Icon; cap?: keyof Capabilities }> = [
+  { to: "/ops", labelKey: "nav.ops", Icon: OpsIcon },
+  { to: "/overview", labelKey: "nav.overview", Icon: OverviewIcon },
+  { to: "/feed", labelKey: "nav.feed", Icon: FeedIcon, cap: "viewDashboard" },
+  { to: "/findings", labelKey: "nav.findings", Icon: FindingsIcon },
+  { to: "/patterns", labelKey: "nav.patterns", Icon: PatternsIcon },
+  { to: "/audit", labelKey: "nav.audit", Icon: AuditIcon, cap: "viewAudit" },
+  { to: "/settings", labelKey: "nav.settings", Icon: SettingsIcon },
 ];
 
 /** Icon + chip styling per search-result type. */
-const TYPE_META: Record<SearchResultType, { Icon: Icon; tag: string }> = {
-  repo: { Icon: RepoIcon, tag: "repo" },
-  pr: { Icon: PullRequestIcon, tag: "pr" },
-  finding: { Icon: FindingsIcon, tag: "finding" },
-  learning: { Icon: LearningIcon, tag: "learning" },
+const TYPE_META: Record<SearchResultType, { Icon: Icon; tag: TKey }> = {
+  repo: { Icon: RepoIcon, tag: "palette.tags.repo" },
+  pr: { Icon: PullRequestIcon, tag: "palette.tags.pr" },
+  finding: { Icon: FindingsIcon, tag: "palette.tags.finding" },
+  learning: { Icon: LearningIcon, tag: "palette.tags.learning" },
+};
+
+const SEVERITY_KEY: Record<string, TKey> = {
+  critical: "severity.critical",
+  major: "severity.major",
+  minor: "severity.minor",
+  nit: "severity.nit",
 };
 
 interface PrContext {
@@ -105,6 +116,7 @@ function parsePrContext(pathname: string): PrContext | null {
 }
 
 export function CommandPalette() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -180,13 +192,13 @@ export function CommandPalette() {
         const message =
           err instanceof ApiError
             ? err.code === "forbidden"
-              ? "You don't have permission for this action."
+              ? t("actions.forbidden")
               : err.message
-            : "Action failed.";
-        push({ tone: "danger", title: "Action failed", body: message });
+            : t("actions.failed");
+        push({ tone: "danger", title: t("common.actionFailed"), body: message });
       }
     },
-    [push, qc],
+    [push, qc, t],
   );
 
   const actionItems = useMemo<Item[]>(() => {
@@ -195,61 +207,65 @@ export function CommandPalette() {
     const ref = `${ctx.owner}/${ctx.repo}#${ctx.number}`;
     const mk = (
       id: string,
-      label: string,
+      key: TKey,
       Icon: Icon,
       run: () => void,
       danger = false,
-    ): Item => ({ id, group: "Actions", label, text: label, sublabel: ref, Icon, run, danger });
+    ): Item => {
+      const label = t(key);
+      return { id, group: "actions", label, text: label, english: t(key, { lng: "en" }), sublabel: ref, Icon, run, danger };
+    };
     return [
-      mk("act-review", "Re-review (full)", PlayIcon, () => {
+      mk("act-review", "palette.reReviewFull", PlayIcon, () => {
         close();
-        void runAction({ ctx, action: "review", body: { mode: "full" }, successTitle: "Re-review queued" });
+        void runAction({ ctx, action: "review", body: { mode: "full" }, successTitle: t("actions.reReviewQueued") });
       }),
-      mk("act-resolve", "Resolve review threads", CheckIcon, () => {
+      mk("act-resolve", "palette.resolve", CheckIcon, () => {
         close();
-        void runAction({ ctx, action: "resolve", successTitle: "Threads resolved" });
+        void runAction({ ctx, action: "resolve", successTitle: t("actions.threadsResolved") });
       }),
-      mk("act-pause", "Pause reviews", PauseIcon, () => {
+      mk("act-pause", "palette.pause", PauseIcon, () => {
         close();
-        void runAction({ ctx, action: "pause", successTitle: "Reviews paused" });
+        void runAction({ ctx, action: "pause", successTitle: t("actions.paused") });
       }),
-      mk("act-resume", "Resume reviews", PlayIcon, () => {
+      mk("act-resume", "palette.resume", PlayIcon, () => {
         close();
-        void runAction({ ctx, action: "resume", successTitle: "Reviews resumed" });
+        void runAction({ ctx, action: "resume", successTitle: t("actions.resumed") });
       }),
       mk(
         "act-cancel",
-        "Cancel in-flight review",
+        "palette.cancel",
         PauseIcon,
         () => {
           close();
           void runAction({
             ctx,
             action: "cancel",
-            successTitle: "Review canceled",
-            confirm: `Abort any in-flight review for ${ref}?`,
+            successTitle: t("actions.canceled"),
+            confirm: t("palette.cancelConfirm", { ref }),
           });
         },
         true,
       ),
     ];
-  }, [location.pathname, capabilities.triggerReview, runAction, close]);
+  }, [location.pathname, capabilities.triggerReview, runAction, close, t]);
 
   // ── Navigation ───────────────────────────────────────────────────────────
   const navItems = useMemo<Item[]>(
     () =>
       NAV.filter((n) => !n.cap || capabilities[n.cap]).map((n) => ({
         id: `nav-${n.to}`,
-        group: "Navigation",
-        label: `Go to ${n.label}`,
-        text: n.label,
+        group: "navigation",
+        label: t("palette.goTo", { screen: t(n.labelKey) }),
+        text: t(n.labelKey),
+        english: t(n.labelKey, { lng: "en" }),
         Icon: n.Icon,
         run: () => {
           close();
           navigate(n.to);
         },
       })),
-    [capabilities, navigate, close],
+    [capabilities, navigate, close, t],
   );
 
   // ── Search results ───────────────────────────────────────────────────────
@@ -257,28 +273,30 @@ export function CommandPalette() {
     const results = (search.data?.results ?? []) as SearchResult[];
     return results.map((r, i) => {
       const meta = TYPE_META[r.type];
+      const severityKey = r.severity ? SEVERITY_KEY[r.severity] : undefined;
       return {
         id: `res-${r.type}-${r.to}-${i}`,
-        group: "Results" as const,
+        group: "results" as const,
         label: r.title,
         text: r.title,
         sublabel: r.subtitle ?? undefined,
         Icon: meta.Icon,
-        tag: { label: r.severity ?? meta.tag, tone: r.severity ? `sev-${r.severity}` : "muted" },
+        tag: { label: severityKey ? t(severityKey) : (r.severity ?? t(meta.tag)), tone: r.severity ? `sev-${r.severity}` : "muted" },
         run: () => {
           close();
           navigate(r.to);
         },
       };
     });
-  }, [search.data, navigate, close]);
+  }, [search.data, navigate, close, t]);
 
   // ── Compose the visible list ─────────────────────────────────────────────
   // Nav + actions are filtered locally by the typed text; results come pre-
   // ranked from the server. With no query we show actions + nav as a launcher.
   const items = useMemo<Item[]>(() => {
     const needle = query.trim().toLowerCase();
-    const match = (it: Item) => needle === "" || it.text.toLowerCase().includes(needle);
+    const match = (it: Item) =>
+      needle === "" || [it.text, it.english].some((s) => s?.toLowerCase().includes(needle));
     return [...actionItems.filter(match), ...navItems.filter(match), ...resultItems];
   }, [query, actionItems, navItems, resultItems]);
 
@@ -325,7 +343,7 @@ export function CommandPalette() {
       lastGroup = it.group;
       rows.push(
         <div className="cmdk-group" key={`grp-${it.group}`}>
-          {it.group}
+          {t(`palette.groups.${it.group}`)}
         </div>,
       );
     }
@@ -362,7 +380,7 @@ export function CommandPalette() {
         className="cmdk-panel"
         role="dialog"
         aria-modal="true"
-        aria-label="Command palette"
+        aria-label={t("palette.dialog")}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="cmdk-input-row">
@@ -373,7 +391,7 @@ export function CommandPalette() {
             ref={inputRef}
             type="text"
             className="cmdk-input"
-            placeholder="Search repos, PRs, findings, learnings — or jump to a screen…"
+            placeholder={t("palette.placeholder")}
             value={query}
             spellCheck={false}
             autoComplete="off"
@@ -389,7 +407,11 @@ export function CommandPalette() {
         <div className="cmdk-list" ref={listRef}>
           {showEmpty ? (
             <div className="cmdk-empty">
-              {searchQ.length > 0 ? (search.isFetching ? "Searching…" : `No matches for “${query.trim()}”.`) : "Type to search."}
+              {searchQ.length > 0
+                ? search.isFetching
+                  ? t("palette.searching")
+                  : t("palette.noMatches", { query: query.trim() })
+                : t("palette.typeToSearch")}
             </div>
           ) : (
             rows
@@ -398,13 +420,13 @@ export function CommandPalette() {
         <div className="cmdk-foot">
           <span>
             <kbd className="cmdk-kbd">↑</kbd>
-            <kbd className="cmdk-kbd">↓</kbd> navigate
+            <kbd className="cmdk-kbd">↓</kbd> {t("palette.navigate")}
           </span>
           <span>
-            <kbd className="cmdk-kbd">↵</kbd> open
+            <kbd className="cmdk-kbd">↵</kbd> {t("palette.open")}
           </span>
           <span>
-            <kbd className="cmdk-kbd">⌘K</kbd> toggle
+            <kbd className="cmdk-kbd">⌘K</kbd> {t("palette.toggle")}
           </span>
         </div>
       </div>

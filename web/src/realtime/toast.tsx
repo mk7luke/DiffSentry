@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import {
   useEventStream,
   type ActionPayload,
@@ -139,18 +140,18 @@ export function useToast(): ToastContextValue {
 
 /** Bridges the SSE stream into toasts. Rendered once inside the provider. */
 function StreamToasts() {
+  const { t } = useTranslation();
   const { push } = useToast();
   const qc = useQueryClient();
   const onEvent = useCallback(
     (env: StreamEnvelope) => {
       if (env.topic === "token.changed") {
         const p = env.payload as TokenChangePayload;
-        const who = p.actor ? `@${p.actor}` : "someone";
-        const verb = p.action === "create" ? "created" : "revoked";
+        const who = p.actor ? `@${p.actor}` : t("common.someone");
         push({
           tone: p.result === "ok" ? "info" : "danger",
-          title: `${who} · token ${verb}`,
-          body: p.name ? p.name : `token #${p.id}`,
+          title: t(p.action === "create" ? "toast.tokenCreated" : "toast.tokenRevoked", { who }),
+          body: p.name ? p.name : t("toast.tokenNumber", { id: p.id }),
         });
         // Keep an open API Tokens screen in sync without a manual refresh.
         void qc.invalidateQueries({ queryKey: ["tokens"] });
@@ -160,18 +161,18 @@ function StreamToasts() {
         const p = env.payload as ReviewLifecyclePayload;
         const ref = `${p.owner}/${p.repo}#${p.number}`;
         if (env.topic === "review.started") {
-          push({ id: `review-${ref}`, tone: "pending", title: `Review started · ${ref}`, body: p.mode ? `${p.mode} review` : undefined, ttl: 0 });
+          push({ id: `review-${ref}`, tone: "pending", title: t("toast.reviewStarted", { ref }), body: p.mode ? t(p.mode === "full" ? "toast.fullReview" : "toast.incrementalReview") : undefined, ttl: 0 });
         } else if (env.topic === "review.finished") {
-          push({ id: `review-${ref}`, tone: "success", title: `Review finished · ${ref}` });
+          push({ id: `review-${ref}`, tone: "success", title: t("toast.reviewFinished", { ref }) });
         } else {
-          push({ id: `review-${ref}`, tone: "danger", title: `Review failed · ${ref}`, body: p.error });
+          push({ id: `review-${ref}`, tone: "danger", title: t("toast.reviewFailed", { ref }), body: p.error });
         }
         return;
       }
       if (env.topic === "action.performed") {
         const p = env.payload as ActionPayload;
         const ref = `${p.owner}/${p.repo}#${p.number}`;
-        const who = p.actor ? `@${p.actor}` : "someone";
+        const who = p.actor ? `@${p.actor}` : t("common.someone");
         push({
           tone: p.result === "ok" || p.result === "accepted" ? "info" : "danger",
           title: `${who} · ${p.action} · ${ref}`,
@@ -184,8 +185,8 @@ function StreamToasts() {
         push({
           id: `budget-${p.scope}-${p.month}`,
           tone: "danger",
-          title: `Budget exceeded · ${p.scope}`,
-          body: `$${p.spentUsd.toFixed(2)} spent of $${p.budgetUsd.toFixed(2)} (${p.month})`,
+          title: t("toast.budgetExceeded", { scope: p.scope }),
+          body: t("toast.budgetBody", { spent: p.spentUsd.toFixed(2), budget: p.budgetUsd.toFixed(2), month: p.month }),
           ttl: 0,
         });
         // Keep an open Cost screen (gauges, MTD, projection) in sync with the crossing.
@@ -194,50 +195,54 @@ function StreamToasts() {
       }
       if (env.topic === "config.updated") {
         const p = env.payload as ConfigUpdatePayload;
-        const who = p.actor ? `@${p.actor}` : "someone";
+        const who = p.actor ? `@${p.actor}` : t("common.someone");
         push({
           tone: "info",
-          title: `${who} updated config · ${p.owner}/${p.repo}`,
-          body: p.mode === "pr" ? `Opened PR #${p.prNumber}` : `Committed to ${p.branch}`,
+          title: t("toast.configUpdated", { who, repo: `${p.owner}/${p.repo}` }),
+          body: p.mode === "pr" ? t("toast.openedPr", { number: p.prNumber }) : t("toast.committed", { branch: p.branch }),
         });
         return;
       }
       if (env.topic === "learning.changed") {
         const p = env.payload as LearningChangePayload;
-        const who = p.actor ? `@${p.actor}` : "someone";
-        const where = p.scope === "global" ? "global" : `${p.owner}/${p.repo}`;
-        const what = p.action === "bulk_delete" ? `deleted ${p.count ?? 0} learnings` : `learning ${p.action}`;
-        push({ tone: "info", title: `${who} · ${what}`, body: where });
+        const who = p.actor ? `@${p.actor}` : t("common.someone");
+        const where = p.scope === "global" ? t("toast.global") : `${p.owner}/${p.repo}`;
+        const title =
+          p.action === "bulk_delete"
+            ? t("toast.learningsDeleted", { who, count: p.count ?? 0 })
+            : t("toast.learningAction", { who, action: p.action });
+        push({ tone: "info", title, body: where });
         return;
       }
       if (env.topic === "webhook.replayed") {
         const p = env.payload as WebhookReplayPayload;
-        const who = p.actor ? `@${p.actor}` : "someone";
+        const who = p.actor ? `@${p.actor}` : t("common.someone");
         push({
           tone: "info",
-          title: `${who} replayed webhook · ${p.event}`,
-          body: p.newDeliveryId ? `New delivery #${p.newDeliveryId} (from #${p.id})` : `Replayed delivery #${p.id}`,
+          title: t("toast.webhookReplayed", { who, event: p.event }),
+          body: p.newDeliveryId ? t("toast.newDelivery", { newId: p.newDeliveryId, id: p.id }) : t("toast.replayed", { id: p.id }),
         });
       }
     },
-    [push, qc],
+    [push, qc, t],
   );
   useEventStream(onEvent);
   return null;
 }
 
 function ToastViewport({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: string) => void }) {
+  const { t } = useTranslation();
   if (toasts.length === 0) return null;
   return (
     <div className="toast-viewport" role="status" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className={`toast toast-${t.tone}`}>
-          {t.tone === "pending" ? <span className="spinner toast-spinner" /> : <span className="toast-dot" />}
+      {toasts.map((toast) => (
+        <div key={toast.id} className={`toast toast-${toast.tone}`}>
+          {toast.tone === "pending" ? <span className="spinner toast-spinner" /> : <span className="toast-dot" />}
           <div className="toast-text">
-            <div className="toast-title">{t.title}</div>
-            {t.body ? <div className="toast-body">{t.body}</div> : null}
+            <div className="toast-title">{toast.title}</div>
+            {toast.body ? <div className="toast-body">{toast.body}</div> : null}
           </div>
-          <button type="button" className="toast-close" aria-label="Dismiss" onClick={() => onDismiss(t.id)}>
+          <button type="button" className="toast-close" aria-label={t("common.dismiss")} onClick={() => onDismiss(toast.id)}>
             ×
           </button>
         </div>
