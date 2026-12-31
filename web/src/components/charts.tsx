@@ -269,7 +269,7 @@ export function RiskLine({
               <>
                 <div className="tip-title">{t("chart.pr", { number: c.p.number })}</div>
                 <div className="tip-row">
-                  <span className="k">{t("chart.risk")}</span>
+                  <span className="k">{t("columns.risk")}</span>
                   <span className="v">{c.score}</span>
                 </div>
                 <div className="tip-sub">{date}</div>

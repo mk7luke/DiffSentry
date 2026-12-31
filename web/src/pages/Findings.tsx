@@ -146,7 +146,7 @@ export function FindingsPage() {
           </label>
           <label className="field">
             {t("columns.repo")}
-            <input value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} placeholder={t("findings.repoPlaceholder")} />
+            <input value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} placeholder={t("common.ownerRepo")} />
           </label>
           <label className="field wide">
             {t("findings.searchLabel")}
@@ -176,7 +176,7 @@ export function FindingsPage() {
           <span className="hint">{t("findings.applyHint")}</span>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" className="btn btn-link" onClick={reset}>
-              {t("findings.reset")}
+              {t("common.reset")}
             </button>
             <button type="submit" className="btn btn-primary">
               {t("findings.apply")}
@@ -185,7 +185,7 @@ export function FindingsPage() {
         </div>
       </form>
 
-      <QueryBoundary query={query} loadingLabel={t("findings.loading")} skeleton={<SkeletonTable rows={8} cols={4} />}>
+      <QueryBoundary query={query} loadingLabel={t("common.loadingFindings")} skeleton={<SkeletonTable rows={8} cols={4} />}>
         {(data) => (
           <>
             {data.groups.length > 0 ? (
@@ -349,7 +349,7 @@ export function FindingsPage() {
                     </table>
                     <div className="filter-foot">
                       <span className="hint">
-                        {t("findings.showing", { from: offset + 1, to: offset + data.rows.length, total: data.total })}
+                        {t("common.showing", { from: offset + 1, to: offset + data.rows.length, total: data.total })}
                       </span>
                       <div style={{ display: "flex", gap: 8 }}>
                         <button
@@ -358,7 +358,7 @@ export function FindingsPage() {
                           aria-disabled={offset <= 0}
                           onClick={() => setOffset(Math.max(0, offset - PAGE))}
                         >
-                          {t("findings.prev")}
+                          {t("common.prev")}
                         </button>
                         <button
                           className="btn btn-ghost"
@@ -366,7 +366,7 @@ export function FindingsPage() {
                           aria-disabled={offset + data.rows.length >= data.total}
                           onClick={() => setOffset(offset + PAGE)}
                         >
-                          {t("findings.next")}
+                          {t("common.next")}
                         </button>
                       </div>
                     </div>

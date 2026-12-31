@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { useTranslation } from "react-i18next";
 import { useAudit, useSetRole } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
 import { Breadcrumbs } from "../components/Shell";
@@ -8,7 +9,7 @@ import { RoleBadge } from "../components/badges";
 import { EmptyState, LoadingState, QueryBoundary } from "../components/states";
 import { ApiError } from "../api/client";
 import type { Role } from "../api/types";
-import { pluralize, relativeTime } from "../lib/format";
+import { relativeTime } from "../lib/format";
 
 const PAGE = 100;
 const ROLES: Role[] = ["viewer", "author", "admin"];
@@ -17,6 +18,7 @@ const ROLES: Role[] = ["viewer", "author", "admin"];
  * nav link is already hidden for non-admins; this guard covers a direct visit
  * (and the server returns 403 regardless). */
 export function AuditPage() {
+  const { t } = useTranslation();
   const { capabilities, isLoading } = useAuth();
 
   // Wait for /me before deciding — otherwise AuditContent would mount and fire
@@ -24,9 +26,9 @@ export function AuditPage() {
   if (isLoading) {
     return (
       <>
-        <Breadcrumbs crumbs={[{ label: "Audit log" }]} />
-        <PageHeader title="Audit log" subtitle="Admin only." />
-        <LoadingState label="Loading…" />
+        <Breadcrumbs crumbs={[{ label: t("nav.audit") }]} />
+        <PageHeader title={t("nav.audit")} subtitle={t("common.adminOnly")} />
+        <LoadingState />
       </>
     );
   }
@@ -34,14 +36,14 @@ export function AuditPage() {
   if (!capabilities.viewAudit) {
     return (
       <>
-        <Breadcrumbs crumbs={[{ label: "Audit log" }]} />
-        <PageHeader title="Audit log" subtitle="Admin only." />
+        <Breadcrumbs crumbs={[{ label: t("nav.audit") }]} />
+        <PageHeader title={t("nav.audit")} subtitle={t("common.adminOnly")} />
         <section className="card tone-danger">
           <div className="empty">
             <div className="mono" style={{ color: "var(--sev-crit)", fontSize: 11, letterSpacing: "0.12em", marginBottom: 8 }}>
-              403 · FORBIDDEN
+              {t("common.forbiddenCode")}
             </div>
-            <div className="title">You need the admin role to view the audit log.</div>
+            <div className="title">{t("audit.forbidden")}</div>
           </div>
         </section>
       </>
@@ -52,6 +54,7 @@ export function AuditPage() {
 }
 
 function AuditContent() {
+  const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const offset = Math.max(Number.parseInt(params.get("offset") ?? "0", 10) || 0, 0);
   const action = params.get("action") ?? undefined;
@@ -76,26 +79,26 @@ function AuditContent() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Audit log" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.audit") }]} />
       <PageHeader
-        title="Audit log"
-        subtitle="Every privileged action — who did what, when, and the result. Admin only."
+        title={t("nav.audit")}
+        subtitle={t("audit.subtitle")}
       />
 
-      <QueryBoundary query={query} loadingLabel="Loading audit log…">
+      <QueryBoundary query={query} loadingLabel={t("audit.loading")}>
         {(data) => (
           <>
             <RolesCard roles={data.roles} />
 
             <div style={{ marginTop: 16 }}>
               <Card
-                title="Audit trail"
-                subtitle={`${data.total.toLocaleString()} ${pluralize(data.total, "entry", "entries")}`}
+                title={t("audit.trail")}
+                subtitle={t("audit.entries", { count: data.total })}
                 right={
                   data.actions.length > 0 ? (
                     <label className="field" style={{ marginBottom: 0 }}>
                       <select value={action ?? ""} onChange={(e) => setAction(e.target.value)}>
-                        <option value="">all actions</option>
+                        <option value="">{t("audit.allActions")}</option>
                         {data.actions.map((a) => (
                           <option key={a} value={a}>
                             {a}
@@ -109,44 +112,44 @@ function AuditContent() {
               >
                 {data.rows.length === 0 ? (
                   <EmptyState
-                    title="No audit entries"
-                    hint="Privileged actions (role changes, config edits, triggered reviews) will appear here."
+                    title={t("audit.empty")}
+                    hint={t("audit.emptyHint")}
                   />
                 ) : (
                   <>
                     <table className="tbl rail">
                       <thead>
                         <tr>
-                          <th>When</th>
-                          <th>Actor</th>
-                          <th>Action</th>
-                          <th>Target</th>
-                          <th>Result</th>
+                          <th>{t("columns.when")}</th>
+                          <th>{t("columns.actor")}</th>
+                          <th>{t("columns.action")}</th>
+                          <th>{t("columns.target")}</th>
+                          <th>{t("columns.result")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {data.rows.map((r) => (
                           <tr key={r.id}>
-                            <td className="muted" title={r.ts} data-label="When">
+                            <td className="muted" title={r.ts} data-label={t("columns.when")}>
                               {relativeTime(r.ts)}
                             </td>
-                            <td data-label="Actor">
+                            <td data-label={t("columns.actor")}>
                               <span className="mono">{r.actor_login ?? "—"}</span>{" "}
                               {r.actor_role ? <RoleBadge role={r.actor_role} /> : null}
                             </td>
-                            <td className="mono strong" data-label="Action">{r.action}</td>
-                            <td className="mono muted" data-label="Target">
+                            <td className="mono strong" data-label={t("columns.action")}>{r.action}</td>
+                            <td className="mono muted" data-label={t("columns.target")}>
                               {r.target_ref ?? "—"}
                               {r.target_type ? <span className="muted"> ({r.target_type})</span> : null}
                             </td>
-                            <td className="muted" data-label="Result">{r.result ?? "—"}</td>
+                            <td className="muted" data-label={t("columns.result")}>{r.result ?? "—"}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                     <div className="filter-foot">
                       <span className="hint">
-                        Showing {offset + 1}–{offset + data.rows.length} of {data.total.toLocaleString()}
+                        {t("common.showing", { from: offset + 1, to: offset + data.rows.length, total: data.total })}
                       </span>
                       <div style={{ display: "flex", gap: 8 }}>
                         <button
@@ -155,7 +158,7 @@ function AuditContent() {
                           aria-disabled={offset <= 0}
                           onClick={() => setOffset(Math.max(0, offset - PAGE))}
                         >
-                          ← Prev
+                          {t("common.prev")}
                         </button>
                         <button
                           className="btn btn-ghost"
@@ -163,7 +166,7 @@ function AuditContent() {
                           aria-disabled={offset + data.rows.length >= data.total}
                           onClick={() => setOffset(offset + PAGE)}
                         >
-                          Next →
+                          {t("common.next")}
                         </button>
                       </div>
                     </div>
@@ -179,6 +182,7 @@ function AuditContent() {
 }
 
 function RolesCard({ roles }: { roles: { login: string; role: string; granted_by: string | null; granted_at: string | null }[] }) {
+  const { t } = useTranslation();
   const setRole = useSetRole();
   const [login, setLogin] = useState("");
   const [role, setRoleValue] = useState<Role>("author");
@@ -199,30 +203,30 @@ function RolesCard({ roles }: { roles: { login: string; role: string; granted_by
     setRole.mutate({ login: l, role: null });
   };
 
-  const err = setRole.error instanceof ApiError ? setRole.error.message : setRole.error ? "Failed to update role." : null;
+  const err = setRole.error instanceof ApiError ? setRole.error.message : setRole.error ? t("audit.setRoleFailed") : null;
 
   return (
     <Card
-      title="Role overrides"
-      subtitle="Per-login overrides take precedence over the env allowlists. Clearing one falls back to the env/viewer default."
+      title={t("audit.roles")}
+      subtitle={t("audit.rolesSubtitle")}
     >
       <form onSubmit={submit} className="role-form">
         <label className="field">
-          GitHub login
+          {t("audit.githubLogin")}
           <input value={login} onChange={(e) => setLogin(e.target.value)} placeholder="octocat" autoComplete="off" />
         </label>
         <label className="field">
-          Role
+          {t("columns.role")}
           <select value={role} onChange={(e) => setRoleValue(e.target.value as Role)}>
             {ROLES.map((r) => (
               <option key={r} value={r}>
-                {r}
+                {t(`role.${r}`)}
               </option>
             ))}
           </select>
         </label>
         <button type="submit" className="btn btn-primary" disabled={setRole.isPending || !login.trim()}>
-          {setRole.isPending ? "Saving…" : "Set role"}
+          {t(setRole.isPending ? "common.saving" : "audit.setRole")}
         </button>
       </form>
       {err ? (
@@ -231,31 +235,31 @@ function RolesCard({ roles }: { roles: { login: string; role: string; granted_by
 
       {roles.length === 0 ? (
         <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>
-          No overrides set — roles come from the env allowlists.
+          {t("audit.noOverrides")}
         </p>
       ) : (
         <table className="tbl" style={{ marginTop: 14 }}>
           <thead>
             <tr>
-              <th>Login</th>
-              <th>Role</th>
-              <th>Granted by</th>
-              <th>When</th>
-              <th className="right">Actions</th>
+              <th>{t("columns.login")}</th>
+              <th>{t("columns.role")}</th>
+              <th>{t("columns.grantedBy")}</th>
+              <th>{t("columns.when")}</th>
+              <th className="right">{t("columns.actions")}</th>
             </tr>
           </thead>
           <tbody>
             {roles.map((r) => (
               <tr key={r.login}>
-                <td className="mono" data-label="Login">{r.login}</td>
-                <td data-label="Role">
+                <td className="mono" data-label={t("columns.login")}>{r.login}</td>
+                <td data-label={t("columns.role")}>
                   <RoleBadge role={r.role} />
                 </td>
-                <td className="mono muted" data-label="Granted by">{r.granted_by ?? "—"}</td>
-                <td className="muted" data-label="When">{r.granted_at ? relativeTime(r.granted_at) : "—"}</td>
-                <td className="right" data-label="Actions">
+                <td className="mono muted" data-label={t("columns.grantedBy")}>{r.granted_by ?? "—"}</td>
+                <td className="muted" data-label={t("columns.when")}>{r.granted_at ? relativeTime(r.granted_at) : "—"}</td>
+                <td className="right" data-label={t("columns.actions")}>
                   <button className="btn btn-link" onClick={() => clear(r.login)} disabled={setRole.isPending}>
-                    Clear
+                    {t("common.clear")}
                   </button>
                 </td>
               </tr>

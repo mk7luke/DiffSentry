@@ -101,10 +101,6 @@ export function repoHealth(prs: number, findings: number, critical: number): "id
   return "good";
 }
 
-export function pluralize(n: number, one: string, many = `${one}s`): string {
-  return n === 1 ? one : many;
-}
-
 /** A number with the active language's separators: 1234 → "1,234". */
 export function formatNumber(n: number): string {
   return n.toLocaleString(currentLocale());

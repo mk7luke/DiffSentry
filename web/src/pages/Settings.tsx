@@ -28,7 +28,7 @@ export function SettingsPage() {
   const auth = useAuth();
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: t("settings.crumb") }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.settings") }]} />
       <PageHeader
         title={t("settings.title")}
         subtitle={t("settings.subtitle")}
@@ -39,7 +39,7 @@ export function SettingsPage() {
         }
       />
       <div className="grid two" style={{ marginBottom: 16 }}>
-        <Card title={t("settings.appearance")} subtitle={t("settings.appearanceSubtitle")}>
+        <Card title={t("appearance.title")} subtitle={t("settings.appearanceSubtitle")}>
           <ThemeControls />
         </Card>
         {auth.capabilities.manageConfig ? (
@@ -64,10 +64,10 @@ export function SettingsPage() {
           return (
             <>
               <div className="grid four" style={{ marginBottom: 16 }}>
-                <Metric label={t("settings.repos")} value={formatNumber(c.repos)} />
-                <Metric label={t("settings.prs")} value={formatNumber(c.prs)} />
-                <Metric label={t("settings.reviews")} value={formatNumber(c.reviews)} />
-                <Metric label={t("settings.findings")} value={formatNumber(c.findings)} />
+                <Metric label={t("columns.repos")} value={formatNumber(c.repos)} />
+                <Metric label={t("columns.prs")} value={formatNumber(c.prs)} />
+                <Metric label={t("columns.reviews")} value={formatNumber(c.reviews)} />
+                <Metric label={t("columns.findings")} value={formatNumber(c.findings)} />
               </div>
               <div className="grid two" style={{ marginBottom: 16 }}>
                 <Card title={t("settings.database")}>
@@ -77,7 +77,7 @@ export function SettingsPage() {
                       <dd>{formatNumber(c.issues)}</dd>
                     </div>
                     <div>
-                      <dt>{t("settings.events")}</dt>
+                      <dt>{t("columns.events")}</dt>
                       <dd>{formatNumber(c.events)}</dd>
                     </div>
                     <div>
@@ -105,7 +105,7 @@ export function SettingsPage() {
                       <dd className="mono">{auth.login ? `@${auth.login}` : "—"}</dd>
                     </div>
                     <div>
-                      <dt>{t("settings.role")}</dt>
+                      <dt>{t("columns.role")}</dt>
                       <dd>{auth.role ? <RoleBadge role={auth.role} /> : "—"}</dd>
                     </div>
                     <div>

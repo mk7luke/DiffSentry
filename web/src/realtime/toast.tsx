@@ -206,7 +206,7 @@ function StreamToasts() {
       if (env.topic === "learning.changed") {
         const p = env.payload as LearningChangePayload;
         const who = p.actor ? `@${p.actor}` : t("common.someone");
-        const where = p.scope === "global" ? t("toast.global") : `${p.owner}/${p.repo}`;
+        const where = p.scope === "global" ? t("common.global") : `${p.owner}/${p.repo}`;
         const title =
           p.action === "bulk_delete"
             ? t("toast.learningsDeleted", { who, count: p.count ?? 0 })

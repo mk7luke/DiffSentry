@@ -5,6 +5,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { TKey } from "../i18n";
 import { formatDate } from "../lib/format";
+import { valueLabel } from "../lib/labels";
 import type { TriageColumns, TriageState } from "../api/types";
 import type { HealthScore } from "../lib/health";
 
@@ -56,19 +57,11 @@ const SEVERITY_CHIP: Record<string, string> = {
   nit: "sev-nit",
 };
 
-const SEVERITY_LABEL: Record<string, TKey> = {
-  critical: "severity.critical",
-  major: "severity.major",
-  minor: "severity.minor",
-  nit: "severity.nit",
-};
-
 export function SeverityBadge({ severity }: { severity: string | null | undefined }) {
   const { t } = useTranslation();
   const k = (severity ?? "").toLowerCase();
   const cls = SEVERITY_CHIP[k] ?? "muted";
-  const key = SEVERITY_LABEL[k];
-  const label = key ? t(key) : k || "—";
+  const label = valueLabel(t, "severity", k) || "—";
   return (
     <span className={`chip ${cls} uppercase`}>
       <span className="dot" />

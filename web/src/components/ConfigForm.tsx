@@ -42,8 +42,8 @@ function BoolField({ value, onChange }: { value: unknown; onChange: (v: boolean 
       }}
     >
       <option value="">{t("configForm.unset")}</option>
-      <option value="on">{t("configForm.on")}</option>
-      <option value="off">{t("configForm.off")}</option>
+      <option value="on">{t("common.on")}</option>
+      <option value="off">{t("common.off")}</option>
     </select>
   );
 }

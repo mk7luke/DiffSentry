@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Trans, useTranslation } from "react-i18next";
 import {
   useCreateRule,
   useCustomRules,
@@ -14,7 +15,8 @@ import { EmptyState, LoadingState, QueryBoundary } from "../components/states";
 import { useEventStream, type StreamEnvelope } from "../realtime/useEventStream";
 import { ApiError } from "../api/client";
 import type { CustomRuleInput, CustomRuleRow, RuleSeverity, RuleType } from "../api/types";
-import { pluralize, relativeTime } from "../lib/format";
+import { formatNumber, relativeTime } from "../lib/format";
+import { valueLabel } from "../lib/labels";
 
 const SEVERITIES: RuleSeverity[] = ["critical", "major", "minor", "trivial"];
 const TYPES: RuleType[] = ["issue", "suggestion", "nitpick", "documentation", "security"];
@@ -29,14 +31,15 @@ const SEV_TONE: Record<string, "sev-crit" | "sev-major" | "sev-minor" | "sev-nit
 /** Admin-only screen. The nav link is hidden for non-admins; this guards a
  * direct visit (and the server returns 403 on every /rules call regardless). */
 export function RulesPage() {
+  const { t } = useTranslation();
   const { capabilities, isLoading } = useAuth();
 
   if (isLoading) {
     return (
       <>
-        <Breadcrumbs crumbs={[{ label: "Custom rules" }]} />
-        <PageHeader title="Custom rules" subtitle="Admin only." />
-        <LoadingState label="Loading…" />
+        <Breadcrumbs crumbs={[{ label: t("nav.rules") }]} />
+        <PageHeader title={t("nav.rules")} subtitle={t("common.adminOnly")} />
+        <LoadingState />
       </>
     );
   }
@@ -44,14 +47,14 @@ export function RulesPage() {
   if (!capabilities.manageConfig) {
     return (
       <>
-        <Breadcrumbs crumbs={[{ label: "Custom rules" }]} />
-        <PageHeader title="Custom rules" subtitle="Admin only." />
+        <Breadcrumbs crumbs={[{ label: t("nav.rules") }]} />
+        <PageHeader title={t("nav.rules")} subtitle={t("common.adminOnly")} />
         <section className="card tone-danger">
           <div className="empty">
             <div className="mono" style={{ color: "var(--sev-crit)", fontSize: 11, letterSpacing: "0.12em", marginBottom: 8 }}>
-              403 · FORBIDDEN
+              {t("common.forbiddenCode")}
             </div>
-            <div className="title">You need the admin role to manage custom rules.</div>
+            <div className="title">{t("rules.forbidden")}</div>
           </div>
         </section>
       </>
@@ -62,6 +65,7 @@ export function RulesPage() {
 }
 
 function RulesContent() {
+  const { t } = useTranslation();
   const query = useCustomRules(true);
   const qc = useQueryClient();
   const [editing, setEditing] = useState<CustomRuleRow | null>(null);
@@ -77,13 +81,13 @@ function RulesContent() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Custom rules" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.rules") }]} />
       <PageHeader
-        title="Custom rules"
-        subtitle="Author project-specific anti-pattern checks. Each enabled rule compiles into the review engine alongside the built-ins; matches show up in pattern analytics."
+        title={t("nav.rules")}
+        subtitle={t("rules.subtitle")}
       />
 
-      <QueryBoundary query={query} loadingLabel="Loading custom rules…">
+      <QueryBoundary query={query} loadingLabel={t("rules.loading")}>
         {(data) => {
           const rules = data.rules;
           const active = rules.filter((r) => r.enabled).length;
@@ -92,9 +96,9 @@ function RulesContent() {
           return (
             <>
               <div className="grid three" style={{ marginBottom: 16 }}>
-                <Metric label="Active rules" value={active} />
-                <Metric label="Hits · 30D" value={hits30.toLocaleString()} />
-                <Metric label="Hits · total" value={totalHits.toLocaleString()} />
+                <Metric label={t("rules.active")} value={active} />
+                <Metric label={t("patterns.hits30")} value={formatNumber(hits30)} />
+                <Metric label={t("patterns.colTotal")} value={formatNumber(totalHits)} />
               </div>
 
               <RuleBuilder editing={editing} onDone={() => setEditing(null)} />
@@ -153,6 +157,7 @@ function formFromRule(r: CustomRuleRow): FormState {
 
 /** The rule builder + an inline live tester. Doubles as the edit form. */
 function RuleBuilder({ editing, onDone }: { editing: CustomRuleRow | null; onDone: () => void }) {
+  const { t } = useTranslation();
   const create = useCreateRule();
   const update = useUpdateRule();
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -195,49 +200,45 @@ function RuleBuilder({ editing, onDone }: { editing: CustomRuleRow | null; onDon
 
   return (
     <Card
-      title={editing ? `Edit rule · #${editing.id}` : "New rule"}
-      subtitle={
-        editing
-          ? "Update the rule below, or cancel to discard your changes."
-          : "Define an anti-pattern. Regex is tested against added lines; an optional path glob narrows the scope."
-      }
+      title={editing ? t("rules.editTitle", { id: editing.id }) : t("rules.newTitle")}
+      subtitle={t(editing ? "rules.editSubtitle" : "rules.newSubtitle")}
     >
       <form onSubmit={submit} className="rule-form">
         <div className="rule-grid">
           <label className="field">
-            Name
+            {t("columns.name")}
             <input
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
-              placeholder="No raw console.log"
+              placeholder={t("rules.namePlaceholder")}
               autoComplete="off"
             />
           </label>
           <label className="field">
-            Scope
+            {t("columns.scope")}
             <input
               value={form.scope}
               onChange={(e) => set("scope", e.target.value)}
-              placeholder="global or owner/repo"
+              placeholder={t("common.globalOrRepo")}
               autoComplete="off"
             />
           </label>
           <label className="field">
-            Severity
+            {t("columns.severity")}
             <select value={form.severity} onChange={(e) => set("severity", e.target.value as RuleSeverity)}>
               {SEVERITIES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {valueLabel(t, "severity", s)}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            Type
+            {t("columns.type")}
             <select value={form.type} onChange={(e) => set("type", e.target.value as RuleType)}>
-              {TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+              {TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {valueLabel(t, "ruleType", type)}
                 </option>
               ))}
             </select>
@@ -246,7 +247,7 @@ function RuleBuilder({ editing, onDone }: { editing: CustomRuleRow | null; onDon
 
         <div className="rule-grid pattern-row">
           <label className="field grow">
-            Pattern (regex)
+            {t("rules.patternLabel")}
             <input
               className="mono"
               value={form.pattern}
@@ -257,7 +258,7 @@ function RuleBuilder({ editing, onDone }: { editing: CustomRuleRow | null; onDon
             />
           </label>
           <label className="field flags">
-            Flags
+            {t("rules.flags")}
             <input
               className="mono"
               value={form.flags}
@@ -268,7 +269,7 @@ function RuleBuilder({ editing, onDone }: { editing: CustomRuleRow | null; onDon
             />
           </label>
           <label className="field">
-            Path glob (optional)
+            {t("common.pathGlobOptional")}
             <input
               className="mono"
               value={form.pathGlob}
@@ -282,20 +283,20 @@ function RuleBuilder({ editing, onDone }: { editing: CustomRuleRow | null; onDon
 
         <div className="rule-grid">
           <label className="field grow">
-            Message (optional)
+            {t("rules.message")}
             <input
               value={form.message}
               onChange={(e) => set("message", e.target.value)}
-              placeholder="Explain why this is flagged"
+              placeholder={t("rules.messagePlaceholder")}
               autoComplete="off"
             />
           </label>
           <label className="field grow">
-            Suggested fix (optional)
+            {t("rules.fix")}
             <input
               value={form.advice}
               onChange={(e) => set("advice", e.target.value)}
-              placeholder="How to resolve it"
+              placeholder={t("rules.fixPlaceholder")}
               autoComplete="off"
             />
           </label>
@@ -304,16 +305,16 @@ function RuleBuilder({ editing, onDone }: { editing: CustomRuleRow | null; onDon
         <div className="rule-actions">
           <label className="rule-enable">
             <input type="checkbox" checked={form.enabled} onChange={(e) => set("enabled", e.target.checked)} />
-            Enabled
+            {t("rules.enabled")}
           </label>
           <div style={{ flex: 1 }} />
           {editing ? (
             <button type="button" className="btn btn-ghost" onClick={onDone} disabled={busy}>
-              Cancel
+              {t("common.cancel")}
             </button>
           ) : null}
           <button type="submit" className="btn btn-primary" disabled={busy || !form.name.trim() || !form.pattern}>
-            {busy ? "Saving…" : editing ? "Save changes" : "Create rule"}
+            {t(busy ? "common.saving" : editing ? "rules.saveChanges" : "rules.create")}
           </button>
         </div>
         {mutErr ? <p style={{ color: "var(--sev-crit)", fontSize: 12.5, marginTop: 4 }}>{mutErr}</p> : null}
@@ -326,6 +327,7 @@ function RuleBuilder({ editing, onDone }: { editing: CustomRuleRow | null; onDon
 
 /** Debounced live tester — runs the current pattern against a pasted snippet. */
 function LiveTester({ pattern, flags, pathGlob }: { pattern: string; flags: string; pathGlob: string }) {
+  const { t } = useTranslation();
   const test = useTestRule();
   const [snippet, setSnippet] = useState("");
   const [filename, setFilename] = useState("");
@@ -356,12 +358,12 @@ function LiveTester({ pattern, flags, pathGlob }: { pattern: string; flags: stri
   return (
     <div className="tester">
       <div className="tester-head">
-        <h3>Live tester</h3>
-        <span className="hint">Paste a snippet (or a raw diff). Matches highlight as you type.</span>
+        <h3>{t("rules.tester")}</h3>
+        <span className="hint">{t("rules.testerHint")}</span>
       </div>
       <div className="rule-grid">
         <label className="field">
-          Filename (optional — exercises the path glob)
+          {t("rules.filename")}
           <input
             className="mono"
             value={filename}
@@ -373,7 +375,7 @@ function LiveTester({ pattern, flags, pathGlob }: { pattern: string; flags: stri
         </label>
       </div>
       <label className="field" style={{ marginTop: 10 }}>
-        Snippet
+        {t("rules.snippet")}
         <textarea
           className="mono"
           rows={6}
@@ -386,25 +388,27 @@ function LiveTester({ pattern, flags, pathGlob }: { pattern: string; flags: stri
 
       <div className="tester-result">
         {!pattern ? (
-          <span className="hint">Enter a pattern above to test it.</span>
+          <span className="hint">{t("rules.enterPattern")}</span>
         ) : !snippet.trim() ? (
-          <span className="hint">Paste a snippet to see matches.</span>
+          <span className="hint">{t("rules.pasteSnippet")}</span>
         ) : test.isPending ? (
-          <span className="hint">Testing…</span>
+          <span className="hint">{t("common.testing")}</span>
         ) : result && !result.ok ? (
-          <span style={{ color: "var(--sev-crit)" }}>Invalid pattern: {result.error}</span>
+          <span style={{ color: "var(--sev-crit)" }}>{t("rules.invalidPattern", { error: result.error })}</span>
         ) : result && pathGlob.trim() && filename.trim() && !result.applies ? (
           <span style={{ color: "var(--sev-major)" }}>
-            Path glob <code className="mono">{pathGlob}</code> doesn't match{" "}
-            <code className="mono">{filename}</code> — rule wouldn't run on this file.
+            <Trans
+              i18nKey="rules.globMismatch"
+              components={{ glob: <code className="mono">{pathGlob}</code>, file: <code className="mono">{filename}</code> }}
+            />
           </span>
         ) : result ? (
           <span className={result.matches.length > 0 ? "ok" : "hint"}>
             {result.matches.length > 0
-              ? `${result.matches.length} ${pluralize(result.matches.length, "match", "matches")} on ${result.matches.length === 1 ? "line" : "lines"} ${result.matches.map((m) => m.line).join(", ")}`
-              : "No matches."}
+              ? t("rules.matches", { count: result.matches.length, lines: result.matches.map((m) => m.line).join(", ") })
+              : t("rules.noMatches")}
             {pathGlob.trim() && !filename.trim() ? (
-              <span className="hint"> · add a filename to test the path glob</span>
+              <span className="hint">{t("rules.addFilename")}</span>
             ) : null}
           </span>
         ) : null}
@@ -425,32 +429,33 @@ function LiveTester({ pattern, flags, pathGlob }: { pattern: string; flags: stri
 }
 
 function ActiveRules({ rules, onEdit }: { rules: CustomRuleRow[]; onEdit: (r: CustomRuleRow) => void }) {
+  const { t } = useTranslation();
   const update = useUpdateRule();
   const del = useDeleteRule();
 
   const toggle = (r: CustomRuleRow) => update.mutate({ id: r.id, enabled: r.enabled !== 1 });
   const remove = (r: CustomRuleRow) => {
-    if (window.confirm(`Delete rule "${r.name}"? This can't be undone.`)) del.mutate(r.id);
+    if (window.confirm(t("rules.deleteConfirm", { name: r.name }))) del.mutate(r.id);
   };
   const busy = update.isPending || del.isPending;
 
   return (
-    <Card title="Active rules" subtitle={`${rules.length} ${pluralize(rules.length, "rule", "rules")} · hit-counts joined from pattern analytics`} bodyClass="flush">
+    <Card title={t("rules.active")} subtitle={t("rules.summary", { count: rules.length })} bodyClass="flush">
       {rules.length === 0 ? (
-        <EmptyState title="No custom rules yet" hint="Create one above — it starts firing on the next review." />
+        <EmptyState title={t("rules.empty")} hint={t("rules.emptyHint")} />
       ) : (
         <table className="tbl">
           <thead>
             <tr>
-              <th>Rule</th>
-              <th>Scope</th>
-              <th>Severity</th>
-              <th>Pattern</th>
-              <th className="num">Hits · 30d</th>
-              <th className="num">Hits · total</th>
-              <th>Last hit</th>
-              <th>Status</th>
-              <th className="right">Actions</th>
+              <th>{t("columns.rule")}</th>
+              <th>{t("columns.scope")}</th>
+              <th>{t("columns.severity")}</th>
+              <th>{t("columns.pattern")}</th>
+              <th className="num">{t("patterns.col30")}</th>
+              <th className="num">{t("patterns.colTotal")}</th>
+              <th>{t("patterns.lastHit")}</th>
+              <th>{t("columns.status")}</th>
+              <th className="right">{t("columns.actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -459,7 +464,7 @@ function ActiveRules({ rules, onEdit }: { rules: CustomRuleRow[]; onEdit: (r: Cu
                 <td className="strong">{r.name}</td>
                 <td className="mono muted">{r.scope}</td>
                 <td>
-                  <Chip tone={SEV_TONE[r.severity] ?? "neutral"}>{r.severity}</Chip>
+                  <Chip tone={SEV_TONE[r.severity] ?? "neutral"}>{valueLabel(t, "severity", r.severity)}</Chip>
                 </td>
                 <td className="mono" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.pattern}>
                   {r.pattern}
@@ -473,17 +478,17 @@ function ActiveRules({ rules, onEdit }: { rules: CustomRuleRow[]; onEdit: (r: Cu
                     className={`pill-toggle ${r.enabled ? "on" : "off"}`}
                     onClick={() => toggle(r)}
                     disabled={busy}
-                    title={r.enabled ? "Disable rule" : "Enable rule"}
+                    title={t(r.enabled ? "rules.disableTitle" : "rules.enableTitle")}
                   >
-                    {r.enabled ? "Enabled" : "Disabled"}
+                    {t(r.enabled ? "rules.enabled" : "rules.disabled")}
                   </button>
                 </td>
                 <td className="right">
                   <button className="btn btn-link" onClick={() => onEdit(r)} disabled={busy}>
-                    Edit
+                    {t("common.edit")}
                   </button>
                   <button className="btn btn-link" onClick={() => remove(r)} disabled={busy} style={{ color: "var(--sev-crit)" }}>
-                    Delete
+                    {t("common.delete")}
                   </button>
                 </td>
               </tr>

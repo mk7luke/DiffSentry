@@ -184,14 +184,14 @@ export function LeaderboardPage() {
                   <table className="tbl">
                     <thead>
                       <tr>
-                        <Th k="author" label={t("leaderboard.author")} />
+                        <Th k="author" label={t("columns.author")} />
                         <Th k="prs_reviewed" label={t("columns.prs")} cls="num" />
                         <Th k="reviews" label={t("columns.reviews")} cls="num" />
                         <Th k="avg_risk" label={t("leaderboard.avgRisk")} cls="num" />
                         <Th k="findings" label={t("columns.findings")} cls="num" />
                         <Th k="findings_per_pr" label={t("leaderboard.perPr")} cls="num" />
                         <Th k="critical" label={t("columns.critical")} cls="num" />
-                        <Th k="acceptance" label={t("leaderboard.accepted")} cls="num" />
+                        <Th k="acceptance" label={t("columns.accepted")} cls="num" />
                         <th className="right">{t("leaderboard.trend")}</th>
                       </tr>
                     </thead>
@@ -200,7 +200,7 @@ export function LeaderboardPage() {
                         const isSel = a.author === selected;
                         return (
                         <tr key={a.author} className={isSel ? "row-selected" : undefined}>
-                          <td className="strong cell-primary" data-label={t("leaderboard.author")}>
+                          <td className="strong cell-primary" data-label={t("columns.author")}>
                             {/* Selection rides on a real button (keyboard/focus +
                                 aria-pressed) rather than a faux-button row. */}
                             <button
@@ -219,7 +219,7 @@ export function LeaderboardPage() {
                           <td className="num" data-label={t("columns.findings")}>{a.findings}</td>
                           <td className="num muted" data-label={t("leaderboard.perPr")}>{formatFixed(a.findings_per_pr, 1)}</td>
                           <td className={`num ${a.critical > 0 ? "crit" : "zero"}`} data-label={t("columns.critical")}>{a.critical}</td>
-                          <td className="num" data-label={t("leaderboard.accepted")}>{a.acceptance == null ? "—" : `${Math.round(a.acceptance * 100)}%`}</td>
+                          <td className="num" data-label={t("columns.accepted")}>{a.acceptance == null ? "—" : `${Math.round(a.acceptance * 100)}%`}</td>
                           <td className="right trend-col" data-label={t("leaderboard.trend")}>
                             <LineSpark
                               values={authorVolume(data.series, a.author, days)}
@@ -282,7 +282,7 @@ function AuthorDrilldown({ author, days, onClose }: { author: string; days: numb
               <div className="drill-grid">
                 <div className="drill-spark">
                   <div className="drill-stat-row">
-                    <Metric label={t("leaderboard.prsReviewed")} value={stat?.prs_reviewed ?? 0} />
+                    <Metric label={t("columns.prsReviewed")} value={stat?.prs_reviewed ?? 0} />
                     <Metric label={t("leaderboard.avgRisk")} value={stat?.avg_risk == null ? "—" : Math.round(stat.avg_risk)} />
                     <Metric label={t("leaderboard.findingsPerPr")} value={stat && stat.prs_reviewed > 0 ? formatFixed(stat.findings / stat.prs_reviewed, 1) : formatFixed(0, 1)} />
                     <Metric label={t("leaderboard.acceptance")} value={acc == null ? "—" : `${acc}%`} />
@@ -309,7 +309,7 @@ function AuthorDrilldown({ author, days, onClose }: { author: string; days: numb
                 <div className="drill-paths">
                   <div className="drill-trend-label">{t("leaderboard.hottest")}</div>
                   {data.hotPaths.length === 0 ? (
-                    <EmptyState title={t("leaderboard.noHotPaths")} hint={t("leaderboard.noHotPathsHint")} />
+                    <EmptyState title={t("common.noHotPaths")} hint={t("leaderboard.noHotPathsHint")} />
                   ) : (
                     <div>
                       {data.hotPaths.map((p) => (
@@ -319,7 +319,7 @@ function AuthorDrilldown({ author, days, onClose }: { author: string; days: numb
                   )}
                 </div>
                 <div className="drill-prs">
-                  <div className="drill-trend-label">{t("leaderboard.recentPrs")}</div>
+                  <div className="drill-trend-label">{t("common.recentPrs")}</div>
                   {data.prs.length === 0 ? (
                     <EmptyState title={t("leaderboard.noPrs")} hint={t("leaderboard.noPrsHint")} />
                   ) : (

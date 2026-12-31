@@ -79,7 +79,7 @@ function GlobalSettingsForm({ settings }: { settings: GlobalSettings }) {
     if (next && !window.confirm(t("controls.pauseConfirm"))) {
       return;
     }
-    save({ pauseAll: next }, next ? t("controls.allPaused") : t("controls.resumed"));
+    save({ pauseAll: next }, next ? t("controls.allPaused") : t("actions.resumed"));
   };
 
   return (
@@ -192,7 +192,7 @@ function MaxFilesControl(props: { value: number | null; pending: boolean; onSave
         type="text"
         inputMode="numeric"
         value={raw}
-        placeholder={t("controls.maxFilesPlaceholder")}
+        placeholder={t("configForm.unset")}
         onChange={(e) => setRaw(e.target.value)}
         disabled={props.pending}
         aria-label={t("controls.maxFiles")}
@@ -275,12 +275,12 @@ function RepoSettingsForm({ owner, repo, settings }: { owner: string; repo: stri
           style={{ width: 160 }}
         >
           <option value="inherit">{t("controls.inheritGlobal")}</option>
-          <option value="on">{t("controls.on")}</option>
-          <option value="off">{t("controls.off")}</option>
+          <option value="on">{t("common.on")}</option>
+          <option value="off">{t("common.off")}</option>
         </select>
       </Row>
 
-      <Row title={t("controls.profile")} desc={t("controls.profileDesc")}>
+      <Row title={t("columns.profile")} desc={t("controls.profileDesc")}>
         <select
           value={settings.profile ?? "inherit"}
           disabled={update.isPending}

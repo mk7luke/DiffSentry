@@ -206,7 +206,7 @@ export function FeedPage() {
             </select>
           </label>
           <label className="field">
-            {t("feed.author")}
+            {t("columns.author")}
             <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={t("feed.authorPlaceholder")} />
           </label>
           {hasFilters ? (
@@ -239,7 +239,7 @@ export function FeedPage() {
           bodyClass="flush"
         >
           {backfill.isPending ? (
-            <LoadingState label={t("feed.loading")} />
+            <LoadingState label={t("common.loadingFindings")} />
           ) : backfill.isError ? (
             <ErrorState error={backfill.error} />
           ) : merged.length === 0 ? (

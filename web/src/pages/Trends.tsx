@@ -95,7 +95,7 @@ export function TrendsPage() {
               <div className="grid two" style={{ marginTop: 16 }}>
                 <Card title={t("trends.risk")} subtitle={t("trends.riskSubtitle", { count: days })}>
                   {slices.length === 0 ? (
-                    <EmptyState title={t("trends.noReviews")} hint={t("trends.riskEmptyHint")} />
+                    <EmptyState title={t("health.noReviews")} hint={t("trends.riskEmptyHint")} />
                   ) : (
                     <Donut slices={slices} size={130} />
                   )}
@@ -103,7 +103,7 @@ export function TrendsPage() {
 
                 <Card title={t("trends.hotPaths")} subtitle={t("trends.hotSubtitle", { count: Math.min(days, 30) })} bodyClass="flush">
                   {data.hotPaths.length === 0 ? (
-                    <EmptyState title={t("trends.noHotPaths")} hint={t("trends.noHotPathsHint")} />
+                    <EmptyState title={t("common.noHotPaths")} hint={t("trends.noHotPathsHint")} />
                   ) : (
                     <div className="hotpath-trends">
                       {data.hotPaths.map((p) => {

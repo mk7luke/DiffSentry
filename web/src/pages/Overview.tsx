@@ -16,11 +16,11 @@ import type { TKey } from "../i18n";
 type SortKey = "last_review" | "critical_7d" | "findings_7d" | "prs_reviewed" | "repo";
 
 const SORTS: { key: SortKey; labelKey: TKey }[] = [
-  { key: "last_review", labelKey: "overview.sort.lastReview" },
+  { key: "last_review", labelKey: "columns.lastReview" },
   { key: "critical_7d", labelKey: "columns.critical" },
   { key: "findings_7d", labelKey: "columns.findings" },
   { key: "prs_reviewed", labelKey: "columns.prs" },
-  { key: "repo", labelKey: "overview.sort.name" },
+  { key: "repo", labelKey: "columns.name" },
 ];
 
 function sortRepos(rows: RepoOverviewRow[], key: SortKey): RepoOverviewRow[] {
@@ -152,7 +152,7 @@ export function OverviewPage() {
                   />
                   <div className="grid three" style={{ gap: 10 }}>
                     <Metric label={t("overview.activeRepos")} value={totals.active} />
-                    <Metric label={t("overview.prsReviewed")} value={totals.prs} />
+                    <Metric label={t("columns.prsReviewed")} value={totals.prs} />
                     <Metric label={t("overview.findings7")} value={totals.findings} />
                   </div>
                 </div>
@@ -238,7 +238,7 @@ export function OverviewPage() {
                         </div>
                         <div className="right">
                           <GradeBadge health={grade} />
-                          <div className="when">{relativeTime(r.last_review) || t("overview.never")}</div>
+                          <div className="when">{relativeTime(r.last_review) || t("common.never")}</div>
                         </div>
                         <MiniSparkbar series={series} />
                       </Link>

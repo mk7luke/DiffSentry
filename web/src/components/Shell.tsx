@@ -146,7 +146,7 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
             </span>
           </>
         ) : (
-          <span className="login muted">{t("shell.appearance")}</span>
+          <span className="login muted">{t("appearance.title")}</span>
         )}
         <OfflinePill />
         <SidebarThemeToggle />

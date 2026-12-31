@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useParams } from "react-router";
+import { Trans, useTranslation } from "react-i18next";
 import { usePublicImpact } from "../api/hooks";
 import { QueryBoundary } from "../components/states";
 import { LogoIcon } from "../components/icons";
@@ -19,6 +20,7 @@ export function PublicImpactPage() {
   const { id = "" } = useParams<{ id: string }>();
   const [range, setRange] = useState("30d");
   const query = usePublicImpact(id, range);
+  const { t } = useTranslation();
 
   return (
     <div className="public-share">
@@ -27,11 +29,11 @@ export function PublicImpactPage() {
           <LogoIcon />
           <span>DiffSentry</span>
         </a>
-        <span className="public-share-tag">Shared Impact report</span>
+        <span className="public-share-tag">{t("impact.sharedTag")}</span>
       </header>
 
       <main className="public-share-main">
-        <QueryBoundary query={query} loadingLabel="Loading shared report…">
+        <QueryBoundary query={query} loadingLabel={t("impact.sharedLoading")}>
           {(report) => (
             <ImpactReportBody
               report={report}
@@ -39,7 +41,7 @@ export function PublicImpactPage() {
               onRange={setRange}
               extraActions={
                 <button className="btn btn-ghost" onClick={() => window.print()}>
-                  Print
+                  {t("impact.print")}
                 </button>
               }
             />
@@ -48,7 +50,7 @@ export function PublicImpactPage() {
       </main>
 
       <footer className="public-share-foot">
-        Aggregate metrics only · powered by <strong>DiffSentry</strong>
+        <Trans i18nKey="impact.sharedFoot" />
       </footer>
     </div>
   );

@@ -151,7 +151,7 @@ export function RepoDetailPage() {
                 title={`${owner}/${repo}`}
                 subtitle={
                   latestPR
-                    ? `${t("repo.lastReview", { when: relativeTime(latestPR.latest_at) })} · ${t("chart.findings", { count: latestPR.total_findings })}`
+                    ? t("repo.lastReview", { when: relativeTime(latestPR.latest_at), count: latestPR.total_findings })
                     : t("health.noReviews")
                 }
                 right={
@@ -210,7 +210,7 @@ export function RepoDetailPage() {
               <div className="grid two" style={{ marginBottom: 16 }}>
                 <Card title={t("repo.hotPaths")} subtitle={t("repo.hotPathsSubtitle")} bodyClass="flush">
                   {a.hotPaths.length === 0 ? (
-                    <EmptyState title={t("repo.noHotPaths")} hint={t("repo.noHotPathsHint")} />
+                    <EmptyState title={t("common.noHotPaths")} hint={t("repo.noHotPathsHint")} />
                   ) : (
                     a.hotPaths.map((p) => (
                       <Hbar key={p.path} label={p.path} critical={p.critical} major={p.major} total={p.total} max={hotPathsMax} />
@@ -256,7 +256,7 @@ export function RepoDetailPage() {
                 </Card>
               </div>
 
-              <Card title={t("repo.recentPrs")} subtitle={t("repo.latest", { total: a.prs.length })} bodyClass="flush">
+              <Card title={t("common.recentPrs")} subtitle={t("repo.latest", { total: a.prs.length })} bodyClass="flush">
                 <RecentPRs owner={owner} repo={repo} prs={a.prs} />
               </Card>
 
@@ -313,7 +313,7 @@ export function RepoDetailPage() {
                       className="btn btn-ghost"
                       to={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/config`}
                     >
-                      {t("repo.edit")}
+                      {t("common.edit")}
                     </Link>
                   }
                 >

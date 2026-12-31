@@ -124,7 +124,7 @@ export function TriageModePage() {
         }
       />
 
-      <QueryBoundary query={query} loadingLabel={t("findings.loading")}>
+      <QueryBoundary query={query} loadingLabel={t("common.loadingFindings")}>
         {(data) =>
           data.rows.length === 0 ? (
             <EmptyState

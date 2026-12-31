@@ -71,7 +71,7 @@ export function ScorecardPage() {
                         <th>{t("columns.severity")}</th>
                         <th className="num">{t("scorecard.raised")}</th>
                         <th className="num">{t("scorecard.confirmed")}</th>
-                        <th className="num">{t("scorecard.dismissed")}</th>
+                        <th className="num">{t("columns.dismissed")}</th>
                         <th className="num">{t("scorecard.snoozed")}</th>
                         <th className="num">{t("scorecard.unjudged")}</th>
                         <th className="right">{t("scorecard.rate")}</th>
@@ -89,7 +89,7 @@ export function ScorecardPage() {
                           <td data-label={t("columns.severity")}>{valueLabel(t, "severity", r.severity)}</td>
                           <td className="num strong" data-label={t("scorecard.raised")}>{r.total}</td>
                           <td className={`num ${r.accepted > 0 ? "strong" : "zero"}`} data-label={t("scorecard.confirmed")}>{r.accepted}</td>
-                          <td className={`num ${r.dismissed > 0 ? "strong" : "zero"}`} data-label={t("scorecard.dismissed")}>{r.dismissed}</td>
+                          <td className={`num ${r.dismissed > 0 ? "strong" : "zero"}`} data-label={t("columns.dismissed")}>{r.dismissed}</td>
                           <td className={`num ${r.snoozed > 0 ? "" : "zero"}`} data-label={t("scorecard.snoozed")}>{r.snoozed}</td>
                           <td className="num muted" data-label={t("scorecard.unjudged")}>{r.untriaged}</td>
                           <td className="right" data-label={t("scorecard.rate")}>{confirmedRate(r)}</td>

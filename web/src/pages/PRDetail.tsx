@@ -253,7 +253,7 @@ export function PRDetailPage() {
                         <tr>
                           <th className="right">{t("columns.when")}</th>
                           <th>{t("pr.sha")}</th>
-                          <th>{t("pr.profile")}</th>
+                          <th>{t("columns.profile")}</th>
                           <th>{t("columns.risk")}</th>
                           <th className="num">{t("columns.findings")}</th>
                           <th>{t("columns.approval")}</th>
@@ -266,7 +266,7 @@ export function PRDetailPage() {
                             <td className="mono" style={{ color: "var(--accent-bright)" }} data-label={t("pr.sha")}>
                               {(rv.sha ?? "").slice(0, 7)}
                             </td>
-                            <td className="muted" data-label={t("pr.profile")}>{rv.profile ?? "—"}</td>
+                            <td className="muted" data-label={t("columns.profile")}>{rv.profile ?? "—"}</td>
                             <td data-label={t("columns.risk")}>
                               <RiskBadge level={rv.risk_level} score={rv.risk_score} />
                             </td>
@@ -281,7 +281,7 @@ export function PRDetailPage() {
                   </Card>
                 ) : null}
 
-                <Card title={t("pr.events")} subtitle={t("pr.recentEvents", { count: a.events.length })} bodyClass="flush">
+                <Card title={t("columns.events")} subtitle={t("pr.recentEvents", { count: a.events.length })} bodyClass="flush">
                   {a.events.length === 0 ? (
                     <EmptyState title={t("pr.noEvents")} hint={t("pr.noEventsHint")} />
                   ) : (
