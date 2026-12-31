@@ -1,4 +1,11 @@
 import { PRContext, PriorReviewContext, RepoConfig, Learning, IssueContext } from "../types.js";
+import { languageInstruction } from "../i18n.js";
+
+/** Append the repo's `language` setting to a system prompt, if it has one. */
+function withLanguage(system: string, repoConfig?: RepoConfig): string {
+  const instruction = languageInstruction(repoConfig?.language);
+  return instruction ? `${system}\n\n${instruction}` : system;
+}
 
 // ─── Review Prompts ────────────────────────────────────────────
 
@@ -362,7 +369,7 @@ ${patchSection}
 
 Generate a walkthrough of this PR.${poemNote}`;
 
-  return { system: WALKTHROUGH_SYSTEM, user };
+  return { system: withLanguage(WALKTHROUGH_SYSTEM, repoConfig), user };
 }
 
 // ─── Chat Prompts ──────────────────────────────────────────────
@@ -377,7 +384,8 @@ If you don't know the answer or the question is outside the scope of the PR, say
 
 export function buildChatPrompt(
   context: PRContext,
-  userMessage: string
+  userMessage: string,
+  repoConfig?: RepoConfig
 ): { system: string; user: string } {
   // Honor the diff budget like the review and walkthrough builders do. Chat
   // callers that set no budget are unaffected; drift detection sends the full
@@ -412,7 +420,7 @@ ${userMessage}
 
 Respond to the user's question about this PR.`;
 
-  return { system: CHAT_SYSTEM, user };
+  return { system: withLanguage(CHAT_SYSTEM, repoConfig), user };
 }
 
 // ─── Issue Prompts ─────────────────────────────────────────────
@@ -478,7 +486,7 @@ ${userMessage}
 
 Respond in markdown.`;
 
-  return { system: ISSUE_CHAT_SYSTEM, user };
+  return { system: withLanguage(ISSUE_CHAT_SYSTEM, repoConfig), user };
 }
 
 /**

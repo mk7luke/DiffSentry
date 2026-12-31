@@ -7,14 +7,9 @@ import {
   renderFingerprintMarker,
   DIFFSENTRY_COMMENT_FOOTER,
 } from "../thread-severity.js";
+import { en, LANGUAGE_LEARNING_ID, type Translator } from "../i18n.js";
 
 const VALID_CONFIDENCE: Confidence[] = ["high", "medium", "low"];
-
-const CONFIDENCE_TAG: Record<Confidence, string> = {
-  high: "",
-  medium: "🤔 _Medium confidence_ — verify against intent before acting.",
-  low: "🤔 _Low confidence_ — flagging as a hypothesis; may not apply.",
-};
 
 /**
  * Per-file diff line geometry on the RIGHT side (new file):
@@ -98,27 +93,12 @@ const VALID_TYPES: CommentType[] = [
   "documentation",
   "security",
 ];
-const TYPE_LABEL: Record<CommentType, string> = {
-  issue: "Potential issue",
-  suggestion: "Refactor suggestion",
-  nitpick: "Nitpick",
-  documentation: "Documentation",
-  security: "Security",
-};
-
 const TYPE_ICON: Record<CommentType, string> = {
   issue: "⚠️",
   suggestion: "🛠️",
   nitpick: "🧹",
   documentation: "📝",
   security: "🔒",
-};
-
-const SEVERITY_LABEL: Record<CommentSeverity, string> = {
-  critical: "Critical",
-  major: "Major",
-  minor: "Minor",
-  trivial: "Trivial",
 };
 
 const SEVERITY_ICON: Record<CommentSeverity, string> = {
@@ -145,15 +125,6 @@ const VALID_CATEGORIES: CommentCategory[] = [
   "maintainability",
 ];
 
-const CATEGORY_LABEL: Record<CommentCategory, string> = {
-  functional_correctness: "Functional Correctness",
-  stability_availability: "Stability & Availability",
-  security_privacy: "Security & Privacy",
-  data_integrity: "Data Integrity & Integration",
-  performance_scalability: "Performance & Scalability",
-  maintainability: "Maintainability & Code Quality",
-};
-
 const CATEGORY_ICON: Record<CommentCategory, string> = {
   functional_correctness: "🎯",
   stability_availability: "🩺",
@@ -165,12 +136,6 @@ const CATEGORY_ICON: Record<CommentCategory, string> = {
 
 const VALID_EFFORTS: CommentEffort[] = ["quick_win", "heavy_lift", "low_value"];
 
-const EFFORT_LABEL: Record<CommentEffort, string> = {
-  quick_win: "Quick win",
-  heavy_lift: "Heavy lift",
-  low_value: "Low value",
-};
-
 const EFFORT_ICON: Record<CommentEffort, string> = {
   quick_win: "⚡",
   heavy_lift: "🏗️",
@@ -178,17 +143,6 @@ const EFFORT_ICON: Record<CommentEffort, string> = {
 };
 
 const VALID_CHANGE_TYPES: ChangeType[] = ["bug_fix", "feature", "other"];
-
-/**
- * The walkthrough-level change axis. Transcribed like the two above: the corpus
- * writes `**Change:** Bug fix` in sentence case and attaches no glyph to it,
- * unlike every per-finding axis, so neither is invented here.
- */
-export const CHANGE_TYPE_LABEL: Record<ChangeType, string> = {
-  bug_fix: "Bug fix",
-  feature: "Feature",
-  other: "Other",
-};
 
 export function normalizeForFingerprint(s: string): string {
   // Collapse case, punctuation, and runs of whitespace so that trivial
@@ -472,28 +426,20 @@ export function isCommittableSuggestion(
   return true;
 }
 
-/**
- * The caveat GitHub's apply affordance cannot carry itself. Transcribed from
- * the captured CodeRabbit corpus (`tests/e2e/reference/2026-09/coderabbit/inline.md`),
- * which pairs every committable fence with it: the block is one click from a
- * commit, and the reader is the only check on what it replaces.
- */
-const COMMITTABLE_SUGGESTION_CAVEAT = [
-  "> ‼️ **IMPORTANT**",
-  "> Review this before committing. Confirm that it replaces the highlighted line exactly, drops no lines, and indents correctly. Test the result.",
-].join("\n");
-
 export function renderSuggestionBlock(
   suggestion: string,
   language: "diff" | "suggestion",
-  summary = "🔧 Proposed fix",
+  summary?: string,
+  t: Translator = en,
 ): string {
   if (language === "suggestion") {
     return [
       "<details>",
-      "<summary>📝 Committable suggestion</summary>",
+      `<summary>${t("comment.committableSummary")}</summary>`,
       "",
-      COMMITTABLE_SUGGESTION_CAVEAT,
+      // The block is one click from a commit, so every committable fence carries
+      // the caveat (transcribed from the captured CodeRabbit corpus).
+      t("comment.committableCaveat"),
       "",
       "```suggestion",
       stripFencesPreservingIndent(suggestion),
@@ -502,7 +448,7 @@ export function renderSuggestionBlock(
       "</details>",
     ].join("\n");
   }
-  return `<details>\n<summary>${summary}</summary>\n\n\`\`\`${language}\n${stripFences(suggestion)}\n\`\`\`\n\n</details>`;
+  return `<details>\n<summary>${summary ?? t("comment.proposedFix")}</summary>\n\n\`\`\`${language}\n${stripFences(suggestion)}\n\`\`\`\n\n</details>`;
 }
 
 /**
@@ -575,9 +521,9 @@ export function withAiAgentPromptPreamble(prompt: string): string {
   return body ? `${AI_AGENT_PROMPT_PREAMBLE}\n\n${body}` : AI_AGENT_PROMPT_PREAMBLE;
 }
 
-export function renderAiAgentPromptBlock(prompt: string): string {
+export function renderAiAgentPromptBlock(prompt: string, t: Translator = en): string {
   const withPreamble = withAiAgentPromptPreamble(prompt);
-  return `<details>\n<summary>🤖 Prompt for AI Agents</summary>\n\n\`\`\`text\n${withPreamble}\n\`\`\`\n\n</details>`;
+  return `<details>\n<summary>${t("comment.aiPromptSummary")}</summary>\n\n\`\`\`text\n${withPreamble}\n\`\`\`\n\n</details>`;
 }
 
 /**
@@ -590,12 +536,11 @@ export function renderAiAgentPromptBlock(prompt: string): string {
 function axisPart<K extends string>(
   value: K | undefined,
   icons: Record<K, string>,
-  labels: Record<K, string>,
+  label: (value: K) => string,
 ): string {
   if (!value) return "";
   const icon = icons[value];
-  const label = labels[value];
-  return icon && label ? `_${icon} ${label}_` : "";
+  return icon ? `_${icon} ${label(value)}_` : "";
 }
 
 /**
@@ -618,21 +563,24 @@ function axisPart<K extends string>(
  * Lives here rather than in `learnings.ts` only to keep the import graph
  * acyclic: that module already imports `stripFences` from this one.
  */
-export function renderLearningsUsed(learnings: Learning[]): string {
+export function renderLearningsUsed(learnings: Learning[], t: Translator = en): string {
   if (learnings.length === 0) return "";
   const entries = learnings.map((l) => {
     // `repo` on a cross-repo learning is the "*" sentinel, which names nothing
     // a reader can open; `sourceRepo` is the repo the note was actually left on.
     const repo = l.sourceRepo ?? (l.repo === GLOBAL_REPO ? undefined : l.repo);
-    const repoLine = [repo ? `Repo: ${repo}` : "", l.prNumber ? `PR: ${l.prNumber}` : ""]
+    const repoLine = [
+      repo ? t("comment.learning.repo", { repo }) : "",
+      l.prNumber ? t("comment.learning.pr", { number: l.prNumber }) : "",
+    ]
       .filter(Boolean)
       .join(" ");
     return [
-      l.author ? `Learnt from: ${l.author}` : "",
+      l.author ? t("comment.learning.author", { author: l.author }) : "",
       repoLine,
-      l.sourceFile ? `File: ${l.sourceFile}` : "",
-      l.createdAt ? `Timestamp: ${l.createdAt}` : "",
-      `Learning: ${l.content}`,
+      l.sourceFile ? t("comment.learning.file", { file: l.sourceFile }) : "",
+      l.createdAt ? t("comment.learning.timestamp", { timestamp: l.createdAt }) : "",
+      t("comment.learning.content", { content: l.content }),
     ]
       .filter(Boolean)
       .join("\n");
@@ -645,7 +593,7 @@ export function renderLearningsUsed(learnings: Learning[]): string {
   const fence = "`".repeat(Math.max(3, longestBacktickRun(block) + 1));
   return [
     "<details>",
-    "<summary>🧠 Learnings used</summary>",
+    `<summary>${t("comment.learningsSummary")}</summary>`,
     "",
     fence,
     block,
@@ -678,7 +626,9 @@ export function resolveAppliedLearnings(raw: unknown, learnings: Learning[] | un
     if (entry < 1 || entry > learnings.length) continue;
     if (seen.has(entry)) continue;
     seen.add(entry);
-    out.push(learnings[entry - 1]);
+    const learning = learnings[entry - 1];
+    // Numbered like the rest, but it is our own prompt text, not something the repo taught.
+    if (learning.id !== LANGUAGE_LEARNING_ID) out.push(learning);
   }
   return out;
 }
@@ -696,6 +646,7 @@ export function renderInlineCommentBody(comment: {
   fingerprint?: string;
   confidence?: Confidence;
   appliedLearnings?: Learning[];
+  t?: Translator;
 }): string {
   return formatCommentBody(comment);
 }
@@ -713,7 +664,9 @@ function formatCommentBody(comment: {
   fingerprint?: string;
   confidence?: Confidence;
   appliedLearnings?: Learning[];
+  t?: Translator;
 }): string {
+  const t = comment.t ?? en;
   const parts: string[] = [];
 
   // Four axes, each independently optional, rendered widest-context-first:
@@ -729,10 +682,10 @@ function formatCommentBody(comment: {
   const categoryIcon = comment.category ? CATEGORY_ICON[comment.category] : undefined;
   const typeIcon = comment.type ? TYPE_ICON[comment.type] : undefined;
   const header = [
-    axisPart(comment.category, CATEGORY_ICON, CATEGORY_LABEL),
-    categoryIcon && typeIcon === categoryIcon ? "" : axisPart(comment.type, TYPE_ICON, TYPE_LABEL),
-    axisPart(comment.severity, SEVERITY_ICON, SEVERITY_LABEL),
-    axisPart(comment.effort, EFFORT_ICON, EFFORT_LABEL),
+    axisPart(comment.category, CATEGORY_ICON, (v) => t(`comment.category.${v}`)),
+    categoryIcon && typeIcon === categoryIcon ? "" : axisPart(comment.type, TYPE_ICON, (v) => t(`comment.type.${v}`)),
+    axisPart(comment.severity, SEVERITY_ICON, (v) => t(`severity.${v}`)),
+    axisPart(comment.effort, EFFORT_ICON, (v) => t(`comment.effort.${v}`)),
   ].filter(Boolean);
   if (header.length > 0) parts.push(header.join(" | "));
 
@@ -742,26 +695,25 @@ function formatCommentBody(comment: {
   }
 
   if (comment.confidence && comment.confidence !== "high") {
-    const tag = CONFIDENCE_TAG[comment.confidence];
-    if (tag) parts.push(`> ${tag}`);
+    parts.push(`> ${t(`comment.confidence.${comment.confidence}`)}`);
   }
 
   parts.push(comment.body.trim());
 
   if (comment.suggestion && comment.suggestion.trim()) {
     const lang = comment.suggestionLanguage === "diff" ? "diff" : "suggestion";
-    parts.push(renderSuggestionBlock(comment.suggestion, lang));
+    parts.push(renderSuggestionBlock(comment.suggestion, lang, undefined, t));
   }
 
   if (comment.aiAgentPrompt && comment.aiAgentPrompt.trim()) {
-    parts.push(renderAiAgentPromptBlock(comment.aiAgentPrompt));
+    parts.push(renderAiAgentPromptBlock(comment.aiAgentPrompt, t));
   }
 
   // Last of the reader-facing blocks, and collapsed: what's wrong, then how to
   // fix it, then why this was raised at all. Provenance is the question a
   // reader asks only once they disagree with the finding.
   if (comment.appliedLearnings && comment.appliedLearnings.length > 0) {
-    parts.push(renderLearningsUsed(comment.appliedLearnings));
+    parts.push(renderLearningsUsed(comment.appliedLearnings, t));
   }
 
   if (comment.fingerprint) {
@@ -827,15 +779,15 @@ function extractJsonObject(raw: string): any | null {
 export function synthesizeReviewSummary(
   result: Pick<ReviewResult, "comments" | "approval">,
   context: Pick<PRContext, "files">,
+  t: Translator = en,
 ): string {
-  const fileCount = context.files.length;
-  const filePart = `${fileCount} file${fileCount === 1 ? "" : "s"}`;
+  const files = t("reviewSummary.files", { count: context.files.length });
   const total = result.comments.length;
 
   if (total === 0) {
     return result.approval === "APPROVE"
-      ? `Reviewed ${filePart}. No concerns surfaced — the change looks safe to merge.`
-      : `Reviewed ${filePart}. No actionable findings — see the walkthrough above for an overview of what changed.`;
+      ? t("reviewSummary.safe", { files })
+      : t("reviewSummary.nothing", { files });
   }
 
   const sev: Record<CommentSeverity, number> = { critical: 0, major: 0, minor: 0, trivial: 0 };
@@ -851,23 +803,26 @@ export function synthesizeReviewSummary(
     if (c.type) ty[c.type]++;
   }
 
-  const sevParts: string[] = [];
-  if (sev.critical) sevParts.push(`${sev.critical} critical`);
-  if (sev.major) sevParts.push(`${sev.major} major`);
-  if (sev.minor) sevParts.push(`${sev.minor} minor`);
-  if (sev.trivial) sevParts.push(`${sev.trivial} trivial`);
-  const sevSegment = sevParts.length > 0 ? ` (${sevParts.join(", ")})` : "";
+  const separator = t("common.listSeparator");
+  const severities = (["critical", "major", "minor", "trivial"] as const)
+    .filter((k) => sev[k])
+    .map((k) => t(`reviewSummary.severities.${k}`, { count: sev[k] }))
+    .join(separator);
+  const types = (["security", "issue", "suggestion", "nitpick", "documentation"] as const)
+    .filter((k) => ty[k])
+    .map((k) => t(`reviewSummary.types.${k}`, { count: ty[k] }))
+    .join(separator);
 
-  const tyParts: string[] = [];
-  if (ty.security) tyParts.push(`${ty.security} security`);
-  if (ty.issue) tyParts.push(`${ty.issue} issue${ty.issue === 1 ? "" : "s"}`);
-  if (ty.suggestion) tyParts.push(`${ty.suggestion} suggestion${ty.suggestion === 1 ? "" : "s"}`);
-  if (ty.nitpick) tyParts.push(`${ty.nitpick} nitpick${ty.nitpick === 1 ? "" : "s"}`);
-  if (ty.documentation) tyParts.push(`${ty.documentation} doc note${ty.documentation === 1 ? "" : "s"}`);
-  const breakdown = tyParts.length > 0 ? ` Breakdown: ${tyParts.join(", ")}.` : "";
-
-  const headline = `Reviewed ${filePart} and surfaced ${total} finding${total === 1 ? "" : "s"}${sevSegment}.`;
-  return `${headline}${breakdown} See inline comments for details.`;
+  const findings = t("reviewSummary.findings", { count: total });
+  return [
+    severities
+      ? t("reviewSummary.headlineWithSeverities", { files, findings, severities })
+      : t("reviewSummary.headline", { files, findings }),
+    types ? t("reviewSummary.breakdown", { types }) : "",
+    t("reviewSummary.seeInline"),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** Shape of one comment as it arrives from the model: untyped JSON, so every
@@ -910,6 +865,7 @@ export function buildReviewComment(
    *  finding renders with no provenance block — which is what every caller
    *  that has no learnings to show should do. */
   learnings?: Learning[],
+  t: Translator = en,
 ): ReviewComment {
   const type = VALID_TYPES.includes(c.type as CommentType) ? (c.type as CommentType) : undefined;
   const severity = VALID_SEVERITIES.includes(c.severity as CommentSeverity) ? (c.severity as CommentSeverity) : undefined;
@@ -960,6 +916,7 @@ export function buildReviewComment(
       fingerprint,
       confidence,
       appliedLearnings,
+      t,
     }),
     type,
     severity,
@@ -983,6 +940,7 @@ export function parseReviewResponse(
    *  numbered them. Needed here because `learningsApplied` arrives as indices
    *  into that list and nothing downstream can resolve them afterwards. */
   learnings?: Learning[],
+  t: Translator = en,
 ): ReviewResult {
   const log = logger.child({ step: "parse" });
 
@@ -995,7 +953,7 @@ export function parseReviewResponse(
     const rawSnippet = raw.trim().slice(0, 500);
     log.warn({ rawSnippet }, "Failed to extract JSON from AI response");
     return {
-      summary: synthesizeReviewSummary({ comments: [], approval: "COMMENT" }, context),
+      summary: synthesizeReviewSummary({ comments: [], approval: "COMMENT" }, context, t),
       comments: [],
       approval: "COMMENT",
       summaryIsFallback: true,
@@ -1047,7 +1005,7 @@ export function parseReviewResponse(
         // line, rather than letting it read as a finding the model scoped to a
         // file on purpose. See ReviewComment.outsideDiff.
         comments.push({
-          ...buildReviewComment(c, { path: c.path, line: 0, prLevel: true }, undefined, learnings),
+          ...buildReviewComment(c, { path: c.path, line: 0, prLevel: true }, undefined, learnings, t),
           outsideDiff: { claimedLine: null },
         });
         demotedCount++;
@@ -1072,7 +1030,7 @@ export function parseReviewResponse(
       if (anchor === null) {
         if (severity === "critical" || severity === "major") {
           comments.push({
-            ...buildReviewComment(c, { path: c.path, line: 0, prLevel: true }, undefined, learnings),
+            ...buildReviewComment(c, { path: c.path, line: 0, prLevel: true }, undefined, learnings, t),
             outsideDiff: { claimedLine: line },
           });
           demotedCount++;
@@ -1094,7 +1052,7 @@ export function parseReviewResponse(
       remappedCount++;
     }
 
-    comments.push(buildReviewComment(c, { path: c.path, line, prLevel: false }, info, learnings));
+    comments.push(buildReviewComment(c, { path: c.path, line, prLevel: false }, info, learnings, t));
   }
 
   // PR-level findings: the model's dedicated channel for issues not tied to a
@@ -1122,7 +1080,7 @@ export function parseReviewResponse(
     const info = c.path ? diffInfoByFile.get(c.path) : undefined;
     if (!info) {
       if (c.path) log.info({ path: c.path }, "PR-level finding names a file outside the diff, keeping it body-level");
-      comments.push(buildReviewComment(c, { path: "", line: 0, prLevel: true }, undefined, learnings));
+      comments.push(buildReviewComment(c, { path: "", line: 0, prLevel: true }, undefined, learnings, t));
       prLevelKept++;
       continue;
     }
@@ -1137,12 +1095,12 @@ export function parseReviewResponse(
           : nearestAnchor(c.line, info)
         : null;
     if (line !== null) {
-      comments.push(buildReviewComment(c, { path: c.path!, line, prLevel: false }, info, learnings));
+      comments.push(buildReviewComment(c, { path: c.path!, line, prLevel: false }, info, learnings, t));
       prLevelPromoted++;
       continue;
     }
 
-    comments.push(buildReviewComment(c, { path: c.path!, line: 0, prLevel: true }, undefined, learnings));
+    comments.push(buildReviewComment(c, { path: c.path!, line: 0, prLevel: true }, undefined, learnings, t));
     prLevelScoped++;
     prLevelKept++;
   }
@@ -1167,7 +1125,7 @@ export function parseReviewResponse(
   const aiSummary = typeof parsed.summary === "string" ? parsed.summary.trim() : "";
   const summaryIsFallback = aiSummary.length === 0;
   const summary = summaryIsFallback
-    ? synthesizeReviewSummary({ comments, approval }, context)
+    ? synthesizeReviewSummary({ comments, approval }, context, t)
     : aiSummary;
 
   return {
@@ -1205,7 +1163,7 @@ function sanitizeMermaidSequenceDiagram(diagram: string): string {
     .join("\n");
 }
 
-export function parseWalkthroughResponse(raw: string): WalkthroughResult {
+export function parseWalkthroughResponse(raw: string, t: Translator = en): WalkthroughResult {
   const log = logger.child({ step: "parse-walkthrough" });
 
   let cleaned = raw.trim();
@@ -1253,7 +1211,7 @@ export function parseWalkthroughResponse(raw: string): WalkthroughResult {
     : undefined;
 
   return {
-    summary: parsed.summary || "Walkthrough generated.",
+    summary: parsed.summary || t("walkthrough.fallbackSummary"),
     fileDescriptions: (parsed.fileDescriptions || []).map((fd: any) => ({
       filename: fd.filename || "",
       status: fd.status || "modified",

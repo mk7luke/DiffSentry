@@ -53,6 +53,9 @@ export interface WalkthroughState {
    *  `path:line` to pin its fingerprint — see isRepeatPrLevelFinding in
    *  ai/parse.ts. Capped at the most recent 50; older entries fall off. */
   postedPrLevelKeys?: string[];
+  /** The repo's `language` at the last review, for push auto-resolve, which
+   *  writes a note without loading the repo config. */
+  language?: string;
   /** Files we processed (passed path filters, had reviewable changes). */
   filesProcessed?: string[];
   /** Files skipped because their content matches the previously reviewed snapshot. */

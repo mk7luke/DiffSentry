@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import {
-  Reviewer,
-  THREAD_RESOLVED_NOTE,
-  THREAD_RESOLVE_FAILED_NOTE,
-} from "../../src/reviewer.js";
+import { en } from "../../src/i18n.js";
+import { Reviewer } from "../../src/reviewer.js";
+
+const THREAD_RESOLVED_NOTE = en("replies.threadResolved");
+const THREAD_RESOLVE_FAILED_NOTE = en("replies.threadNotResolved");
 
 /**
  * DiffSentry already judges whether a review-thread conversation settled the

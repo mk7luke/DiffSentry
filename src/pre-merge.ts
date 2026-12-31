@@ -1,6 +1,7 @@
 import { PRContext, PreMergeConfig, CheckResult, CheckOutcome } from "./types.js";
 import { logger } from "./logger.js";
 import { stripFences } from "./ai/parse.js";
+import { en, type Translator } from "./i18n.js";
 
 /** One AI evaluation: the instruction in, a verdict out. */
 export type AiCheck = (name: string, instruction: string) => Promise<{ outcome: CheckOutcome; message: string }>;
@@ -50,7 +51,7 @@ export function parseCheckResponse(raw: string): { outcome: CheckOutcome; messag
     const failed = (): { outcome: CheckOutcome; message: string } =>
       message
         ? { outcome: "failed", message }
-        : { outcome: "inconclusive", message: "The model reported a failure but gave no reason." };
+        : { outcome: "inconclusive", message: en("preMerge.messages.noReason") };
     const o = typeof parsed.outcome === "string" ? parsed.outcome.toLowerCase() : undefined;
     if (o === "pass" || o === "passed") return { outcome: "passed", message };
     if (o === "fail" || o === "failed") return failed();
@@ -60,7 +61,7 @@ export function parseCheckResponse(raw: string): { outcome: CheckOutcome; messag
   } catch {
     // fall through
   }
-  return { outcome: "inconclusive", message: "Could not evaluate — the model's answer was unreadable." };
+  return { outcome: "inconclusive", message: en("preMerge.messages.unreadable") };
 }
 
 /**
@@ -76,45 +77,46 @@ export async function runPreMergeChecks(
   // ── Title check ──────────────────────────────────────────────
   if (config.title && config.title.mode !== "off") {
     const mode = config.title.mode ?? "warning";
+    const check = { builtin: "title" as const, name: en("preMerge.checkNames.title"), mode };
     logger.debug("Running pre-merge title check");
 
     if (!context.title || context.title.trim().length === 0) {
-      results.push({ name: "PR Title", mode, outcome: "failed", message: "Title is empty" });
+      results.push({ ...check, outcome: "failed", message: en("preMerge.messages.titleEmpty") });
     } else if (context.title.startsWith("WIP") || context.title.startsWith("Draft")) {
-      results.push({ name: "PR Title", mode, outcome: "failed", message: "Title starts with WIP or Draft" });
+      results.push({ ...check, outcome: "failed", message: en("preMerge.messages.titleWip") });
     } else if (config.title.requirements) {
       const result = await aiCheck(
-        "PR Title",
+        check.name,
         `Evaluate the PR title against these requirements.\n\nTitle: "${context.title}"\n\nRequirements: ${config.title.requirements}`,
       );
-      results.push({ name: "PR Title", mode, ...result });
+      results.push({ ...check, ...result });
     } else {
-      results.push({ name: "PR Title", mode, outcome: "passed", message: "Title follows conventions" });
+      results.push({ ...check, outcome: "passed", message: en("preMerge.messages.titleOk") });
     }
   }
 
   // ── Description check ────────────────────────────────────────
   if (config.description && config.description.mode !== "off") {
     const mode = config.description.mode ?? "warning";
+    const check = { builtin: "description" as const, name: en("preMerge.checkNames.description"), mode };
     logger.debug("Running pre-merge description check");
 
     if (!context.description || context.description.trim().length === 0) {
-      results.push({ name: "PR Description", mode, outcome: "failed", message: "Description is empty" });
+      results.push({ ...check, outcome: "failed", message: en("preMerge.messages.descriptionEmpty") });
     } else if (context.description.trim().length <= 20) {
       results.push({
-        name: "PR Description",
-        mode,
+        ...check,
         outcome: "failed",
-        message: "Description is too short (must be more than 20 characters)",
+        message: en("preMerge.messages.descriptionShort"),
       });
     } else if (config.description.requirements) {
       const result = await aiCheck(
-        "PR Description",
+        check.name,
         `Evaluate the PR description (shown above) against these requirements.\n\nRequirements: ${config.description.requirements}`,
       );
-      results.push({ name: "PR Description", mode, ...result });
+      results.push({ ...check, ...result });
     } else {
-      results.push({ name: "PR Description", mode, outcome: "passed", message: "Description meets requirements" });
+      results.push({ ...check, outcome: "passed", message: en("preMerge.messages.descriptionOk") });
     }
   }
 
@@ -152,11 +154,27 @@ function cell(text: string): string {
   return text.replace(/\r?\n+/g, " ").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").trim();
 }
 
+// Our own names and messages are stored in English and translated only when
+// drawn. Anything else is a configured check name or model text.
+function drawnName(result: CheckResult, t: Translator): string {
+  return result.builtin ? t(`preMerge.checkNames.${result.builtin}`) : result.name;
+}
+
+const FIXED_MESSAGES = [
+  "titleEmpty", "titleWip", "titleOk", "descriptionEmpty",
+  "descriptionShort", "descriptionOk", "noReason", "unreadable",
+] as const;
+
+function drawnMessage(message: string, t: Translator): string {
+  const key = FIXED_MESSAGES.find((k) => en(`preMerge.messages.${k}`) === message);
+  return key ? t(`preMerge.messages.${key}`) : message;
+}
+
 /**
  * Format check results as a CodeRabbit-style pre-merge checks block,
  * suitable for embedding as a sibling <details> next to the walkthrough.
  */
-export function formatCheckResults(results: CheckResult[]): string {
+export function formatCheckResults(results: CheckResult[], t: Translator = en): string {
   if (results.length === 0) return "";
 
   const passed = results.filter((r) => r.outcome === "passed");
@@ -165,7 +183,7 @@ export function formatCheckResults(results: CheckResult[]): string {
 
   const counts = [`✅ ${passed.length}`, `❌ ${failed.length}`];
   if (inconclusive.length > 0) counts.push(`⚪ ${inconclusive.length}`);
-  const summaryHeader = `🚥 Pre-merge checks | ${counts.join(" | ")}`;
+  const summaryHeader = t("preMerge.summary", { counts: counts.join(" | ") });
 
   const sections: string[] = [];
   sections.push(`<details>`);
@@ -175,31 +193,30 @@ export function formatCheckResults(results: CheckResult[]): string {
   if (failed.length > 0) {
     const warnings = failed.filter((r) => r.mode === "warning").length;
     const errors = failed.filter((r) => r.mode === "error").length;
-    const failedHeading = `### ❌ Failed checks (${[
-      errors > 0 ? `${errors} error${errors === 1 ? "" : "s"}` : "",
-      warnings > 0 ? `${warnings} warning${warnings === 1 ? "" : "s"}` : "",
+    const kinds = [
+      errors > 0 ? t("preMerge.errors", { count: errors }) : "",
+      warnings > 0 ? t("preMerge.warnings", { count: warnings }) : "",
     ]
       .filter(Boolean)
-      .join(", ")})`;
+      .join(t("common.listSeparator"));
+    const failedHeading = t("preMerge.failedHeading", { kinds });
     sections.push(failedHeading);
     sections.push("");
-    sections.push("| Check name | Status | Explanation |");
-    sections.push("|---|---|---|");
+    sections.push(t("preMerge.tableHeader"));
     for (const r of failed) {
-      const status = r.mode === "warning" ? "⚠️ Warning" : "❌ Blocks merge";
-      sections.push(`| ${cell(r.name)} | ${status} | ${cell(r.message)} |`);
+      const status = r.mode === "warning" ? t("preMerge.statusWarning") : t("preMerge.statusBlocks");
+      sections.push(`| ${cell(drawnName(r, t))} | ${status} | ${cell(drawnMessage(r.message, t))} |`);
     }
     sections.push("");
   }
 
   if (inconclusive.length > 0) {
     sections.push(`<details>`);
-    sections.push(`<summary>⚪ Couldn't verify (${inconclusive.length}) — not counted as failures</summary>`);
+    sections.push(`<summary>${t("preMerge.unverifiedSummary", { count: inconclusive.length })}</summary>`);
     sections.push("");
-    sections.push("| Check name | Why |");
-    sections.push("|---|---|");
+    sections.push(t("preMerge.unverifiedHeader"));
     for (const r of inconclusive) {
-      sections.push(`| ${cell(r.name)} | ${cell(r.message)} |`);
+      sections.push(`| ${cell(drawnName(r, t))} | ${cell(drawnMessage(r.message, t))} |`);
     }
     sections.push("");
     sections.push(`</details>`);
@@ -208,21 +225,18 @@ export function formatCheckResults(results: CheckResult[]): string {
 
   if (passed.length > 0) {
     sections.push(`<details>`);
-    sections.push(`<summary>✅ Passed checks (${passed.length} passed)</summary>`);
+    sections.push(`<summary>${t("preMerge.passedSummary", { count: passed.length })}</summary>`);
     sections.push("");
-    sections.push("| Check name | Status | Explanation |");
-    sections.push("|---|---|---|");
+    sections.push(t("preMerge.tableHeader"));
     for (const r of passed) {
-      sections.push(`| ${cell(r.name)} | ✅ Passed | ${cell(r.message)} |`);
+      sections.push(`| ${cell(drawnName(r, t))} | ${t("preMerge.statusPassed")} | ${cell(drawnMessage(r.message, t))} |`);
     }
     sections.push("");
     sections.push(`</details>`);
     sections.push("");
   }
 
-  sections.push(
-    "<sub>Only `error`-mode failures turn `DiffSentry / Pre-Merge` red. Configure checks under `reviews.pre_merge_checks` in `.diffsentry.yaml`.</sub>",
-  );
+  sections.push(t("preMerge.footer"));
   sections.push("");
   sections.push(`</details>`);
 
@@ -242,25 +256,31 @@ export function getOverallStatus(results: CheckResult[]): "pass" | "warning" | "
 /** GitHub caps a commit status description at 140 characters. */
 const STATUS_DESCRIPTION_MAX = 140;
 
+export function clampStatusDescription(text: string): string {
+  if (text.length <= STATUS_DESCRIPTION_MAX) return text;
+  // The cut must not leave half of a surrogate pair behind.
+  return text.slice(0, STATUS_DESCRIPTION_MAX - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
+}
+
 /**
  * The `DiffSentry / Pre-Merge` status description. Names the checks that set
  * it, because "Pre-merge checks failed" on its own sends the author digging
  * through the walkthrough to find out which one.
  */
-export function describePreMergeStatus(results: CheckResult[]): string {
-  const names = (rs: CheckResult[]) => rs.map((r) => r.name).join(", ");
+export function describePreMergeStatus(results: CheckResult[], t: Translator = en): string {
+  const names = (rs: CheckResult[]) => rs.map((r) => drawnName(r, t)).join(t("common.listSeparator"));
   const errors = results.filter((r) => r.outcome === "failed" && r.mode === "error");
   const warnings = results.filter((r) => r.outcome === "failed" && r.mode === "warning");
 
   let text: string;
   if (errors.length > 0) {
-    text = `Failed: ${names(errors)}`;
+    text = t("preMerge.status.failed", { names: names(errors) });
   } else if (warnings.length > 0) {
-    text = `Passed with ${warnings.length} warning${warnings.length === 1 ? "" : "s"}: ${names(warnings)}`;
+    text = t("preMerge.status.warnings", { count: warnings.length, names: names(warnings) });
   } else {
-    text = `All ${results.length} check${results.length === 1 ? "" : "s"} passed`;
+    text = t("preMerge.status.allPassed", { count: results.length });
     const inconclusive = results.filter((r) => r.outcome === "inconclusive").length;
-    if (inconclusive > 0) text = `No failures (${inconclusive} couldn't be verified)`;
+    if (inconclusive > 0) text = t("preMerge.status.unverified", { count: inconclusive });
   }
-  return text.length <= STATUS_DESCRIPTION_MAX ? text : text.slice(0, STATUS_DESCRIPTION_MAX - 1) + "…";
+  return clampStatusDescription(text);
 }

@@ -12,6 +12,7 @@ import type { CsrfRuntime } from "../dashboard/auth.js";
 import { getInstallationId } from "../dashboard/queries.js";
 import { insertAuditLog } from "../storage/dao.js";
 import { bus } from "../realtime/bus.js";
+import { translatorFor, type Translator } from "../i18n.js";
 import { logger } from "../logger.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -166,6 +167,7 @@ async function commitViaPr(
   branchFactory: () => string,
   content: string,
   message: string,
+  t: Translator,
 ): Promise<CommitResult> {
   const ref = await octokit.git.getRef({ owner, repo, ref: `heads/${defaultBranch}` });
   // Create a fresh branch, regenerating the name if GitHub reports the ref
@@ -203,7 +205,7 @@ async function commitViaPr(
       base: defaultBranch,
       head: branch,
       title: message.split("\n")[0] || "Update .diffsentry.yaml",
-      body: "Update `.diffsentry.yaml` from the DiffSentry command center.",
+      body: t("configPrBody"),
     });
     return { mode: "pr", branch, prNumber: pr.data.number, prUrl: pr.data.html_url };
   } catch (err) {
@@ -349,7 +351,7 @@ export function registerConfigRoutes(router: Router, deps: ConfigRouteDeps): voi
 
       let result: CommitResult;
       if (mode === "pr") {
-        result = await commitViaPr(octokit, owner, repo, defaultBranch, branchName, newYaml, message);
+        result = await commitViaPr(octokit, owner, repo, defaultBranch, branchName, newYaml, message, translatorFor(parsed.language));
       } else {
         result = await commitDirect(octokit, owner, repo, defaultBranch, newYaml, message);
         // Only a direct commit changes what the read path serves immediately.

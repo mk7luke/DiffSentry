@@ -130,6 +130,12 @@ describe("resolveAppliedLearnings", () => {
     expect(resolveAppliedLearnings(["1", 1.5, null, {}], shown)).toEqual([]);
   });
 
+  it("leaves out the language instruction without renumbering the rest", () => {
+    const withLanguage = [{ ...LEARNING, id: "__lang__", content: "Write all prose in Spanish." }, ...shown];
+    expect(resolveAppliedLearnings([1, 2, 3], withLanguage).map((l) => l.id)).toEqual(["a", "b"]);
+    expect(resolveAppliedLearnings([1], withLanguage)).toEqual([]);
+  });
+
   it("de-duplicates a repeated index", () => {
     expect(resolveAppliedLearnings([1, 1, 1], shown).map((l) => l.id)).toEqual(["a"]);
   });

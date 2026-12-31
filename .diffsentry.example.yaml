@@ -4,7 +4,9 @@
 # Loaded from the PR's HEAD ref so config edits take effect on the PR
 # that introduces them.
 
-# Review language (for AI response language)
+# Language of DiffSentry's posts: a tag ("zh-CN", recommended) or a name ("Spanish").
+# AI-written text follows either one. Headings, tables and replies need a catalog
+# in src/locales and are otherwise English. Only English ships today.
 # language: "en-US"
 
 # Tone guidance for reviews (max 250 chars)

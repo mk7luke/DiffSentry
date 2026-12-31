@@ -6,8 +6,9 @@ the dev loop, and our branch/PR conventions.
 
 ## Prerequisites
 
-- **Node.js 20+** (the project targets ES2022; the Docker image is built on a
-  current LTS Node).
+- **Node.js 22.13+** for development. The test and lint tools need it. Running
+  the server needs only Node.js 22. The Docker image is built on a current LTS
+  Node.
 - **npm** (the repo ships a `package-lock.json`; use `npm ci` for reproducible
   installs).
 - A C toolchain for `better-sqlite3`'s native build (usually already present on
@@ -163,6 +164,67 @@ Not part of the gate, by design:
   runner and schema are documented in [`docs/MIGRATIONS.md`](docs/MIGRATIONS.md).
 - **Per-repo config** — `.diffsentry.example.yaml` documents every
   `.diffsentry.yaml` option inline.
+
+## Add a language
+
+The fixed text DiffSentry posts (headings, tables, replies) lives in
+`src/locales/`. `en.json` is the source. The steps below use `zh-CN`; use your
+own language tag.
+
+1. Copy the English catalog:
+
+   ```bash
+   cp src/locales/en.json src/locales/zh-CN.json
+   ```
+
+2. Translate the values. Do not rename the keys. Step 3 covers plural keys.
+   - Keep every `{{placeholder}}` exactly as it is.
+   - Keep every `` `code span` `` exactly as it is. Commands and config keys are
+     the same in all languages.
+   - Keep alert markers such as `[!NOTE]`, HTML tags and table separator rows
+     such as `|---|---|` exactly as they are.
+3. Use your language's plural suffixes. English has two (`_one` and `_other`).
+   This lists yours:
+
+   ```bash
+   node -p 'new Intl.PluralRules("zh-CN").resolvedOptions().pluralCategories'
+   ```
+
+   Chinese prints `[ 'other' ]`, so keep `_other` and delete `_one`. If your
+   language has more, add a key for each, such as `_few` and `_many`. Start each
+   new form from the `_other` value.
+
+   Keep `{{count}}` in every form that covers more than one number. A form that
+   stands for a single number may leave it out, such as "one file" in English.
+   In Russian, `_one` is also used for 21, so it needs `{{count}}`.
+4. Delete any key you have not translated. It falls back to English.
+5. Register the catalog in `src/i18n.ts`. Add an import and a line in
+   `resources` for your language, and keep the others:
+
+   ```ts
+   import enCatalog from "./locales/en.json";
+   import zhCNCatalog from "./locales/zh-CN.json";
+
+   // Register a new language here.
+   const resources = {
+     en: { translation: enCatalog },
+     "zh-CN": { translation: zhCNCatalog },
+   };
+   ```
+
+6. Check your catalog:
+
+   ```bash
+   npx vitest run tests/unit/locales.test.ts
+   ```
+
+   It reports:
+   - unknown keys
+   - missing plural forms, if you translated at least one form of that key
+   - placeholders, code spans, alert markers, HTML tags or table separator rows
+     that differ from English
+
+To use it, set `language: "zh-CN"` in a repo's `.diffsentry.yaml`.
 
 ## Branch & PR conventions
 

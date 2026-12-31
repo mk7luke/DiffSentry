@@ -1,6 +1,7 @@
-import type { AIProvider, Confidence, FileChange, LicenseHeaderConfig, PRContext, ReviewResult } from "./types.js";
+import type { AIProvider, Confidence, FileChange, LicenseHeaderConfig, PRContext, RepoConfig, ReviewResult } from "./types.js";
 import { minimatch } from "minimatch";
 import { stripFences } from "./ai/parse.js";
+import { en, type Translator } from "./i18n.js";
 
 /**
  * Compares the PR description's claims against the actual diff, asks the
@@ -28,6 +29,16 @@ export type DriftFinding = {
   path?: string;
 };
 
+// Informational, not a warning: a thin description is worth noting in the
+// walkthrough but shouldn't be folded into an actionable PR-level finding (that
+// folding keys off level === "warning" in reviewer.ts).
+const TOO_SHORT: DriftFinding = {
+  level: "info",
+  summary: en("drift.tooShortSummary"),
+  details: en("drift.tooShortDetails"),
+  confidence: "high",
+};
+
 export async function detectDescriptionDrift(opts: {
   ai: AIProvider;
   context: PRContext;
@@ -37,23 +48,10 @@ export async function detectDescriptionDrift(opts: {
    *  model is told to stay silent about these rather than reporting them as
    *  unsupported description claims. */
   unavailableFiles?: string[];
+  repoConfig?: RepoConfig;
 }): Promise<DriftFinding[]> {
   const desc = opts.context.description.trim();
-  if (desc.length < 30) {
-    return [
-      {
-        // Informational, not a warning: a thin description is worth noting in
-        // the walkthrough but shouldn't be folded into an actionable PR-level
-        // finding (that folding keys off level === "warning" in reviewer.ts).
-        level: "info",
-        summary: "PR description is too short to drift-check.",
-        details:
-          "The PR description has less than 30 characters of meaningful content. " +
-          "Consider expanding it so reviewers can see at a glance what changed and why.",
-        confidence: "high",
-      },
-    ];
-  }
+  if (desc.length < 30) return [TOO_SHORT];
 
   const ask = `Compare the PR description against the actual code diff. Identify any DRIFT — claims in the description that aren't reflected in the code, OR significant changes in the code that the description doesn't mention.
 
@@ -86,7 +84,7 @@ Be specific — name files and identifiers, don't say "various changes".`;
           .join(", ")}. Do NOT report drift about them — you cannot see their contents, so you have no evidence either way. Report a claim as unsupported only when the file it concerns IS shown above and plainly lacks the change.`
       : "";
 
-  const raw = await opts.ai.chat(opts.context, ask + scopeNote);
+  const raw = await opts.ai.chat(opts.context, ask + scopeNote, opts.repoConfig);
   const cleaned = stripFences(raw);
   // A path only earns a file-scoped thread if it names a file whose diff we
   // actually put in front of the model — so it excludes the unavailable set
@@ -137,20 +135,19 @@ export function applyDriftToApproval(
   return approval;
 }
 
-export function renderDriftBlock(findings: DriftFinding[]): string {
+export function renderDriftBlock(findings: DriftFinding[], t: Translator = en): string {
   if (findings.length === 0) return "";
   const lines: string[] = [];
-  lines.push("**🧭 Description drift**");
+  lines.push(t("drift.heading"));
   lines.push("");
   for (const f of findings) {
     const icon = f.level === "warning" ? "⚠️" : "ℹ️";
-    lines.push(`- ${icon} **${f.summary}**`);
-    if (f.details) lines.push(`  - ${f.details}`);
+    const fixed = f === TOO_SHORT;
+    lines.push(`- ${icon} **${fixed ? t("drift.tooShortSummary") : f.summary}**`);
+    if (f.details) lines.push(`  - ${fixed ? t("drift.tooShortDetails") : f.details}`);
   }
   lines.push("");
-  lines.push(
-    "<sub>Compares PR description claims to the actual diff. Update the description (or the code) so they tell the same story.</sub>",
-  );
+  lines.push(t("drift.footer"));
   return lines.join("\n");
 }
 
@@ -179,7 +176,10 @@ const WEAK_MESSAGE_PATTERNS = [
   /^[a-z]\.?$/i,
 ];
 
-export function reviewCommitMessages(commits: Array<{ sha: string; message: string }>): CommitFinding[] {
+export function reviewCommitMessages(
+  commits: Array<{ sha: string; message: string }>,
+  t: Translator = en,
+): CommitFinding[] {
   const out: CommitFinding[] = [];
   for (const c of commits) {
     const subject = c.message.split("\n")[0].trim();
@@ -187,30 +187,30 @@ export function reviewCommitMessages(commits: Array<{ sha: string; message: stri
     let level: CommitFinding["level"] = "ok";
 
     if (subject.length === 0) {
-      reasons.push("Empty subject line.");
+      reasons.push(t("commitCoach.reasons.empty"));
       level = "bad";
     } else if (subject.length < 8) {
-      reasons.push(`Subject is only ${subject.length} characters — too short to convey intent.`);
+      reasons.push(t("commitCoach.reasons.tooShort", { count: subject.length }));
       level = "bad";
     } else if (subject.length > 72) {
-      reasons.push(`Subject is ${subject.length} characters — keep under 72 to avoid truncation.`);
+      reasons.push(t("commitCoach.reasons.tooLong", { count: subject.length }));
       // The two earlier branches return "bad", so reaching here means level === "ok".
       level = "weak";
     }
 
     if (WEAK_MESSAGE_PATTERNS.some((re) => re.test(subject))) {
-      reasons.push(`Subject "${subject}" doesn't say what changed. Use an imperative verb + the thing being changed.`);
+      reasons.push(t("commitCoach.reasons.vague", { subject }));
       level = "bad";
     }
 
     if (subject && !/^[A-Z]/.test(subject) && !/^[a-z][a-z0-9_-]*(\([^)]+\))?!?:\s/.test(subject)) {
       // Allow Conventional Commits prefix (e.g. `feat:`, `fix(scope)!:`); otherwise expect capitalization.
-      reasons.push("Subject doesn't start with a capital letter or a Conventional Commits prefix (e.g. `feat:`).");
+      reasons.push(t("commitCoach.reasons.capital"));
       level = level === "ok" ? "weak" : level;
     }
 
     if (subject.endsWith(".")) {
-      reasons.push("Subject ends with a period — drop it (subjects aren't sentences).");
+      reasons.push(t("commitCoach.reasons.period"));
       level = level === "ok" ? "weak" : level;
     }
 
@@ -225,17 +225,16 @@ export function reviewCommitMessages(commits: Array<{ sha: string; message: stri
   return out;
 }
 
-export function renderCommitCoachBlock(findings: CommitFinding[]): string {
+export function renderCommitCoachBlock(findings: CommitFinding[], t: Translator = en): string {
   const flagged = findings.filter((f) => f.level !== "ok");
   if (flagged.length === 0) return "";
 
   const lines: string[] = [];
-  lines.push("**✍️ Commit message coach**");
+  lines.push(t("commitCoach.heading"));
   lines.push("");
-  lines.push(`${flagged.length} of ${findings.length} commit message${findings.length === 1 ? "" : "s"} could be stronger.`);
+  lines.push(t("commitCoach.summary", { flagged: flagged.length, count: findings.length }));
   lines.push("");
-  lines.push("| Commit | Subject | Issues |");
-  lines.push("|---|---|---|");
+  lines.push(t("commitCoach.tableHeader"));
   for (const f of flagged) {
     const icon = f.level === "bad" ? "🔴" : "🟡";
     const subject = f.message.split("\n")[0];
@@ -243,9 +242,7 @@ export function renderCommitCoachBlock(findings: CommitFinding[]): string {
     lines.push(`| \`${f.shaShort}\` | ${icon} ${escapeCell(subject)} | ${escapeCell(issues)} |`);
   }
   lines.push("");
-  lines.push(
-    "<sub>Tip: imperative mood (`Add user lookup`), under 72 chars, no trailing period. Conventional Commits like `feat:` / `fix:` are also fine.</sub>",
-  );
+  lines.push(t("commitCoach.footer"));
   return lines.join("\n");
 }
 
@@ -309,28 +306,28 @@ export type TitleFinding = {
   reasons: string[];
 };
 
-export function reviewPRTitle(title: string): TitleFinding {
+export function reviewPRTitle(title: string, translate: Translator = en): TitleFinding {
   const reasons: string[] = [];
   let level: TitleFinding["level"] = "ok";
   const t = title.trim();
 
   if (t.length === 0) {
-    return { level: "bad", reasons: ["Title is empty."] };
+    return { level: "bad", reasons: [translate("titleCoach.reasons.empty")] };
   }
   if (t.length < 10) {
-    reasons.push(`Title is only ${t.length} characters — too short to convey intent.`);
+    reasons.push(translate("titleCoach.reasons.tooShort", { count: t.length }));
     level = "bad";
   }
   if (t.length > 80) {
-    reasons.push(`Title is ${t.length} characters — keep under 80 for readability in lists and notification subjects.`);
+    reasons.push(translate("titleCoach.reasons.tooLong", { count: t.length }));
     level = level === "ok" ? "weak" : level;
   }
   if (VAGUE_TITLE_PATTERNS.some((re) => re.test(t))) {
-    reasons.push(`Title "${t}" doesn't say what changed. Use an imperative verb plus the thing being changed.`);
+    reasons.push(translate("titleCoach.reasons.vague", { title: t }));
     level = "bad";
   }
   if (t.endsWith(".")) {
-    reasons.push("Title ends with a period — drop it (titles aren't sentences).");
+    reasons.push(translate("titleCoach.reasons.period"));
     level = level === "ok" ? "weak" : level;
   }
   // Imperative-verb check (only if not Conventional Commits prefixed)
@@ -339,7 +336,7 @@ export function reviewPRTitle(title: string): TitleFinding {
     if (firstWord && !IMPERATIVE_VERBS.includes(firstWord)) {
       // Past-tense smell: "Added X", "Fixed Y" — common but worth flagging.
       if (/(ed|ing)$/i.test(firstWord)) {
-        reasons.push(`Title starts with "${firstWord}" — prefer imperative mood (e.g. "Add ..." not "Added ..." / "Adding ...").`);
+        reasons.push(translate("titleCoach.reasons.tense", { word: firstWord }));
         level = level === "ok" ? "weak" : level;
       }
     }
@@ -347,19 +344,17 @@ export function reviewPRTitle(title: string): TitleFinding {
   return { level, reasons };
 }
 
-export function renderTitleCoachBlock(title: string, finding: TitleFinding): string {
+export function renderTitleCoachBlock(title: string, finding: TitleFinding, t: Translator = en): string {
   if (finding.level === "ok") return "";
   const icon = finding.level === "bad" ? "🔴" : "🟡";
   const lines: string[] = [];
-  lines.push("**🏷️ PR title coach**");
+  lines.push(t("titleCoach.heading"));
   lines.push("");
   lines.push(`${icon} **${title}**`);
   lines.push("");
   for (const r of finding.reasons) lines.push(`- ${r}`);
   lines.push("");
-  lines.push(
-    "<sub>Tip: imperative verb + concrete object, under 80 chars, no trailing period. `feat:` / `fix:` prefixes are also fine.</sub>",
-  );
+  lines.push(t("titleCoach.footer"));
   return lines.join("\n");
 }
 
@@ -401,16 +396,16 @@ export function scanLicenseHeaders(
   return offenders;
 }
 
-export function renderLicenseHeaderBlock(offenders: string[], required: string): string {
+export function renderLicenseHeaderBlock(offenders: string[], required: string, t: Translator = en): string {
   if (offenders.length === 0) return "";
   const lines: string[] = [];
-  lines.push("**📜 Missing license headers**");
+  lines.push(t("licenseHeader.heading"));
   lines.push("");
-  lines.push(`${offenders.length} new source file${offenders.length === 1 ? "" : "s"} missing the required header:`);
+  lines.push(t("licenseHeader.missing", { count: offenders.length }));
   lines.push("");
   for (const p of offenders) lines.push(`- \`${p}\``);
   lines.push("");
-  lines.push("Required header (first line):");
+  lines.push(t("licenseHeader.required"));
   lines.push("");
   lines.push("```");
   lines.push(required.split("\n")[0]);

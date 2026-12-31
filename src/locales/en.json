@@ -1,0 +1,810 @@
+{
+  "common": {
+    "listSeparator": ", "
+  },
+  "severity": {
+    "critical": "Critical",
+    "major": "Major",
+    "minor": "Minor",
+    "trivial": "Trivial",
+    "unrated": "Unrated"
+  },
+  "severityInline": {
+    "critical": "critical",
+    "major": "major",
+    "minor": "minor",
+    "trivial": "trivial"
+  },
+  "walkthrough": {
+    "section": "## Walkthrough\n\n{{summary}}",
+    "collapse": "<details>\n<summary>📝 Walkthrough</summary>\n\n{{inner}}\n\n</details>",
+    "changesHeading": "### Changes",
+    "changedFiles_one": "Changed files ({{count}})",
+    "changedFiles_other": "Changed files ({{count}})",
+    "cohortTableHeader": "|Layer / File(s)|Summary|\n|---|---|",
+    "fileTableHeader": "| File | Status | Summary |\n|------|--------|---------|",
+    "fileStatus": {
+      "added": "added",
+      "removed": "removed",
+      "modified": "modified",
+      "renamed": "renamed",
+      "copied": "copied",
+      "changed": "changed",
+      "unchanged": "unchanged"
+    },
+    "sequenceDiagrams": "### Sequence Diagram(s)",
+    "changeType": "**Change:** {{type}}",
+    "changeTypes": {
+      "bug_fix": "Bug fix",
+      "feature": "Feature",
+      "other": "Other"
+    },
+    "effort_one": "**Estimated code review effort:** 🎯 {{level}} ({{word}}) | ⏱️ ~{{count}} minutes",
+    "effort_other": "**Estimated code review effort:** 🎯 {{level}} ({{word}}) | ⏱️ ~{{count}} minutes",
+    "effortWords": {
+      "trivial": "Trivial",
+      "simple": "Simple",
+      "moderate": "Moderate",
+      "complex": "Complex",
+      "veryComplex": "Very Complex"
+    },
+    "suggestedLabels": "**Suggested labels:** {{labels}}",
+    "poem": "**Poem**\n\n{{poem}}",
+    "prSummaryHeading": "## Summary",
+    "prSummaryTableHeader": "### Changes\n| File | Changes |\n|------|---------|",
+    "fallbackSummary": "Walkthrough generated.",
+    "tips": "<sub>Comment `@{{botName}} help` to get the list of available commands and usage tips.</sub>",
+    "finishingTouches": {
+      "summary": "✨ Finishing Touches",
+      "tests": "🧪 Generate unit tests (beta)",
+      "testsStacked": "Create PR with unit tests",
+      "testsBranch": "Commit unit tests in branch `{{branch}}`",
+      "testsThisBranch": "Commit unit tests in branch this branch",
+      "docstrings": "📝 Generate docstrings (beta)",
+      "simplify": "🧹 Simplify (beta)",
+      "simplifyStacked": "Create PR with simplified code",
+      "simplifyBranch": "Commit simplified code in branch `{{branch}}`",
+      "simplifyThisBranch": "Commit simplified code in branch this branch",
+      "autofix": "🪄 Autofix unresolved comments (beta)",
+      "stacked": "Create stacked PR",
+      "currentBranch": "Commit on current branch"
+    }
+  },
+  "reviewers": {
+    "suggested": "**Suggested reviewers:** {{names}}",
+    "team": "@{{login}} (team)",
+    "touchedAcross": "@{{login}} ({{lines}} across {{files}})",
+    "touched_one": "{{count}} touched line(s)",
+    "touched_other": "{{count}} touched line(s)",
+    "owns_one": "owns {{count}} file(s)",
+    "owns_other": "owns {{count}} file(s)",
+    "files_one": "{{count}} file(s)",
+    "files_other": "{{count}} file(s)"
+  },
+  "comment": {
+    "type": {
+      "issue": "Potential issue",
+      "suggestion": "Refactor suggestion",
+      "nitpick": "Nitpick",
+      "documentation": "Documentation",
+      "security": "Security"
+    },
+    "category": {
+      "functional_correctness": "Functional Correctness",
+      "stability_availability": "Stability & Availability",
+      "security_privacy": "Security & Privacy",
+      "data_integrity": "Data Integrity & Integration",
+      "performance_scalability": "Performance & Scalability",
+      "maintainability": "Maintainability & Code Quality"
+    },
+    "effort": {
+      "quick_win": "Quick win",
+      "heavy_lift": "Heavy lift",
+      "low_value": "Low value"
+    },
+    "confidence": {
+      "medium": "🤔 _Medium confidence_ — verify against intent before acting.",
+      "low": "🤔 _Low confidence_ — flagging as a hypothesis; may not apply."
+    },
+    "proposedFix": "🔧 Proposed fix",
+    "suggestedFix": "♻️ Suggested fix",
+    "committableSummary": "📝 Committable suggestion",
+    "committableCaveat": "> ‼️ **IMPORTANT**\n> Review this before committing. Confirm that it replaces the highlighted line exactly, drops no lines, and indents correctly. Test the result.",
+    "aiPromptSummary": "🤖 Prompt for AI Agents",
+    "learningsSummary": "🧠 Learnings used",
+    "learning": {
+      "author": "Learnt from: {{author}}",
+      "repo": "Repo: {{repo}}",
+      "pr": "PR: {{number}}",
+      "file": "File: {{file}}",
+      "timestamp": "Timestamp: {{timestamp}}",
+      "content": "Learning: {{content}}"
+    }
+  },
+  "reviewSummary": {
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "findings_one": "{{count}} finding",
+    "findings_other": "{{count}} findings",
+    "safe": "Reviewed {{files}}. No concerns surfaced — the change looks safe to merge.",
+    "nothing": "Reviewed {{files}}. No actionable findings — see the walkthrough above for an overview of what changed.",
+    "headline": "Reviewed {{files}} and surfaced {{findings}}.",
+    "headlineWithSeverities": "Reviewed {{files}} and surfaced {{findings}} ({{severities}}).",
+    "severities": {
+      "critical_one": "{{count}} critical",
+      "critical_other": "{{count}} critical",
+      "major_one": "{{count}} major",
+      "major_other": "{{count}} major",
+      "minor_one": "{{count}} minor",
+      "minor_other": "{{count}} minor",
+      "trivial_one": "{{count}} trivial",
+      "trivial_other": "{{count}} trivial"
+    },
+    "types": {
+      "security_one": "{{count}} security",
+      "security_other": "{{count}} security",
+      "issue_one": "{{count}} issue",
+      "issue_other": "{{count}} issues",
+      "suggestion_one": "{{count}} suggestion",
+      "suggestion_other": "{{count}} suggestions",
+      "nitpick_one": "{{count}} nitpick",
+      "nitpick_other": "{{count}} nitpicks",
+      "documentation_one": "{{count}} doc note",
+      "documentation_other": "{{count}} doc notes"
+    },
+    "breakdown": "Breakdown: {{types}}.",
+    "seeInline": "See inline comments for details."
+  },
+  "reviewBody": {
+    "parseFailed": "> [!CAUTION]\n> **DiffSentry could not complete this review.** The AI returned a response that couldn't be parsed, so AI-generated inline comments are missing from this pass. Built-in safety and pattern checks still ran and are reflected below.\n>\n> This is usually transient — most often a reasoning model exhausting its token budget on hidden reasoning before emitting any output (server logs show `finishReason: \"length\"` with a high `reasoningTokens` count).\n>\n> DiffSentry will retry this review automatically; you can also re-run it now with `@{{botName}} review`.",
+    "actionable_one": "**Actionable comments posted: {{count}}**",
+    "actionable_other": "**Actionable comments posted: {{count}}**",
+    "nitpickEntry": "`Line {{line}}`: **{{title}}**",
+    "prLevelHeading_one": "### 🔎 Issues not tied to a specific line ({{count}})",
+    "prLevelHeading_other": "### 🔎 Issues not tied to a specific line ({{count}})",
+    "prLevelNote": "<sub>These findings concern the change as a whole (for example, the diff versus the PR description) and can't be attached to a single changed line.</sub>",
+    "uncertainSummary_one": "🤔 Lower-confidence observations about the change as a whole ({{count}})",
+    "uncertainSummary_other": "🤔 Lower-confidence observations about the change as a whole ({{count}})",
+    "uncertainNote": "<sub>DiffSentry is unsure about these — they depend on intent it can't verify from the diff. Worth a glance, not a blocker.</sub>",
+    "nitpicksSummary_one": "🧹 Nitpick comments ({{count}})",
+    "nitpicksSummary_other": "🧹 Nitpick comments ({{count}})",
+    "otherSummary_one": "🟡 Other comments ({{count}})",
+    "otherSummary_other": "🟡 Other comments ({{count}})",
+    "quietNote": "> [!NOTE]\n> Quiet mode is enabled, so only the most important comments were posted inline. Other review comments are grouped below.",
+    "outsideIntro": "> [!CAUTION]\n> Some comments are outside the diff and can't be posted inline due to GitHub limitations.",
+    "outsideHeading_one": "> **⚠️ Outside diff range comments ({{count}})**",
+    "outsideHeading_other": "> **⚠️ Outside diff range comments ({{count}})**",
+    "outsideOutro": "> Each is posted as a file-scoped review thread you can reply to and resolve.",
+    "bulkPromptSummary": "🤖 Prompt for all review comments with AI agents",
+    "autofixSummary": "🪄 Autofix (Beta)",
+    "autofixIntro": "Fix all unresolved DiffSentry comments on this PR:",
+    "autofixBranch": "Push a commit to this branch (recommended)",
+    "autofixStacked": "Create a new PR with the fixes",
+    "infoSummary": "ℹ️ Review info",
+    "runConfigSummary": "⚙️ Run configuration",
+    "commitsSummary": "📥 Commits",
+    "configUsed": "**Configuration used**: {{config}}",
+    "defaults": "defaults",
+    "profile": "**Review profile**: {{profile}}",
+    "plan": "**Plan**: {{plan}}",
+    "runId": "**Run ID**: `{{runId}}`",
+    "incrementalCommits": "Reviewing files that changed from {{from}} to {{to}}. Previously-reviewed commits are not re-reviewed.",
+    "baseCommits": "Reviewing files that changed from the base of the PR and between {{from}} and {{to}}.",
+    "headCommits": "Reviewing files at {{head}} (base SHA unavailable).",
+    "excludedBy": "* `{{path}}` is excluded by `{{reason}}`",
+    "filesIgnored_one": "⛔ Files ignored due to path filters ({{count}})",
+    "filesIgnored_other": "⛔ Files ignored due to path filters ({{count}})",
+    "filesProcessed_one": "📒 Files selected for processing ({{count}})",
+    "filesProcessed_other": "📒 Files selected for processing ({{count}})",
+    "filesNoChanges_one": "💤 Files with no reviewable changes ({{count}})",
+    "filesNoChanges_other": "💤 Files with no reviewable changes ({{count}})",
+    "filesTrivial_one": "✅ Files skipped from review due to trivial changes ({{count}})",
+    "filesTrivial_other": "✅ Files skipped from review due to trivial changes ({{count}})",
+    "filesSimilar_one": "🚧 Files skipped from review as they are similar to previous changes ({{count}})",
+    "filesSimilar_other": "🚧 Files skipped from review as they are similar to previous changes ({{count}})",
+    "filesTruncated_one": "✂️ Files with diffs truncated to fit the review size budget ({{count}})",
+    "filesTruncated_other": "✂️ Files with diffs truncated to fit the review size budget ({{count}})",
+    "filesTooLarge_one": "🪓 Files skipped from review due to size (not sent to the model) ({{count}})",
+    "filesTooLarge_other": "🪓 Files skipped from review due to size (not sent to the model) ({{count}})",
+    "backupProvider": "<sub>ℹ️ The primary review model was unavailable; this review was generated by the configured backup provider.</sub>",
+    "unattachedHeading_one": "### 🔎 Findings that couldn't be attached to their file ({{count}})",
+    "unattachedHeading_other": "### 🔎 Findings that couldn't be attached to their file ({{count}})",
+    "unattachedNote": "<sub>DiffSentry couldn't open a review thread on these files — they may no longer be part of the diff.</sub>",
+    "inlineHeading": "## Inline Comments",
+    "superseded": "<sub>🛡️ This DiffSentry review has been superseded by a newer one. Its findings, if still present, appear there.</sub>",
+    "dismissed": "Superseded by a newer DiffSentry review."
+  },
+  "sticky": {
+    "heading": "# 📌 Status — last updated {{commit}}",
+    "changesRequested": "🔴 **Changes requested**",
+    "approved": "🟢 **Approved**",
+    "commentsOnly": "🟡 **Comments only**",
+    "pending": "⚪ **Pending review**",
+    "reason": "<sub>Reflects the PR's open threads, not just the latest pass: {{reason}}.</sub>",
+    "risk": "| **Risk score** | {{score}}/100 ({{level}}) {{sparkline}} |",
+    "unresolved_one": "| **Unresolved threads** | {{count}} |",
+    "unresolved_other": "| **Unresolved threads** | {{count}} |",
+    "unresolvedBlocking_one": "| **Unresolved threads** | {{count}} ({{blocking}} blocking) |",
+    "unresolvedBlocking_other": "| **Unresolved threads** | {{count}} ({{blocking}} blocking) |",
+    "failing_one": "| **Failing checks** | {{count}} |",
+    "failing_other": "| **Failing checks** | {{count}} |",
+    "pendingChecks_one": "| **Pending checks** | {{count}} |",
+    "pendingChecks_other": "| **Pending checks** | {{count}} |",
+    "reviewed_one": "| **Files reviewed** | {{count}} |",
+    "reviewed_other": "| **Files reviewed** | {{count}} |",
+    "reviewedSkipped_one": "| **Files reviewed** | {{count}} ({{skipped}} skipped) |",
+    "reviewedSkipped_other": "| **Files reviewed** | {{count}} ({{skipped}} skipped) |",
+    "updated": "| **Updated** | <code>{{time}}</code> |",
+    "footer": "<sub>Live-updated by DiffSentry on every push. Use `@{{botName}} ship` for a verdict, `@{{botName}} timeline` for full history.</sub>"
+  },
+  "risk": {
+    "levels": {
+      "low": "Low",
+      "moderate": "Moderate",
+      "elevated": "Elevated",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "factors": {
+      "criticalFindings": {
+        "label": "Critical findings",
+        "detail_one": "{{count}} critical issue flagged",
+        "detail_other": "{{count}} critical issues flagged"
+      },
+      "majorFindings": {
+        "label": "Major findings",
+        "detail_one": "{{count}} major issue flagged",
+        "detail_other": "{{count}} major issues flagged"
+      },
+      "highRiskPaths": {
+        "label": "High-risk paths touched"
+      },
+      "largeChange": {
+        "label": "Large change"
+      },
+      "moderateChange": {
+        "label": "Moderate change"
+      },
+      "linesChanged": "{{lines}} changed across {{files}}",
+      "effort": {
+        "label": "High review effort",
+        "detail": "Effort estimate {{estimate}}/5"
+      },
+      "noTests": {
+        "label": "No new tests",
+        "detail": "Production code added/changed without accompanying tests"
+      },
+      "lines_one": "{{count}} lines",
+      "lines_other": "{{count}} lines",
+      "files_one": "{{count}} files",
+      "files_other": "{{count}} files"
+    },
+    "verdict": "**Merge Risk:** _{{badge}}_ · {{score}}/100",
+    "verdictUpTo": "**Merge Risk:** _{{badge}}_ · {{score}}/100 · up to `{{sha}}`",
+    "none": "No elevated risk signals detected.",
+    "drivenByOne": "Driven by {{first}}. Full breakdown in the walkthrough.",
+    "drivenByTwo": "Driven by {{first}} and {{second}}. Full breakdown in the walkthrough.",
+    "drivenByThree": "Driven by {{first}}, {{second}} and {{third}}. Full breakdown in the walkthrough.",
+    "drivenByMore_one": "Driven by {{first}}, {{second}} and {{third}}, and {{count}} more factor. Full breakdown in the walkthrough.",
+    "drivenByMore_other": "Driven by {{first}}, {{second}} and {{third}}, and {{count}} more factors. Full breakdown in the walkthrough.",
+    "breakdownHeading": "**Risk factors** — {{score}}/100, {{badge}}",
+    "tableHeader": "| Factor | Weight | Detail |\n|---|---|---|"
+  },
+  "coverage": {
+    "heading": "**Test coverage signal**",
+    "untested_one": "{{count}} line(s) of production code added with no test changes.",
+    "untested_other": "{{count}} line(s) of production code added with no test changes.",
+    "ratio": "{{prod}} / {{test}} added.",
+    "noProduction": "No production code changes.",
+    "tableHeader": "| Source files changed | Test files changed | Source lines + | Test lines + |\n|---|---|---|---|",
+    "prodCount_one": "{{count}} prod",
+    "prodCount_other": "{{count}} prod",
+    "testLines_one": "{{count}} test lines",
+    "testLines_other": "{{count}} test lines"
+  },
+  "calibration": {
+    "heading": "**⚖️ Severity calibration**",
+    "intro": "Some findings were re-weighted by **blast radius** (fan-in) and **test coverage** so severity reflects real risk, not just finding type:",
+    "tableHeader": "| Finding | Change | Why |\n|---|---|---|",
+    "highFanIn_one": "high fan-in ({{count}})",
+    "highFanIn_other": "high fan-in ({{count}})",
+    "riskPath": "high-risk path",
+    "wellTested": "well-tested path",
+    "confidenceLowered_one": "Confidence was lowered for {{count}} well-tested finding.",
+    "confidenceLowered_other": "Confidence was lowered for {{count}} well-tested findings."
+  },
+  "confidenceBreakdown_one": "**📊 Confidence breakdown**\n\n{{count}} finding — 🟢 {{high}} high · 🟡 {{medium}} medium · 🔴 {{low}} low. Treat the medium / low ones as hypotheses to verify.",
+  "confidenceBreakdown_other": "**📊 Confidence breakdown**\n\n{{count}} findings — 🟢 {{high}} high · 🟡 {{medium}} medium · 🔴 {{low}} low. Treat the medium / low ones as hypotheses to verify.",
+  "reviewerDelta": {
+    "heading": "**🔁 Changes since last reviewed**",
+    "entry_one": "- @{{reviewer}}: {{count}} file(s) changed since their last review",
+    "entry_other": "- @{{reviewer}}: {{count}} file(s) changed since their last review",
+    "more_one": "  - _…and {{count}} more_",
+    "more_other": "  - _…and {{count}} more_"
+  },
+  "split": {
+    "heading": "**💡 Suggested PR split**",
+    "intro": "This change spans several distinct cohorts. Splitting it into smaller PRs would make review faster and lower the chance of regressions slipping through. A natural split:",
+    "footer": "<sub>Heuristic suggestion — feel free to ignore if the cohorts truly belong together.</sub>"
+  },
+  "dependencies": {
+    "heading": "**📦 Dependency changes**",
+    "added": "**Added**",
+    "removed": "**Removed**",
+    "changed": "**Version changed**",
+    "unpinned": "(unpinned)",
+    "footer": "<sub>Verify the new versions don't introduce breaking changes or known CVEs. Pinned versions are recommended for production.</sub>"
+  },
+  "linkedIssues": "**Linked issues**\n\n{{bullets}}",
+  "relatedPrs": "**Possibly related PRs**\n\n{{bullets}}",
+  "priorDiscussions": "🧠 Prior discussions on this file",
+  "diffPr": {
+    "heading": "# 🔀 Diff vs #{{number}} (this PR)",
+    "comparing": "Comparing against [#{{title}}]({{url}}).",
+    "tableHeader": "| | This PR | Other PR | Overlap |\n|---|---|---|---|",
+    "filesRow": "| Files | {{thisCount}} | {{otherCount}} | **{{overlap}}** |",
+    "noOverlap": "✅ No file overlap — these PRs touch disjoint areas.",
+    "overlap": "⚠️ **Overlapping files** — both PRs modify these. Watch for merge conflicts and racy intent.",
+    "more_one": "- _…and {{count}} more_",
+    "more_other": "- _…and {{count}} more_",
+    "rerun": "<sub>Re-run with `@{{botName}} diff <PR-number>`.</sub>"
+  },
+  "addressed": {
+    "single": "✅ Addressed in commit {{commit}}",
+    "range": "✅ Addressed in commits {{from}} to {{to}}"
+  },
+  "releaseNotes": {
+    "heading": "# Release Notes",
+    "footer": "<sub>Drafted automatically once the review of `{{sha}}` came back green, every check passed and every review thread was resolved, and rewritten in place on later commits. Re-run by hand with `@{{botName}} release-notes`, or set `release_notes.auto: false` in `.diffsentry.yaml` to stop.</sub>",
+    "commandFooter": "<sub>Drafted from the diff on this PR. Re-run with `@{{botName}} release-notes`.</sub>"
+  },
+  "replies": {
+    "aiDisclosure": "_You are interacting with an AI system._",
+    "actionsPerformed": "✅ Actions performed",
+    "error": "Sorry, I encountered an error processing your request. Please try again.",
+    "unknownError": "unknown error",
+    "reviewTriggered": "Review triggered.\n\n> DiffSentry is an incremental review system and does not re-review already reviewed commits.",
+    "fullReviewTriggered": "Full review triggered.",
+    "threadsResolved": "All review comment threads marked as resolved.",
+    "threadResolved": "✅ Review thread resolved.",
+    "threadNotResolved": "I couldn't resolve this review thread on the repository platform, so it remains open. Please retry or resolve it manually.",
+    "paused": "> [!NOTE]\n> ## Reviews paused\n> \n> Automatic reviews are paused for this PR.\n> \n> Use the following commands to manage reviews:\n> - `@{{botName}} resume` to resume automatic reviews.\n> - `@{{botName}} review` to trigger a single review.",
+    "autoPaused_one": "> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments, DiffSentry has automatically paused after {{count}} reviewed commits. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> Use the following commands to manage reviews:\n> - `@{{botName}} resume` to resume automatic reviews.\n> - `@{{botName}} review` to trigger a single review.",
+    "autoPaused_other": "> [!NOTE]\n> ## Reviews paused\n> \n> It looks like this branch is under active development. To avoid overwhelming you with review comments, DiffSentry has automatically paused after {{count}} reviewed commits. You can configure this behavior by changing the `reviews.auto_review.auto_pause_after_reviewed_commits` setting.\n> \n> Use the following commands to manage reviews:\n> - `@{{botName}} resume` to resume automatic reviews.\n> - `@{{botName}} review` to trigger a single review.",
+    "resumed": "> [!NOTE]\n> ## Reviews resumed\n> \n> Automatic reviews have been re-enabled for this PR.",
+    "regeneratingSummary": "Regenerating summary...",
+    "learnUsage": "Please provide content to remember: `@{{botName}} learn <text>`.",
+    "learnSaved": "Learning saved. I'll apply this in future reviews of **{{repo}}**.",
+    "learnScope": "Scope: `{{scope}}`",
+    "learnScopeRepo": "Scope: repo-wide",
+    "learnRephrased": "_Rephrased from your note using the finding context. Edit or remove on the [dashboard]({{url}})._",
+    "diffUsage": "Couldn't parse a PR number from `{{target}}`. Try `@{{botName}} diff 42`.",
+    "diffFailed": "Couldn't compare with #{{number}}: {{reason}}.",
+    "rewriteUnreadable": "Couldn't parse a rewrite from the AI response. Try again, or paste the desired text yourself.",
+    "rewriteEmpty": "AI returned an empty title or body — declining to apply.",
+    "rewriteApplied": "Applied AI-rewritten title + description.\n\n**New title:** {{title}}",
+    "rewriteFailed": "Couldn't apply the rewrite: {{reason}}.",
+    "bench": "# 🧪 Bench\n\n{{answer}}\n\n<sub>Generated by DiffSentry on demand. Re-run with `@{{botName}} bench`.</sub>",
+    "changelog": "# 📓 Changelog Entry\n\n{{answer}}\n\n<sub>Drop into your CHANGELOG.md. Re-run with `@{{botName}} changelog`.</sub>",
+    "tldr": "## TL;DR\n\n{{answer}}\n\n<sub>Generated by DiffSentry on demand. Re-run with `@{{botName}} tldr`.</sub>",
+    "tour": "# 🗺️ Code Tour\n\n{{answer}}\n\n<sub>Suggested reading order from DiffSentry. Re-run with `@{{botName}} tour`.</sub>",
+    "rubberDuck": "# 🦆 Rubber Duck\n\nPretend I'm a rubber duck. Walk me through your reasoning on these:\n\n{{answer}}\n\n<sub>Socratic-mode review by DiffSentry. Re-run with `@{{botName}} rubber-duck`.</sub>",
+    "eli5": "# 🧒 ELI5\n\n{{answer}}\n\n<sub>Plain-English mode by DiffSentry. Re-run with `@{{botName}} eli5`.</sub>",
+    "fiveWhys": "# 🤔 Five Whys: {{target}}\n\n{{answer}}\n\n<sub>Re-run with `@{{botName}} 5why <target>`.</sub>",
+    "fiveWhysDefault": "# 🤔 Five Whys: the most consequential change in this PR\n\n{{answer}}\n\n<sub>Re-run with `@{{botName}} 5why <target>`.</sub>"
+  },
+  "timeline": {
+    "heading": "# 🕒 PR Timeline",
+    "opened": "PR opened by **{{author}}**: _{{title}}_",
+    "unknownAuthor": "unknown",
+    "commit": "Commit `{{sha}}` by **{{author}}**: {{subject}}",
+    "review": "Review **{{state}}** by @{{author}}",
+    "comment": "Comment by @{{author}}: _{{summary}}_",
+    "inlineComment": "Inline comment by @{{author}} on `{{location}}`",
+    "merged": "Merged by **{{author}}**",
+    "closed": "Closed without merge",
+    "status": "Status `{{name}}` → **{{state}}**",
+    "statusDescribed": "Status `{{name}}` → **{{state}}** — {{description}}",
+    "footer_one": "<sub>{{count}} event(s) reconstructed from GitHub. Re-run with `@{{botName}} timeline`.</sub>",
+    "footer_other": "<sub>{{count}} event(s) reconstructed from GitHub. Re-run with `@{{botName}} timeline`.</sub>"
+  },
+  "configPrBody": "Update `.diffsentry.yaml` from the DiffSentry command center.",
+  "commands": {
+    "unknownSuggest": "> [!NOTE]\n> Unknown command `{{command}}`. Did you mean `{{suggestion}}`?",
+    "unknownHelp": "> [!NOTE]\n> Unknown command `{{command}}`. Run `{{help}}` for the full list.",
+    "help": {
+      "title": "## DiffSentry Commands",
+      "intro": "Start a comment with a slash command. `/{{botName}} <command>` always works; the\nshort form is a convenience that other bots on this repo may also claim.",
+      "tableHeader": "| Command | Description |\n|---------|-------------|",
+      "rows": {
+        "review": "Trigger an incremental review",
+        "fullReview": "Trigger a full review of all files",
+        "pause": "Pause automatic reviews on this PR",
+        "resume": "Resume automatic reviews on this PR",
+        "resolve": "Resolve all review comment threads",
+        "summary": "Regenerate the PR summary",
+        "configuration": "Show active configuration",
+        "help": "Show this help message",
+        "learn": "Save a learning for future reviews",
+        "docstrings": "Add missing docstrings and commit to branch",
+        "tests": "Generate unit tests and commit to branch",
+        "simplify": "Simplify changed code and commit to branch",
+        "autofix": "Apply fixes from review comments and commit to branch",
+        "stacked": "Any of the four above, delivered as a new PR stacked on this branch instead of a commit",
+        "tldr": "One-paragraph TL;DR of the PR",
+        "tour": "Suggested reading order with reasoning per file",
+        "ship": "Pre-flight verdict — is this PR ready to merge?",
+        "rubberDuck": "Socratic questions to challenge the design",
+        "fiveWhy": "Recursive 5-whys analysis of a behavior or decision",
+        "eli5": "Explain the PR like the reviewer is 5 (great for cross-team review)",
+        "timeline": "Chronological event timeline for this PR",
+        "bench": "Generate a micro-benchmark for the most performance-sensitive change",
+        "changelog": "Keep-a-Changelog format entry for this PR",
+        "releaseNotes": "User-facing release notes for this PR",
+        "diff": "Compare this PR with another for file overlap",
+        "rewrite": "AI-suggested replacement for the PR title + description"
+      },
+      "footer": "**To ask a question**, mention `@{{botName}}` instead — anything after the mention\nthat isn't a command is answered as a question about this PR. Every command\nabove also works as `@{{botName}} <command>`."
+    }
+  },
+  "issueCommands": {
+    "help": {
+      "title": "## DiffSentry — Issue Commands",
+      "rows": {
+        "summary": "Regenerate the issue triage summary",
+        "plan": "Generate a step-by-step implementation plan (optional focus narrows the scope)",
+        "pause": "Stop auto-responding on this issue",
+        "resume": "Resume auto-responding on this issue",
+        "configuration": "Show the active `.diffsentry.yaml` configuration",
+        "learn": "Save a learning for future reviews of this repo"
+      },
+      "footer": "**To ask a question**, mention `@{{botName}}` followed by your question — the\nresponse is grounded in the issue body, recent comments, and the repository's\ntop-level layout. Every command above also works as `@{{botName}} <command>`."
+    },
+    "tips": "<sub>Comment `@{{botName}} help` for issue commands. Mention me with a question to get a grounded answer.</sub>",
+    "needsDetail": "> [!NOTE]\n> ## DiffSentry — needs more detail\n> \n> This issue's description is short, so I'll skip auto-summary for now. If you can add:\n> - **What you expected to happen**\n> - **What actually happened**\n> - **Steps to reproduce** (or a link to where the bug shows up)\n> \n> …mention `@{{botName}} summary` and I'll generate a triage summary, or `@{{botName}} plan` for an implementation plan.",
+    "triaged": "> :eyes: **DiffSentry** triaged this issue. The breakdown below is regenerable with `@{{botName}} summary`.",
+    "retriaged": "> :eyes: **DiffSentry** regenerated the issue triage. Updated below.",
+    "triageSummary": "📝 Issue triage",
+    "summaryRegenerated": "> [!NOTE]\n> Issue summary regenerated — see the pinned triage comment.",
+    "paused": "> [!NOTE]\n> ## DiffSentry paused on this issue\n> \n> I won't auto-respond to comments here until you resume.\n> \n> Use `@{{botName}} resume` to re-enable.",
+    "resumed": "> [!NOTE]\n> ## DiffSentry resumed\n> \n> I'll respond to mentions on this issue again.",
+    "stillPaused": "> [!NOTE]\n> DiffSentry is paused on this issue. `@{{botName}} resume` to re-enable.",
+    "planHeading": "## 🗺️ Implementation plan",
+    "planHeadingFocus": "## 🗺️ Implementation plan (focus: {{focus}})",
+    "chatUsage": "Mention me followed by a question, or use `@{{botName}} help` for issue commands."
+  },
+  "configuration": {
+    "title": "## DiffSentry Configuration",
+    "repoHeading": "### Repository Configuration ({{file}})",
+    "none": "_No repository configuration file found. Using defaults._",
+    "serverHeading": "### Server Configuration",
+    "tableHeader": "| Setting | Value |\n|---------|-------|",
+    "aiProvider": "AI Provider",
+    "maxFiles": "Max Files Per Review",
+    "botName": "Bot Name"
+  },
+  "preMerge": {
+    "checkNames": {
+      "title": "PR Title",
+      "description": "PR Description"
+    },
+    "messages": {
+      "titleEmpty": "Title is empty",
+      "titleWip": "Title starts with WIP or Draft",
+      "titleOk": "Title follows conventions",
+      "descriptionEmpty": "Description is empty",
+      "descriptionShort": "Description is too short (must be more than 20 characters)",
+      "descriptionOk": "Description meets requirements",
+      "noReason": "The model reported a failure but gave no reason.",
+      "unreadable": "Could not evaluate — the model's answer was unreadable."
+    },
+    "summary": "🚥 Pre-merge checks | {{counts}}",
+    "errors_one": "{{count}} error",
+    "errors_other": "{{count}} errors",
+    "warnings_one": "{{count}} warning",
+    "warnings_other": "{{count}} warnings",
+    "failedHeading": "### ❌ Failed checks ({{kinds}})",
+    "tableHeader": "| Check name | Status | Explanation |\n|---|---|---|",
+    "statusWarning": "⚠️ Warning",
+    "statusBlocks": "❌ Blocks merge",
+    "statusPassed": "✅ Passed",
+    "unverifiedSummary_one": "⚪ Couldn't verify ({{count}}) — not counted as failures",
+    "unverifiedSummary_other": "⚪ Couldn't verify ({{count}}) — not counted as failures",
+    "unverifiedHeader": "| Check name | Why |\n|---|---|",
+    "passedSummary_one": "✅ Passed checks ({{count}} passed)",
+    "passedSummary_other": "✅ Passed checks ({{count}} passed)",
+    "footer": "<sub>Only `error`-mode failures turn `DiffSentry / Pre-Merge` red. Configure checks under `reviews.pre_merge_checks` in `.diffsentry.yaml`.</sub>",
+    "status": {
+      "failed": "Failed: {{names}}",
+      "warnings_one": "Passed with {{count}} warning: {{names}}",
+      "warnings_other": "Passed with {{count}} warnings: {{names}}",
+      "allPassed_one": "All {{count}} check passed",
+      "allPassed_other": "All {{count}} checks passed",
+      "unverified_one": "No failures ({{count}} couldn't be verified)",
+      "unverified_other": "No failures ({{count}} couldn't be verified)"
+    }
+  },
+  "ship": {
+    "heading": "# 🚀 Ship Check",
+    "ready": "🟢 **Ready to ship.** All blockers clear, no warnings.",
+    "probably": "🟡 **Probably safe to ship**, but address the warnings first.",
+    "notReady": "🔴 **Not ready.** Address the blockers below before merging.",
+    "changesRequested": "DiffSentry has requested changes (latest review).",
+    "blockingFindings_one": "{{count}} unresolved blocking finding.",
+    "blockingFindings_other": "{{count}} unresolved blocking findings.",
+    "unresolvedThreads_one": "{{count}} unresolved review thread.",
+    "unresolvedThreads_other": "{{count}} unresolved review threads.",
+    "failingChecks_one": "{{count}} failing commit status check: {{checks}}.",
+    "failingChecks_other": "{{count}} failing commit status checks: {{checks}}.",
+    "pendingChecks_one": "{{count}} pending check: {{checks}}.",
+    "pendingChecks_other": "{{count}} pending checks: {{checks}}.",
+    "staleCleared_one": "Cleared a stale failing `{{check}}` check — all {{count}} DiffSentry thread is resolved. GitHub's check list may take a moment to catch up.",
+    "staleNotCleared_one": "The failing `{{check}}` check is stale (all {{count}} DiffSentry thread is resolved), but refreshing it failed. Re-run `@{{botName}} ship`, or push a commit to trigger a fresh review.",
+    "staleCleared_other": "Cleared a stale failing `{{check}}` check — all {{count}} DiffSentry threads are resolved. GitHub's check list may take a moment to catch up.",
+    "staleNotCleared_other": "The failing `{{check}}` check is stale (all {{count}} DiffSentry threads are resolved), but refreshing it failed. Re-run `@{{botName}} ship`, or push a commit to trigger a fresh review.",
+    "staleReview": "The `CHANGES_REQUESTED` review is stale — every thread it opened is resolved. GitHub still counts it against branch protection, so dismiss it if the merge button stays blocked.",
+    "tableHeader": "| Surface | Status |\n|---|---|",
+    "reviewRow": "| DiffSentry review | `{{state}}` |",
+    "reviewRowStale": "| DiffSentry review | `{{state}}` (stale) |",
+    "threadsRow": "| Unresolved review threads | {{count}} |",
+    "threadsRowBlocking": "| Unresolved review threads | {{count}} ({{blocking}} blocking) |",
+    "failingRow": "| Failing commit statuses | {{count}} |",
+    "failingRowStale": "| Failing commit statuses | {{count}} (+{{stale}} stale) |",
+    "pendingRow": "| Pending commit statuses | {{count}} |",
+    "blockersHeading": "## Blockers",
+    "warningsHeading": "## Warnings",
+    "notesHeading": "## Notes",
+    "footer": "<sub>Re-run with `@{{botName}} ship` after addressing.</sub>",
+    "codeowners": "No CODEOWNERS approval yet — needs review from one of: {{owners}}."
+  },
+  "reviewStatus": {
+    "blocking_one": "{{count}} unresolved blocking finding",
+    "blocking_other": "{{count}} unresolved blocking findings",
+    "changesRequested": "Changes requested",
+    "inProgress": "Review in progress...",
+    "approved": "Looks good!",
+    "commented": "Review complete with comments",
+    "noFiles": "No reviewable files",
+    "threadsResolved": "All review threads resolved"
+  },
+  "reviewProgress": {
+    "reviewingPullRequest": "> :eyes: **DiffSentry** is reviewing this pull request... hang tight.",
+    "reviewingUpdate": "> :eyes: **DiffSentry** is reviewing this update... hang tight.",
+    "skippedPullRequest_one": "> ⏭️ **DiffSentry** — no reviewable changes. This pull request only contains {{count}} file DiffSentry skips, so there's nothing to review.",
+    "skippedPullRequest_other": "> ⏭️ **DiffSentry** — no reviewable changes. This pull request only contains {{count}} files DiffSentry skips, so there's nothing to review.",
+    "skippedUpdate_one": "> ⏭️ **DiffSentry** — no reviewable changes. This update only contains {{count}} file DiffSentry skips, so there's nothing to review.",
+    "skippedUpdate_other": "> ⏭️ **DiffSentry** — no reviewable changes. This update only contains {{count}} files DiffSentry skips, so there's nothing to review.",
+    "skippedGroups": {
+      "ignored_one": "Ignored (minified, generated, or lockfile) ({{count}})",
+      "ignored_other": "Ignored (minified, generated, or lockfile) ({{count}})",
+      "filtered_one": "Excluded by path filters ({{count}})",
+      "filtered_other": "Excluded by path filters ({{count}})",
+      "capped_one": "Beyond the max-files-per-review cap ({{count}})",
+      "capped_other": "Beyond the max-files-per-review cap ({{count}})",
+      "trivial_one": "No reviewable changes ({{count}})",
+      "trivial_other": "No reviewable changes ({{count}})"
+    },
+    "moreFiles_one": "- …and {{count}} more",
+    "moreFiles_other": "- …and {{count}} more",
+    "approved": "> :white_check_mark: **DiffSentry** has completed the review — Looks good!",
+    "changesRequested": "> :x: **DiffSentry** has completed the review — Changes requested",
+    "commented": "> :speech_balloon: **DiffSentry** has completed the review — Review complete with comments",
+    "failed": "> :warning: **DiffSentry** couldn't finish this review — {{reason}}. Please re-trigger with `@{{botName}} review`.",
+    "timedOut": "> :warning: **DiffSentry** couldn't finish this review — the AI request timed out. Please re-trigger with `@{{botName}} review`."
+  },
+  "verdictCause": {
+    "blocking_one": "{{count}} unresolved blocking finding still open",
+    "blocking_other": "{{count}} unresolved blocking findings still open",
+    "threads_one": "{{count}} unresolved thread still open",
+    "threads_other": "{{count}} unresolved threads still open"
+  },
+  "drift": {
+    "heading": "**🧭 Description drift**",
+    "tooShortSummary": "PR description is too short to drift-check.",
+    "tooShortDetails": "The PR description has less than 30 characters of meaningful content. Consider expanding it so reviewers can see at a glance what changed and why.",
+    "footer": "<sub>Compares PR description claims to the actual diff. Update the description (or the code) so they tell the same story.</sub>"
+  },
+  "commitCoach": {
+    "heading": "**✍️ Commit message coach**",
+    "summary_one": "{{flagged}} of {{count}} commit message could be stronger.",
+    "summary_other": "{{flagged}} of {{count}} commit messages could be stronger.",
+    "tableHeader": "| Commit | Subject | Issues |\n|---|---|---|",
+    "footer": "<sub>Tip: imperative mood (`Add user lookup`), under 72 chars, no trailing period. Conventional Commits like `feat:` / `fix:` are also fine.</sub>",
+    "reasons": {
+      "empty": "Empty subject line.",
+      "tooShort_one": "Subject is only {{count}} characters — too short to convey intent.",
+      "tooShort_other": "Subject is only {{count}} characters — too short to convey intent.",
+      "tooLong_one": "Subject is {{count}} characters — keep under 72 to avoid truncation.",
+      "tooLong_other": "Subject is {{count}} characters — keep under 72 to avoid truncation.",
+      "vague": "Subject \"{{subject}}\" doesn't say what changed. Use an imperative verb + the thing being changed.",
+      "capital": "Subject doesn't start with a capital letter or a Conventional Commits prefix (e.g. `feat:`).",
+      "period": "Subject ends with a period — drop it (subjects aren't sentences)."
+    }
+  },
+  "titleCoach": {
+    "heading": "**🏷️ PR title coach**",
+    "footer": "<sub>Tip: imperative verb + concrete object, under 80 chars, no trailing period. `feat:` / `fix:` prefixes are also fine.</sub>",
+    "reasons": {
+      "empty": "Title is empty.",
+      "tooShort_one": "Title is only {{count}} characters — too short to convey intent.",
+      "tooShort_other": "Title is only {{count}} characters — too short to convey intent.",
+      "tooLong_one": "Title is {{count}} characters — keep under 80 for readability in lists and notification subjects.",
+      "tooLong_other": "Title is {{count}} characters — keep under 80 for readability in lists and notification subjects.",
+      "vague": "Title \"{{title}}\" doesn't say what changed. Use an imperative verb plus the thing being changed.",
+      "period": "Title ends with a period — drop it (titles aren't sentences).",
+      "tense": "Title starts with \"{{word}}\" — prefer imperative mood (e.g. \"Add ...\" not \"Added ...\" / \"Adding ...\")."
+    }
+  },
+  "licenseHeader": {
+    "heading": "**📜 Missing license headers**",
+    "missing_one": "{{count}} new source file missing the required header:",
+    "missing_other": "{{count}} new source files missing the required header:",
+    "required": "Required header (first line):"
+  },
+  "safety": {
+    "secrets": {
+      "aws-access-key-id": "AWS Access Key ID",
+      "aws-secret-access-key": "AWS Secret Access Key",
+      "github-token": "GitHub Token",
+      "anthropic-key": "Anthropic API Key",
+      "openai-key": "OpenAI API Key",
+      "slack-token": "Slack Token",
+      "stripe-key": "Stripe Secret Key",
+      "google-api-key": "Google API Key",
+      "private-key-pem": "PEM Private Key",
+      "jwt": "JWT",
+      "generic-bearer": "Bearer Token"
+    },
+    "secretTitle": "Possible {{label}} committed in source.",
+    "secretBody": "A pattern matching **{{label}}** was detected on this line. If this is a real credential, treat it as compromised: rotate immediately, purge from git history (`git filter-repo` or BFG), and audit access logs. If it's a fixture or example, swap to a placeholder like `AKIAIOSFODNN7EXAMPLE` or move to an env var so future scans don't trip.\n\n_Detected by DiffSentry's safety scanner — pattern id: `{{id}}`._",
+    "mergeTitle": "Stray merge conflict marker committed.",
+    "mergeBody": "This line contains a merge conflict marker (`<<<<<<<`, `=======`, or `>>>>>>>`). These should be resolved before commit — the file as-is will not parse and will likely break the build."
+  },
+  "patterns": {
+    "suggestedFix": "**Suggested fix:** {{advice}}",
+    "footerBuiltin": "_DiffSentry built-in pattern check — disable globally with `reviews.builtin_patterns: false`._",
+    "footerCustom": "_Custom rule (managed in the DiffSentry command center)._",
+    "footerConfig": "_Project anti-pattern from `.diffsentry.yaml`._",
+    "builtin": {
+      "forEachAsync": {
+        "name": "async callback in .forEach",
+        "message": "`Array.prototype.forEach` ignores the promises returned by an async callback. Errors are silently swallowed and ordering / completion is not awaited — `forEach` returns before the work finishes.",
+        "advice": "Use `for (const x of arr) { await ... }` if order matters, or `await Promise.all(arr.map(async (x) => ...))` for parallel execution."
+      },
+      "jsonDeepClone": {
+        "name": "Deep clone via JSON.parse(JSON.stringify(...))",
+        "message": "`JSON.parse(JSON.stringify(x))` silently drops `undefined`, functions, `Date` (becomes string), `Map`/`Set`, `Symbol`, and circular refs. It's also significantly slower than purpose-built deep-clone helpers.",
+        "advice": "Prefer `structuredClone(x)` (Node 17+, modern browsers). Use `lodash.cloneDeep` if you need to support older runtimes."
+      },
+      "execTemplate": {
+        "name": "child_process.exec with template literal",
+        "message": "Calling `exec` with a template literal lets unsanitized values become shell metacharacters — classic shell-injection foothold.",
+        "advice": "Use `execFile` / `spawn` with an args array so the shell never sees user input. If you need shell features, escape values explicitly (e.g. `shell-quote.quote`)."
+      },
+      "unstoredInterval": {
+        "name": "setInterval without stored handle",
+        "message": "An unassigned `setInterval` call has no handle, so it can't be cleared. The timer leaks for the lifetime of the process and fires forever even after the calling component/handler is gone.",
+        "advice": "Capture the return value (`const id = setInterval(...)`) and pair every `setInterval` with a `clearInterval(id)` in the corresponding cleanup path."
+      },
+      "variableRegExp": {
+        "name": "RegExp built from a variable",
+        "message": "Constructing a `RegExp` from a runtime string risks ReDoS or accidental injection of regex metacharacters from user input.",
+        "advice": "Validate the source against a strict allowlist before passing it to `RegExp`, or escape with a helper like `escape-string-regexp`. Consider a pre-built RegExp literal where possible."
+      },
+      "randomId": {
+        "name": "Math.random() used to build a string id",
+        "message": "`Math.random()` is not cryptographically secure — outputs are predictable enough to forge tokens, session IDs, OTPs, and other secrets. Both `Math.random().toString(36)` and `Math.random() * 1eN` are common ID-generation shortcuts that should not be used for anything authentication-adjacent.",
+        "advice": "Use `crypto.randomUUID()` for IDs or `crypto.randomBytes(n).toString('hex')` for keyed material."
+      },
+      "stringTimer": {
+        "name": "setTimeout / setInterval with string body",
+        "message": "Passing a string to `setTimeout`/`setInterval` invokes `eval` on it, exposing an injection surface and breaking minifiers / strict CSPs.",
+        "advice": "Pass an inline arrow function instead: `setTimeout(() => doThing(), ms)`."
+      },
+      "openCors": {
+        "name": "Wide-open CORS",
+        "message": "Permissive CORS exposes endpoints to any origin, including malicious ones. Combined with credentialed requests this lets third-party sites act on behalf of authenticated users.",
+        "advice": "Pass an explicit allowlist: `cors({ origin: ['https://app.example.com'], credentials: true })`. Even better, derive the list from config."
+      },
+      "objectAssign": {
+        "name": "Object.assign as object spread",
+        "message": "`Object.assign({}, ...)` can be expressed more concisely as a spread.",
+        "advice": "Replace with `{ ...a, ...b }` for readability and to keep prototypes/getters consistent."
+      },
+      "imgAlt": {
+        "name": "<img> without alt attribute",
+        "message": "Images without an `alt` attribute are invisible to screen readers and can fail accessibility audits.",
+        "advice": "Add `alt=\"\"` for purely decorative images, or a descriptive string for meaningful ones."
+      },
+      "buttonName": {
+        "name": "<button> with no accessible name",
+        "message": "An empty `<button>` with no `aria-label` is unlabeled to assistive tech and unusable via keyboard navigation.",
+        "advice": "Add `aria-label=\"...\"` or visible text content describing the action."
+      },
+      "clickNonInteractive": {
+        "name": "onClick on non-interactive element",
+        "message": "Click handlers on `<div>` / `<span>` aren't focusable and don't fire on keyboard activation. Screen reader and keyboard users can't reach them.",
+        "advice": "Use a `<button>` (preferred) or add `role=\"button\"`, `tabIndex={0}`, and a matching `onKeyDown` handler."
+      },
+      "hardcodedString": {
+        "name": "Hardcoded user-facing string in JSX text",
+        "message": "Hardcoded strings inside JSX bypass the translation pipeline and break for non-English users.",
+        "advice": "Wrap in your i18n helper, e.g. `{t('users.greeting', { name })}` instead of literal text."
+      }
+    }
+  },
+  "staticAnalysis": {
+    "footer": "_Reported by **{{label}}** (rule `{{rule}}`) — DiffSentry static analysis. Disable with `reviews.static_analysis.enabled: false` in `.diffsentry.yaml`._",
+    "eslintFallback": "ESLint reported an issue.",
+    "semgrepFallback": "Semgrep matched a rule."
+  },
+  "touch": {
+    "empty": {
+      "docstrings": "No files needed docstring updates.",
+      "tests": "Could not generate tests for these changes.",
+      "simplify": "No simplification opportunities found.",
+      "autofix": "No actionable fixes found in review comments."
+    },
+    "autofixUnreadable": "I couldn't read the review comments on this PR, so there was nothing to fix.",
+    "started": {
+      "docstrings": "Generating docstrings for changed files...",
+      "tests": "Generating unit tests for changed files...",
+      "simplify": "Analyzing changed code for simplification opportunities...",
+      "autofix": "Applying fixes from review comments..."
+    },
+    "startedStacked": {
+      "docstrings": "Generating docstrings for changed files, to deliver as a stacked PR...",
+      "tests": "Generating unit tests for changed files, to deliver as a stacked PR...",
+      "simplify": "Analyzing changed code for simplification opportunities, to deliver as a stacked PR...",
+      "autofix": "Applying fixes from review comments, to deliver as a stacked PR..."
+    }
+  },
+  "delivery": {
+    "opened": {
+      "docstrings_one": "Opened {{url}} with docstrings for {{count}} file(s), stacked on `{{base}}`.",
+      "docstrings_other": "Opened {{url}} with docstrings for {{count}} file(s), stacked on `{{base}}`.",
+      "tests_one": "Opened {{url}} with unit tests for {{count}} file(s), stacked on `{{base}}`.",
+      "tests_other": "Opened {{url}} with unit tests for {{count}} file(s), stacked on `{{base}}`.",
+      "simplify_one": "Opened {{url}} with simplifications for {{count}} file(s), stacked on `{{base}}`.",
+      "simplify_other": "Opened {{url}} with simplifications for {{count}} file(s), stacked on `{{base}}`.",
+      "autofix_one": "Opened {{url}} with fixes for {{count}} file(s), stacked on `{{base}}`.",
+      "autofix_other": "Opened {{url}} with fixes for {{count}} file(s), stacked on `{{base}}`."
+    },
+    "orphanBranch": "The generated changes are on `{{branch}}` — nothing was deleted, so you can open the PR by hand or delete the branch.",
+    "applied": {
+      "docstrings_one": "Applied docstrings to {{count}} file(s).",
+      "docstrings_other": "Applied docstrings to {{count}} file(s).",
+      "tests_one": "Applied unit tests to {{count}} file(s).",
+      "tests_other": "Applied unit tests to {{count}} file(s).",
+      "simplify_one": "Applied simplifications to {{count}} file(s).",
+      "simplify_other": "Applied simplifications to {{count}} file(s).",
+      "autofix_one": "Applied fixes to {{count}} file(s).",
+      "autofix_other": "Applied fixes to {{count}} file(s)."
+    },
+    "appliedCommit": {
+      "docstrings_one": "Applied docstrings to {{count}} file(s). Commit: `{{sha}}`",
+      "docstrings_other": "Applied docstrings to {{count}} file(s). Commit: `{{sha}}`",
+      "tests_one": "Applied unit tests to {{count}} file(s). Commit: `{{sha}}`",
+      "tests_other": "Applied unit tests to {{count}} file(s). Commit: `{{sha}}`",
+      "simplify_one": "Applied simplifications to {{count}} file(s). Commit: `{{sha}}`",
+      "simplify_other": "Applied simplifications to {{count}} file(s). Commit: `{{sha}}`",
+      "autofix_one": "Applied fixes to {{count}} file(s). Commit: `{{sha}}`",
+      "autofix_other": "Applied fixes to {{count}} file(s). Commit: `{{sha}}`"
+    },
+    "failures_one": "I couldn't write {{count}} file(s):",
+    "failures_other": "I couldn't write {{count}} file(s):",
+    "errors": {
+      "writesRefused": "every file write was refused on `{{branch}}`",
+      "headUnreadable": "I couldn't read the head branch `{{branch}}` to stack onto: {{reason}}",
+      "branchRefused": "I couldn't create a branch to stack onto `{{branch}}`: {{reason}}",
+      "nothingWritten": "I created `{{branch}}` but could not write any file to it, so there was nothing to open a PR for.",
+      "prRefused": "I pushed the changes to `{{branch}}` but couldn't open a PR into `{{base}}`: {{reason}}"
+    },
+    "stackedBody": {
+      "docstrings": "Generated docstrings for #{{number}}, generated by DiffSentry.\n\nThis PR is **stacked**: its base is `{{base}}`, the head branch of #{{number}},\nso merging it folds the changes into that PR rather than racing it.\n\nNothing was pushed to `{{base}}`. Close this PR and delete its branch to discard the work.",
+      "tests": "Generated unit tests for #{{number}}, generated by DiffSentry.\n\nThis PR is **stacked**: its base is `{{base}}`, the head branch of #{{number}},\nso merging it folds the changes into that PR rather than racing it.\n\nNothing was pushed to `{{base}}`. Close this PR and delete its branch to discard the work.",
+      "simplify": "Simplified code for #{{number}}, generated by DiffSentry.\n\nThis PR is **stacked**: its base is `{{base}}`, the head branch of #{{number}},\nso merging it folds the changes into that PR rather than racing it.\n\nNothing was pushed to `{{base}}`. Close this PR and delete its branch to discard the work.",
+      "autofix": "Fixes for the unresolved review comments for #{{number}}, generated by DiffSentry.\n\nThis PR is **stacked**: its base is `{{base}}`, the head branch of #{{number}},\nso merging it folds the changes into that PR rather than racing it.\n\nNothing was pushed to `{{base}}`. Close this PR and delete its branch to discard the work."
+    }
+  }
+}

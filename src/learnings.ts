@@ -417,10 +417,9 @@ export function extractFindingMeta(body: string | undefined | null): {
   const titleMatch = body.match(/^\s*\*\*([^*\n]+)\*\*\s*$/m);
   if (titleMatch) out.title = titleMatch[1].trim();
 
-  // Rule slug appears as `rule:xxx` or via the pattern footer.
-  const ruleMatch =
-    body.match(/`rule:([a-z0-9][a-z0-9_-]*)`/i) ||
-    body.match(/built-in pattern check[^\n]*?`reviews\.([a-z0-9_.-]+)`/i);
+  // Only an explicit `rule:xxx` slug. The built-in footer's config key switches
+  // off every built-in check, so it must never scope a learning.
+  const ruleMatch = body.match(/`rule:([a-z0-9][a-z0-9_-]*)`/i);
   if (ruleMatch) out.rule = ruleMatch[1];
 
   return out;

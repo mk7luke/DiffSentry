@@ -1,5 +1,6 @@
 import type { Octokit } from "@octokit/rest";
 import { logger } from "./logger.js";
+import { en, type Translator } from "./i18n.js";
 
 export type PriorThread = {
   prNumber: number;
@@ -94,6 +95,7 @@ export function renderPriorDiscussionsBlock(
   line: number,
   priorByPath: Map<string, PriorThread[]>,
   windowLines = 30,
+  t: Translator = en,
 ): string {
   const priors = (priorByPath.get(path) ?? []).filter((p) => {
     if (p.line == null) return true;
@@ -107,7 +109,7 @@ export function renderPriorDiscussionsBlock(
       return `- [#${p.prNumber}](${p.prUrl}) (${p.path}:${p.line ?? "?"}): _${oneLine}_`;
     })
     .join("\n");
-  return `\n\n<details>\n<summary>🧠 Prior discussions on this file</summary>\n\n${bullets}\n\n</details>`;
+  return `\n\n<details>\n<summary>${t("priorDiscussions")}</summary>\n\n${bullets}\n\n</details>`;
 }
 
 // ─── @bot diff <PR-number> support ──────────────────────────────
@@ -156,29 +158,31 @@ export function renderDiffPRReply(
   thisNumber: number,
   result: Awaited<ReturnType<typeof diffWithOtherPR>>,
   botName: string,
+  t: Translator = en,
 ): string {
   const lines: string[] = [];
-  lines.push(`# 🔀 Diff vs #${thisNumber} (this PR)`);
+  lines.push(t("diffPr.heading", { number: thisNumber }));
   lines.push("");
-  lines.push(`Comparing against [#${result.otherTitle ? "" : ""}${result.otherTitle}](${result.otherUrl}).`);
+  lines.push(t("diffPr.comparing", { title: result.otherTitle, url: result.otherUrl }));
   lines.push("");
+  lines.push(t("diffPr.tableHeader"));
   lines.push(
-    `| | This PR | Other PR | Overlap |`,
-  );
-  lines.push(`|---|---|---|---|`);
-  lines.push(
-    `| Files | ${result.thisFiles.length} | ${result.otherFiles.length} | **${result.overlap.length}** |`,
+    t("diffPr.filesRow", {
+      thisCount: result.thisFiles.length,
+      otherCount: result.otherFiles.length,
+      overlap: result.overlap.length,
+    }),
   );
   lines.push("");
   if (result.overlap.length === 0) {
-    lines.push("✅ No file overlap — these PRs touch disjoint areas.");
+    lines.push(t("diffPr.noOverlap"));
   } else {
-    lines.push("⚠️ **Overlapping files** — both PRs modify these. Watch for merge conflicts and racy intent.");
+    lines.push(t("diffPr.overlap"));
     lines.push("");
     for (const f of result.overlap.slice(0, 30)) lines.push(`- \`${f}\``);
-    if (result.overlap.length > 30) lines.push(`- _…and ${result.overlap.length - 30} more_`);
+    if (result.overlap.length > 30) lines.push(t("diffPr.more", { count: result.overlap.length - 30 }));
   }
   lines.push("");
-  lines.push(`<sub>Re-run with \`@${botName} diff <PR-number>\`.</sub>`);
+  lines.push(t("diffPr.rerun", { botName }));
   return lines.join("\n");
 }
