@@ -154,7 +154,7 @@ function fileHeading(path: string, count: number): string {
 }
 
 function renderNitpickEntry(c: ReviewComment, t: Translator): string {
-  const title = c.title?.trim() || c.body.split("\n")[0].slice(0, 120);
+  const title = (c.displayTitle ?? c.title)?.trim() || c.body.split("\n")[0].slice(0, 120);
   const lines: string[] = [];
   lines.push(t("reviewBody.nitpickEntry", { line: c.line, title: title.replace(/\*\*/g, "") }));
   if (c.body && c.body.trim()) {
@@ -304,7 +304,7 @@ function renderOutsideDiffCallout(outside: ReviewComment[], t: Translator): stri
     // should not silently drop a third of that promise. Render a neutral
     // marker rather than nothing.
     const severity = `${c.severity ? SEVERITY_PREVIEW[c.severity] : "⚪"} ${t(`severity.${c.severity ?? "unrated"}`)}`;
-    const title = (c.title?.trim() || c.body.split("\n")[0].slice(0, 120)).replace(/\*\*/g, "");
+    const title = ((c.displayTitle ?? c.title)?.trim() || c.body.split("\n")[0].slice(0, 120)).replace(/\*\*/g, "");
     const claimed = c.outsideDiff?.claimedLine;
     const where = claimed !== null && claimed !== undefined ? `${c.path}:${claimed}` : c.path;
     return `> * _${severity}_ · ${title} · \`${where}\``;

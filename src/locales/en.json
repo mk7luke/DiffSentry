@@ -323,5 +323,318 @@
   "releaseNotes": {
     "heading": "# Release Notes",
     "footer": "<sub>Drafted automatically once the review of `{{sha}}` came back green, every check passed and every review thread was resolved, and rewritten in place on later commits. Re-run by hand with `@{{botName}} release-notes`, or set `release_notes.auto: false` in `.diffsentry.yaml` to stop.</sub>"
+  },
+  "commands": {
+    "unknown": "> [!NOTE]\n> Unknown command `{{command}}`. {{hint}}",
+    "didYouMean": "Did you mean `{{command}}`?",
+    "runHelp": "Run `{{command}}` for the full list.",
+    "help": {
+      "title": "## DiffSentry Commands",
+      "intro": "Start a comment with a slash command. `/{{botName}} <command>` always works; the\nshort form is a convenience that other bots on this repo may also claim.",
+      "tableHeader": "| Command | Description |\n|---------|-------------|",
+      "rows": {
+        "review": "Trigger an incremental review",
+        "fullReview": "Trigger a full review of all files",
+        "pause": "Pause automatic reviews on this PR",
+        "resume": "Resume automatic reviews on this PR",
+        "resolve": "Resolve all review comment threads",
+        "summary": "Regenerate the PR summary",
+        "configuration": "Show active configuration",
+        "help": "Show this help message",
+        "learn": "Save a learning for future reviews",
+        "docstrings": "Add missing docstrings and commit to branch",
+        "tests": "Generate unit tests and commit to branch",
+        "simplify": "Simplify changed code and commit to branch",
+        "autofix": "Apply fixes from review comments and commit to branch",
+        "stacked": "Any of the four above, delivered as a new PR stacked on this branch instead of a commit",
+        "tldr": "One-paragraph TL;DR of the PR",
+        "tour": "Suggested reading order with reasoning per file",
+        "ship": "Pre-flight verdict — is this PR ready to merge?",
+        "rubberDuck": "Socratic questions to challenge the design",
+        "fiveWhy": "Recursive 5-whys analysis of a behavior or decision",
+        "eli5": "Explain the PR like the reviewer is 5 (great for cross-team review)",
+        "timeline": "Chronological event timeline for this PR",
+        "bench": "Generate a micro-benchmark for the most performance-sensitive change",
+        "changelog": "Keep-a-Changelog format entry for this PR",
+        "releaseNotes": "User-facing release notes for this PR",
+        "diff": "Compare this PR with another for file overlap",
+        "rewrite": "AI-suggested replacement for the PR title + description"
+      },
+      "footer": "**To ask a question**, mention `@{{botName}}` instead — anything after the mention\nthat isn't a command is answered as a question about this PR. Every command\nabove also works as `@{{botName}} <command>`."
+    }
+  },
+  "issueCommands": {
+    "help": {
+      "title": "## DiffSentry — Issue Commands",
+      "rows": {
+        "summary": "Regenerate the issue triage summary",
+        "plan": "Generate a step-by-step implementation plan (optional focus narrows the scope)",
+        "pause": "Stop auto-responding on this issue",
+        "resume": "Resume auto-responding on this issue",
+        "configuration": "Show the active `.diffsentry.yaml` configuration",
+        "learn": "Save a learning for future reviews of this repo"
+      },
+      "footer": "**To ask a question**, mention `@{{botName}}` followed by your question — the\nresponse is grounded in the issue body, recent comments, and the repository's\ntop-level layout. Every command above also works as `@{{botName}} <command>`."
+    }
+  },
+  "configuration": {
+    "title": "## DiffSentry Configuration",
+    "repoHeading": "### Repository Configuration (.diffsentry.yaml)",
+    "none": "_No repository configuration file found. Using defaults._",
+    "serverHeading": "### Server Configuration",
+    "tableHeader": "| Setting | Value |\n|---------|-------|",
+    "aiProvider": "AI Provider",
+    "maxFiles": "Max Files Per Review",
+    "botName": "Bot Name"
+  },
+  "preMerge": {
+    "checkNames": {
+      "title": "PR Title",
+      "description": "PR Description"
+    },
+    "messages": {
+      "titleEmpty": "Title is empty",
+      "titleWip": "Title starts with WIP or Draft",
+      "titleOk": "Title follows conventions",
+      "descriptionEmpty": "Description is empty",
+      "descriptionShort": "Description is too short (must be more than 20 characters)",
+      "descriptionOk": "Description meets requirements",
+      "noReason": "The model reported a failure but gave no reason.",
+      "unreadable": "Could not evaluate — the model's answer was unreadable."
+    },
+    "summary": "🚥 Pre-merge checks | {{counts}}",
+    "errors_one": "{{count}} error",
+    "errors_other": "{{count}} errors",
+    "warnings_one": "{{count}} warning",
+    "warnings_other": "{{count}} warnings",
+    "failedHeading": "### ❌ Failed checks ({{kinds}})",
+    "tableHeader": "| Check name | Status | Explanation |\n|---|---|---|",
+    "statusWarning": "⚠️ Warning",
+    "statusBlocks": "❌ Blocks merge",
+    "statusPassed": "✅ Passed",
+    "unverifiedSummary_one": "⚪ Couldn't verify ({{count}}) — not counted as failures",
+    "unverifiedSummary_other": "⚪ Couldn't verify ({{count}}) — not counted as failures",
+    "unverifiedHeader": "| Check name | Why |\n|---|---|",
+    "passedSummary_one": "✅ Passed checks ({{count}} passed)",
+    "passedSummary_other": "✅ Passed checks ({{count}} passed)",
+    "footer": "<sub>Only `error`-mode failures turn `DiffSentry / Pre-Merge` red. Configure checks under `reviews.pre_merge_checks` in `.diffsentry.yaml`.</sub>",
+    "status": {
+      "failed": "Failed: {{names}}",
+      "warnings_one": "Passed with {{count}} warning: {{names}}",
+      "warnings_other": "Passed with {{count}} warnings: {{names}}",
+      "allPassed_one": "All {{count}} check passed",
+      "allPassed_other": "All {{count}} checks passed",
+      "unverified_one": "No failures ({{count}} couldn't be verified)",
+      "unverified_other": "No failures ({{count}} couldn't be verified)"
+    }
+  },
+  "ship": {
+    "heading": "# 🚀 Ship Check",
+    "ready": "🟢 **Ready to ship.** All blockers clear, no warnings.",
+    "probably": "🟡 **Probably safe to ship**, but address the warnings first.",
+    "notReady": "🔴 **Not ready.** Address the blockers below before merging.",
+    "changesRequested": "DiffSentry has requested changes (latest review).",
+    "blockingFindings_one": "{{count}} unresolved blocking finding.",
+    "blockingFindings_other": "{{count}} unresolved blocking findings.",
+    "unresolvedThreads_one": "{{count}} unresolved review thread.",
+    "unresolvedThreads_other": "{{count}} unresolved review threads.",
+    "failingChecks_one": "{{count}} failing commit status check: {{checks}}.",
+    "failingChecks_other": "{{count}} failing commit status checks: {{checks}}.",
+    "pendingChecks_one": "{{count}} pending check: {{checks}}.",
+    "pendingChecks_other": "{{count}} pending checks: {{checks}}.",
+    "allResolved_one": "all {{count}} DiffSentry thread is resolved",
+    "allResolved_other": "all {{count}} DiffSentry threads are resolved",
+    "staleCleared": "Cleared a stale failing `{{check}}` check — {{allResolved}}. GitHub's check list may take a moment to catch up.",
+    "staleNotCleared": "The failing `{{check}}` check is stale ({{allResolved}}), but refreshing it failed. Re-run `@{{botName}} ship`, or push a commit to trigger a fresh review.",
+    "staleReview": "The `CHANGES_REQUESTED` review is stale — every thread it opened is resolved. GitHub still counts it against branch protection, so dismiss it if the merge button stays blocked.",
+    "tableHeader": "| Surface | Status |\n|---|---|",
+    "reviewRow": "| DiffSentry review | `{{state}}` |",
+    "reviewRowStale": "| DiffSentry review | `{{state}}` (stale) |",
+    "threadsRow": "| Unresolved review threads | {{count}} |",
+    "threadsRowBlocking": "| Unresolved review threads | {{count}} ({{blocking}} blocking) |",
+    "failingRow": "| Failing commit statuses | {{count}} |",
+    "failingRowStale": "| Failing commit statuses | {{count}} (+{{stale}} stale) |",
+    "pendingRow": "| Pending commit statuses | {{count}} |",
+    "blockersHeading": "## Blockers",
+    "warningsHeading": "## Warnings",
+    "notesHeading": "## Notes",
+    "footer": "<sub>Re-run with `@{{botName}} ship` after addressing.</sub>"
+  },
+  "reviewStatus": {
+    "blocking_one": "{{count}} unresolved blocking finding",
+    "blocking_other": "{{count}} unresolved blocking findings",
+    "changesRequested": "Changes requested"
+  },
+  "verdictCause": {
+    "blocking_one": "{{count}} unresolved blocking finding still open",
+    "blocking_other": "{{count}} unresolved blocking findings still open",
+    "threads_one": "{{count}} unresolved thread still open",
+    "threads_other": "{{count}} unresolved threads still open"
+  },
+  "drift": {
+    "heading": "**🧭 Description drift**",
+    "tooShortSummary": "PR description is too short to drift-check.",
+    "tooShortDetails": "The PR description has less than 30 characters of meaningful content. Consider expanding it so reviewers can see at a glance what changed and why.",
+    "footer": "<sub>Compares PR description claims to the actual diff. Update the description (or the code) so they tell the same story.</sub>"
+  },
+  "commitCoach": {
+    "heading": "**✍️ Commit message coach**",
+    "summary_one": "{{flagged}} of {{count}} commit message could be stronger.",
+    "summary_other": "{{flagged}} of {{count}} commit messages could be stronger.",
+    "tableHeader": "| Commit | Subject | Issues |\n|---|---|---|",
+    "footer": "<sub>Tip: imperative mood (`Add user lookup`), under 72 chars, no trailing period. Conventional Commits like `feat:` / `fix:` are also fine.</sub>",
+    "reasons": {
+      "empty": "Empty subject line.",
+      "tooShort_one": "Subject is only {{count}} characters — too short to convey intent.",
+      "tooShort_other": "Subject is only {{count}} characters — too short to convey intent.",
+      "tooLong_one": "Subject is {{count}} characters — keep under 72 to avoid truncation.",
+      "tooLong_other": "Subject is {{count}} characters — keep under 72 to avoid truncation.",
+      "vague": "Subject \"{{subject}}\" doesn't say what changed. Use an imperative verb + the thing being changed.",
+      "capital": "Subject doesn't start with a capital letter or a Conventional Commits prefix (e.g. `feat:`).",
+      "period": "Subject ends with a period — drop it (subjects aren't sentences)."
+    }
+  },
+  "titleCoach": {
+    "heading": "**🏷️ PR title coach**",
+    "footer": "<sub>Tip: imperative verb + concrete object, under 80 chars, no trailing period. `feat:` / `fix:` prefixes are also fine.</sub>",
+    "reasons": {
+      "empty": "Title is empty.",
+      "tooShort_one": "Title is only {{count}} characters — too short to convey intent.",
+      "tooShort_other": "Title is only {{count}} characters — too short to convey intent.",
+      "tooLong_one": "Title is {{count}} characters — keep under 80 for readability in lists and notification subjects.",
+      "tooLong_other": "Title is {{count}} characters — keep under 80 for readability in lists and notification subjects.",
+      "vague": "Title \"{{title}}\" doesn't say what changed. Use an imperative verb plus the thing being changed.",
+      "period": "Title ends with a period — drop it (titles aren't sentences).",
+      "tense": "Title starts with \"{{word}}\" — prefer imperative mood (e.g. \"Add ...\" not \"Added ...\" / \"Adding ...\")."
+    }
+  },
+  "licenseHeader": {
+    "heading": "**📜 Missing license headers**",
+    "missing_one": "{{count}} new source file missing the required header:",
+    "missing_other": "{{count}} new source files missing the required header:",
+    "required": "Required header (first line):"
+  },
+  "safety": {
+    "secrets": {
+      "aws-access-key-id": "AWS Access Key ID",
+      "aws-secret-access-key": "AWS Secret Access Key",
+      "github-token": "GitHub Token",
+      "anthropic-key": "Anthropic API Key",
+      "openai-key": "OpenAI API Key",
+      "slack-token": "Slack Token",
+      "stripe-key": "Stripe Secret Key",
+      "google-api-key": "Google API Key",
+      "private-key-pem": "PEM Private Key",
+      "jwt": "JWT",
+      "generic-bearer": "Bearer Token"
+    },
+    "secretTitle": "Possible {{label}} committed in source.",
+    "secretBody": "A pattern matching **{{label}}** was detected on this line. If this is a real credential, treat it as compromised: rotate immediately, purge from git history (`git filter-repo` or BFG), and audit access logs. If it's a fixture or example, swap to a placeholder like `AKIAIOSFODNN7EXAMPLE` or move to an env var so future scans don't trip.\n\n_Detected by DiffSentry's safety scanner — pattern id: `{{id}}`._",
+    "mergeTitle": "Stray merge conflict marker committed.",
+    "mergeBody": "This line contains a merge conflict marker (`<<<<<<<`, `=======`, or `>>>>>>>`). These should be resolved before commit — the file as-is will not parse and will likely break the build."
+  },
+  "patterns": {
+    "suggestedFix": "**Suggested fix:** {{advice}}",
+    "footerBuiltin": "_DiffSentry built-in pattern check — disable globally with `reviews.builtin_patterns: false`._",
+    "footerCustom": "_Custom rule (managed in the DiffSentry command center)._",
+    "footerConfig": "_Project anti-pattern from `.diffsentry.yaml`._",
+    "builtin": {
+      "forEachAsync": {
+        "name": "async callback in .forEach",
+        "message": "`Array.prototype.forEach` ignores the promises returned by an async callback. Errors are silently swallowed and ordering / completion is not awaited — `forEach` returns before the work finishes.",
+        "advice": "Use `for (const x of arr) { await ... }` if order matters, or `await Promise.all(arr.map(async (x) => ...))` for parallel execution."
+      },
+      "jsonDeepClone": {
+        "name": "Deep clone via JSON.parse(JSON.stringify(...))",
+        "message": "`JSON.parse(JSON.stringify(x))` silently drops `undefined`, functions, `Date` (becomes string), `Map`/`Set`, `Symbol`, and circular refs. It's also significantly slower than purpose-built deep-clone helpers.",
+        "advice": "Prefer `structuredClone(x)` (Node 17+, modern browsers). Use `lodash.cloneDeep` if you need to support older runtimes."
+      },
+      "execTemplate": {
+        "name": "child_process.exec with template literal",
+        "message": "Calling `exec` with a template literal lets unsanitized values become shell metacharacters — classic shell-injection foothold.",
+        "advice": "Use `execFile` / `spawn` with an args array so the shell never sees user input. If you need shell features, escape values explicitly (e.g. `shell-quote.quote`)."
+      },
+      "unstoredInterval": {
+        "name": "setInterval without stored handle",
+        "message": "An unassigned `setInterval` call has no handle, so it can't be cleared. The timer leaks for the lifetime of the process and fires forever even after the calling component/handler is gone.",
+        "advice": "Capture the return value (`const id = setInterval(...)`) and pair every `setInterval` with a `clearInterval(id)` in the corresponding cleanup path."
+      },
+      "variableRegExp": {
+        "name": "RegExp built from a variable",
+        "message": "Constructing a `RegExp` from a runtime string risks ReDoS or accidental injection of regex metacharacters from user input.",
+        "advice": "Validate the source against a strict allowlist before passing it to `RegExp`, or escape with a helper like `escape-string-regexp`. Consider a pre-built RegExp literal where possible."
+      },
+      "randomId": {
+        "name": "Math.random() used to build a string id",
+        "message": "`Math.random()` is not cryptographically secure — outputs are predictable enough to forge tokens, session IDs, OTPs, and other secrets. Both `Math.random().toString(36)` and `Math.random() * 1eN` are common ID-generation shortcuts that should not be used for anything authentication-adjacent.",
+        "advice": "Use `crypto.randomUUID()` for IDs or `crypto.randomBytes(n).toString('hex')` for keyed material."
+      },
+      "stringTimer": {
+        "name": "setTimeout / setInterval with string body",
+        "message": "Passing a string to `setTimeout`/`setInterval` invokes `eval` on it, exposing an injection surface and breaking minifiers / strict CSPs.",
+        "advice": "Pass an inline arrow function instead: `setTimeout(() => doThing(), ms)`."
+      },
+      "openCors": {
+        "name": "Wide-open CORS",
+        "message": "Permissive CORS exposes endpoints to any origin, including malicious ones. Combined with credentialed requests this lets third-party sites act on behalf of authenticated users.",
+        "advice": "Pass an explicit allowlist: `cors({ origin: ['https://app.example.com'], credentials: true })`. Even better, derive the list from config."
+      },
+      "objectAssign": {
+        "name": "Object.assign as object spread",
+        "message": "`Object.assign({}, ...)` can be expressed more concisely as a spread.",
+        "advice": "Replace with `{ ...a, ...b }` for readability and to keep prototypes/getters consistent."
+      },
+      "imgAlt": {
+        "name": "<img> without alt attribute",
+        "message": "Images without an `alt` attribute are invisible to screen readers and can fail accessibility audits.",
+        "advice": "Add `alt=\"\"` for purely decorative images, or a descriptive string for meaningful ones."
+      },
+      "buttonName": {
+        "name": "<button> with no accessible name",
+        "message": "An empty `<button>` with no `aria-label` is unlabeled to assistive tech and unusable via keyboard navigation.",
+        "advice": "Add `aria-label=\"...\"` or visible text content describing the action."
+      },
+      "clickNonInteractive": {
+        "name": "onClick on non-interactive element",
+        "message": "Click handlers on `<div>` / `<span>` aren't focusable and don't fire on keyboard activation. Screen reader and keyboard users can't reach them.",
+        "advice": "Use a `<button>` (preferred) or add `role=\"button\"`, `tabIndex={0}`, and a matching `onKeyDown` handler."
+      },
+      "hardcodedString": {
+        "name": "Hardcoded user-facing string in JSX text",
+        "message": "Hardcoded strings inside JSX bypass the translation pipeline and break for non-English users.",
+        "advice": "Wrap in your i18n helper, e.g. `{t('users.greeting', { name })}` instead of literal text."
+      }
+    }
+  },
+  "staticAnalysis": {
+    "footer": "_Reported by **{{label}}** (rule `{{rule}}`) — DiffSentry static analysis. Disable with `reviews.static_analysis.enabled: false` in `.diffsentry.yaml`._",
+    "eslintFallback": "ESLint reported an issue.",
+    "semgrepFallback": "Semgrep matched a rule."
+  },
+  "touch": {
+    "subjects": {
+      "docstrings": "docstrings",
+      "tests": "unit tests",
+      "simplify": "simplifications",
+      "autofix": "fixes"
+    },
+    "empty": {
+      "docstrings": "No files needed docstring updates.",
+      "tests": "Could not generate tests for these changes.",
+      "simplify": "No simplification opportunities found.",
+      "autofix": "No actionable fixes found in review comments."
+    },
+    "autofixUnreadable": "I couldn't read the review comments on this PR, so there was nothing to fix."
+  },
+  "delivery": {
+    "opened_one": "Opened {{url}} with {{subject}} for {{count}} file(s), stacked on `{{base}}`.",
+    "opened_other": "Opened {{url}} with {{subject}} for {{count}} file(s), stacked on `{{base}}`.",
+    "orphanBranch": "The generated changes are on `{{branch}}` — nothing was deleted, so you can open the PR by hand or delete the branch.",
+    "applied_one": "Applied {{subject}} to {{count}} file(s).",
+    "applied_other": "Applied {{subject}} to {{count}} file(s).",
+    "appliedCommit_one": "Applied {{subject}} to {{count}} file(s). Commit: `{{sha}}`",
+    "appliedCommit_other": "Applied {{subject}} to {{count}} file(s). Commit: `{{sha}}`",
+    "failures_one": "I couldn't write {{count}} file(s):",
+    "failures_other": "I couldn't write {{count}} file(s):"
   }
 }

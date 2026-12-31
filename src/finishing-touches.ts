@@ -1,6 +1,7 @@
 import { Octokit } from "@octokit/rest";
 import { PRContext, AIProvider, RepoConfig } from "./types.js";
 import { logger } from "./logger.js";
+import { en, type Translator } from "./i18n.js";
 import {
   Delivery,
   FileEdit,
@@ -111,16 +112,12 @@ function stackedBody(context: PRContext, what: string): string {
 interface TouchSpec {
   /** Branch-name segment and log key. */
   touch: string;
-  /** Noun phrase for the receipt: "docstrings", "unit tests", … */
-  subject: string;
   /** Commit message for each file write. */
   commitMessage: string;
   /** PR title when the destination is a stacked PR. */
   prTitle: string;
   /** What the stacked PR body calls the work. */
   prSummary: string;
-  /** Reply when the model produced nothing to apply. */
-  emptyNote: string;
 }
 
 /** Nothing to deliver — the model returned no usable edits. */
@@ -155,35 +152,27 @@ async function runTouch(
 const SPECS: Record<"docstrings" | "tests" | "simplify" | "autofix", TouchSpec> = {
   docstrings: {
     touch: "docstrings",
-    subject: "docstrings",
     commitMessage: "[DiffSentry] Add docstrings",
     prTitle: "[DiffSentry] Add docstrings",
     prSummary: "Generated docstrings",
-    emptyNote: "No files needed docstring updates.",
   },
   tests: {
     touch: "tests",
-    subject: "unit tests",
     commitMessage: "[DiffSentry] Add unit tests",
     prTitle: "[DiffSentry] Add unit tests",
     prSummary: "Generated unit tests",
-    emptyNote: "Could not generate tests for these changes.",
   },
   simplify: {
     touch: "simplify",
-    subject: "simplifications",
     commitMessage: "[DiffSentry] Simplify code",
     prTitle: "[DiffSentry] Simplify code",
     prSummary: "Simplified code",
-    emptyNote: "No simplification opportunities found.",
   },
   autofix: {
     touch: "autofix",
-    subject: "fixes",
     commitMessage: "[DiffSentry] Auto-fix review comments",
     prTitle: "[DiffSentry] Auto-fix review comments",
     prSummary: "Fixes for the unresolved review comments",
-    emptyNote: "No actionable fixes found in review comments.",
   },
 };
 
@@ -194,9 +183,12 @@ const SPECS: Record<"docstrings" | "tests" | "simplify" | "autofix", TouchSpec> 
 export function formatTouchReply(
   kind: keyof typeof SPECS,
   outcome: StackedPrOutcome,
+  t: Translator = en,
 ): string {
-  const spec = SPECS[kind];
-  return formatDeliveryReply(outcome, spec.subject, spec.emptyNote);
+  // The one outcome error written here; the rest come from stacked-pr.ts.
+  const drawn =
+    outcome.error === en("touch.autofixUnreadable") ? { ...outcome, error: t("touch.autofixUnreadable") } : outcome;
+  return formatDeliveryReply(drawn, t(`touch.subjects.${kind}`), t(`touch.empty.${kind}`), t);
 }
 
 // ─── Public API ───────────────────────────────────────────────
@@ -283,7 +275,7 @@ export async function autofix(
     return {
       filesChanged: 0,
       failures: [],
-      error: "I couldn't read the review comments on this PR, so there was nothing to fix.",
+      error: en("touch.autofixUnreadable"),
     };
   }
 

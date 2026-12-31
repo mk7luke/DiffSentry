@@ -26,6 +26,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { CommentSeverity, FileChange, ReviewComment, StaticAnalysisConfig } from "./types.js";
 import { renderInlineCommentBody } from "./ai/parse.js";
+import { en, type Translator } from "./i18n.js";
 
 export type { StaticAnalysisConfig };
 
@@ -57,6 +58,8 @@ export interface RunStaticAnalysisOptions {
   /** Cancels in-flight analyzer processes when the review is aborted. */
   signal?: AbortSignal;
   logger?: StaticLogger;
+  /** Language of the drawn comment body; data stays English. */
+  t?: Translator;
 }
 
 // ─── Public entry ─────────────────────────────────────────────────────────────
@@ -111,7 +114,7 @@ export async function runStaticAnalysis(opts: RunStaticAnalysisOptions): Promise
       available.map(async (source) => {
         try {
           const raw = await runAnalyzer(source, { cwd, changedFiles, timeoutMs, signal: opts.signal, log });
-          return normalize(source, raw, cwd, changedFiles, addedLines);
+          return normalize(source, raw, cwd, changedFiles, addedLines, opts.t ?? en);
         } catch (err) {
           log.warn?.({ err, source }, "Static analyzer failed; ignoring");
           return [];
@@ -284,7 +287,7 @@ async function runEslint(ctx: RunCtx): Promise<RawFinding[]> {
         file: file.filePath,
         line: m.line,
         ruleId: m.ruleId || "eslint",
-        message: m.message || "ESLint reported an issue.",
+        message: m.message || en("staticAnalysis.eslintFallback"),
         level: m.severity === 2 ? "error" : "warning",
       });
     }
@@ -389,7 +392,7 @@ async function runSemgrep(ctx: RunCtx): Promise<RawFinding[]> {
       file: r.path,
       line,
       ruleId: r.check_id || "semgrep",
-      message: r.extra?.message || "Semgrep matched a rule.",
+      message: r.extra?.message || en("staticAnalysis.semgrepFallback"),
       level: semgrepLevel(r.extra?.severity),
     });
   }
@@ -446,6 +449,7 @@ function normalize(
   cwd: string,
   changedFiles: string[],
   addedLines: Map<string, Set<number>>,
+  t: Translator,
 ): ReviewComment[] {
   const changed = new Set(changedFiles);
   // Constant for the whole batch (source is fixed) — compute the label once.
@@ -460,10 +464,12 @@ function normalize(
     const severity = severityFor(r.level);
     const type = "issue" as const;
     const title = `${label}: ${r.ruleId}`;
-    const body =
-      `${r.message}\n\n` +
-      `_Reported by **${label}** (rule \`${r.ruleId}\`) — DiffSentry static analysis. ` +
-      `Disable with \`reviews.static_analysis.enabled: false\` in \`.diffsentry.yaml\`._`;
+    // Tool messages stay as the tool wrote them; only our stand-ins translate.
+    const fallback = (["eslintFallback", "semgrepFallback"] as const).find(
+      (k) => en(`staticAnalysis.${k}`) === r.message,
+    );
+    const message = fallback ? t(`staticAnalysis.${fallback}`) : r.message;
+    const body = `${message}\n\n${t("staticAnalysis.footer", { label, rule: r.ruleId })}`;
     const aiAgentPrompt =
       `In ${rel} at line ${r.line}, resolve the ${label} finding (rule ${r.ruleId}): ${r.message}`;
     const fingerprint = fpFor(rel, r.line, source, r.ruleId);
@@ -477,7 +483,7 @@ function normalize(
       aiAgentPrompt,
       fingerprint,
       staticSource: source,
-      body: renderInlineCommentBody({ title, body, type, severity, aiAgentPrompt, fingerprint }),
+      body: renderInlineCommentBody({ title, body, type, severity, aiAgentPrompt, fingerprint, t }),
     });
   }
   return out;

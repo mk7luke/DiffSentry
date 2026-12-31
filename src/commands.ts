@@ -1,4 +1,5 @@
 import { ChatCommand, CodegenDelivery } from "./types.js";
+import { en, type Translator } from "./i18n.js";
 import { extractSlashCommand, SlashOptions, SlashSyntax } from "./slash-commands.js";
 
 /**
@@ -279,57 +280,59 @@ export function suggestCommand(name: string): string | null {
 export function formatUnknownCommandMessage(
   botName: string,
   name: string,
-  syntax: SlashSyntax = "slash-bare"
+  syntax: SlashSyntax = "slash-bare",
+  t: Translator = en,
 ): string {
   const prefix = syntax === "slash-namespaced" ? `/${botName} ` : "/";
   const suggestion = suggestCommand(name);
   const hint = suggestion
-    ? `Did you mean \`${prefix}${suggestion}${COMMAND_ARGS[suggestion] ?? ""}\`?`
-    : `Run \`${prefix}help\` for the full list.`;
-  return `> [!NOTE]\n> Unknown command \`${prefix}${name}\`. ${hint}`;
+    ? t("commands.didYouMean", { command: `${prefix}${suggestion}${COMMAND_ARGS[suggestion] ?? ""}` })
+    : t("commands.runHelp", { command: `${prefix}help` });
+  return t("commands.unknown", { command: `${prefix}${name}`, hint });
 }
 
 /**
  * Return a markdown help message listing all available commands.
  */
-export function formatHelpMessage(botName: string): string {
-  return `## DiffSentry Commands
-
-Start a comment with a slash command. \`/${botName} <command>\` always works; the
-short form is a convenience that other bots on this repo may also claim.
-
-| Command | Description |
-|---------|-------------|
-| \`/review\` | Trigger an incremental review |
-| \`/full-review\` | Trigger a full review of all files |
-| \`/pause\` | Pause automatic reviews on this PR |
-| \`/resume\` | Resume automatic reviews on this PR |
-| \`/resolve\` | Resolve all review comment threads |
-| \`/summary\` | Regenerate the PR summary |
-| \`/configuration\` | Show active configuration |
-| \`/help\` | Show this help message |
-| \`/learn <text>\` | Save a learning for future reviews |
-| \`/generate-docstrings\` | Add missing docstrings and commit to branch |
-| \`/generate-tests\` | Generate unit tests and commit to branch |
-| \`/simplify\` | Simplify changed code and commit to branch |
-| \`/autofix\` | Apply fixes from review comments and commit to branch |
-| \`… --stacked\` | Any of the four above, delivered as a new PR stacked on this branch instead of a commit |
-| \`/tldr\` | One-paragraph TL;DR of the PR |
-| \`/tour\` | Suggested reading order with reasoning per file |
-| \`/ship\` | Pre-flight verdict — is this PR ready to merge? |
-| \`/rubber-duck\` | Socratic questions to challenge the design |
-| \`/5why <target>\` | Recursive 5-whys analysis of a behavior or decision |
-| \`/eli5\` | Explain the PR like the reviewer is 5 (great for cross-team review) |
-| \`/timeline\` | Chronological event timeline for this PR |
-| \`/bench\` | Generate a micro-benchmark for the most performance-sensitive change |
-| \`/changelog\` | Keep-a-Changelog format entry for this PR |
-| \`/release-notes\` | User-facing release notes for this PR |
-| \`/diff <PR-number>\` | Compare this PR with another for file overlap |
-| \`/rewrite\` | AI-suggested replacement for the PR title + description |
-
-**To ask a question**, mention \`@${botName}\` instead — anything after the mention
-that isn't a command is answered as a question about this PR. Every command
-above also works as \`@${botName} <command>\`.`;
+export function formatHelpMessage(botName: string, t: Translator = en): string {
+  const rows: [string, string][] = [
+    ["/review", t("commands.help.rows.review")],
+    ["/full-review", t("commands.help.rows.fullReview")],
+    ["/pause", t("commands.help.rows.pause")],
+    ["/resume", t("commands.help.rows.resume")],
+    ["/resolve", t("commands.help.rows.resolve")],
+    ["/summary", t("commands.help.rows.summary")],
+    ["/configuration", t("commands.help.rows.configuration")],
+    ["/help", t("commands.help.rows.help")],
+    ["/learn <text>", t("commands.help.rows.learn")],
+    ["/generate-docstrings", t("commands.help.rows.docstrings")],
+    ["/generate-tests", t("commands.help.rows.tests")],
+    ["/simplify", t("commands.help.rows.simplify")],
+    ["/autofix", t("commands.help.rows.autofix")],
+    ["… --stacked", t("commands.help.rows.stacked")],
+    ["/tldr", t("commands.help.rows.tldr")],
+    ["/tour", t("commands.help.rows.tour")],
+    ["/ship", t("commands.help.rows.ship")],
+    ["/rubber-duck", t("commands.help.rows.rubberDuck")],
+    ["/5why <target>", t("commands.help.rows.fiveWhy")],
+    ["/eli5", t("commands.help.rows.eli5")],
+    ["/timeline", t("commands.help.rows.timeline")],
+    ["/bench", t("commands.help.rows.bench")],
+    ["/changelog", t("commands.help.rows.changelog")],
+    ["/release-notes", t("commands.help.rows.releaseNotes")],
+    ["/diff <PR-number>", t("commands.help.rows.diff")],
+    ["/rewrite", t("commands.help.rows.rewrite")],
+  ];
+  return [
+    t("commands.help.title"),
+    "",
+    t("commands.help.intro", { botName }),
+    "",
+    t("commands.help.tableHeader"),
+    ...rows.map(([command, description]) => `| \`${command}\` | ${description} |`),
+    "",
+    t("commands.help.footer", { botName }),
+  ].join("\n");
 }
 
 /**
@@ -337,7 +340,8 @@ above also works as \`@${botName} <command>\`.`;
  */
 export function formatConfigMessage(
   repoConfig: any,
-  envConfig: { aiProvider: string; maxFilesPerReview: number; botName: string }
+  envConfig: { aiProvider: string; maxFilesPerReview: number; botName: string },
+  t: Translator = en,
 ): string {
   const yamlLines: string[] = [];
 
@@ -367,20 +371,19 @@ export function formatConfigMessage(
     formatYaml(repoConfig);
   }
 
-  const repoSection =
-    yamlLines.length > 0
-      ? `### Repository Configuration (.diffsentry.yaml)\n\n\`\`\`yaml\n${yamlLines.join("\n")}\n\`\`\``
-      : `### Repository Configuration (.diffsentry.yaml)\n\n_No repository configuration file found. Using defaults._`;
+  const repoBody =
+    yamlLines.length > 0 ? `\`\`\`yaml\n${yamlLines.join("\n")}\n\`\`\`` : t("configuration.none");
 
-  return `## DiffSentry Configuration
+  return `${t("configuration.title")}
 
-${repoSection}
+${t("configuration.repoHeading")}
 
-### Server Configuration
+${repoBody}
 
-| Setting | Value |
-|---------|-------|
-| AI Provider | \`${envConfig.aiProvider}\` |
-| Max Files Per Review | \`${envConfig.maxFilesPerReview}\` |
-| Bot Name | \`@${envConfig.botName}\` |`;
+${t("configuration.serverHeading")}
+
+${t("configuration.tableHeader")}
+| ${t("configuration.aiProvider")} | \`${envConfig.aiProvider}\` |
+| ${t("configuration.maxFiles")} | \`${envConfig.maxFilesPerReview}\` |
+| ${t("configuration.botName")} | \`@${envConfig.botName}\` |`;
 }

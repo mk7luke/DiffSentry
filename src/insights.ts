@@ -548,7 +548,7 @@ export function calibrateSeverities(opts: {
     const to = shiftSeverity(c.severity, net);
     if (to === c.severity) continue;
     const reasonText = (t: Translator) => why.map((reason) => reason(t));
-    adjustments.push({ path: c.path, line: c.line, title: c.title, from: c.severity, to, reasons: reasonText(en), reasonText });
+    adjustments.push({ path: c.path, line: c.line, title: c.displayTitle ?? c.title, from: c.severity, to, reasons: reasonText(en), reasonText });
     c.severity = to;
   }
 

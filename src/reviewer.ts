@@ -5,7 +5,7 @@ import { FailoverProvider } from "./ai/failover.js";
 import { isAiTimeoutError } from "./ai/timeout.js";
 import { EMPTY_THREAD_SUMMARY, GitHubClient, REVIEW_STATUS_CONTEXT, type ReviewThreadSummary } from "./github.js";
 import { assessShipSignals, renderShipCheck, resolveDisplayVerdict, resolveReviewStatus, type CommitStatusLike, type ThreadGate } from "./ship-check.js";
-import { en, translatorFor } from "./i18n.js";
+import { en, translatorFor, type Translator } from "./i18n.js";
 import { loadRepoConfig, mergeWithDefaults, shouldReviewPR, isPathIncluded } from "./repo-config.js";
 import { WALKTHROUGH_MARKER, formatWalkthrough, formatWalkthroughInner, wrapWalkthroughCollapse, formatPRSummary } from "./walkthrough.js";
 import { parseCommand, formatHelpMessage, formatConfigMessage, formatUnknownCommandMessage } from "./commands.js";
@@ -716,8 +716,8 @@ export class Reviewer {
 
   // ─── Stale review-status refresh ─────────────────────────────
   /**
-   * `reviews.thread_gate` for a repo, read from the default branch like every
-   * other config read. Best-effort by design: this only ever chooses between
+   * `reviews.thread_gate` and `language` for a repo, read from the default branch
+   * like every other config read. Best-effort by design: this only ever chooses between
    * gating and not gating, so an unreadable config falls back to the documented
    * default rather than aborting the status sync.
    */
@@ -725,7 +725,7 @@ export class Reviewer {
     installationId: number,
     owner: string,
     repo: string,
-  ): Promise<ThreadGate | undefined> {
+  ): Promise<{ gate?: ThreadGate; language?: unknown }> {
     try {
       const octokit = await this.github.getInstallationOctokit(installationId);
       const cfg = mergeWithDefaults(await loadRepoConfig(octokit, owner, repo, "HEAD"));
@@ -735,12 +735,12 @@ export class Reviewer {
       // `resolveReviewStatus` asks `=== "blocking"` — so a typo like `blockign`
       // arriving raw would silently disable the gate on the webhook path, the
       // most frequent trigger of all.
-      return cfg.reviews?.thread_gate === "off" ? "off" : "blocking";
+      return { gate: cfg.reviews?.thread_gate === "off" ? "off" : "blocking", language: cfg.language };
     } catch (err) {
       // Silent fallback would make a mis-set gate indistinguishable from an
       // unreachable config, so leave a trace even though the fallback is safe.
       logger.warn({ err, owner, repo }, "Could not read reviews.thread_gate — using the default gate");
-      return undefined;
+      return {};
     }
   }
 
@@ -777,7 +777,7 @@ export class Reviewer {
     owner: string,
     repo: string,
     pullNumber: number,
-    opts: { headSha?: string; threads?: ReviewThreadSummary; gate?: ThreadGate } = {},
+    opts: { headSha?: string; threads?: ReviewThreadSummary; gate?: ThreadGate; t?: Translator } = {},
   ): Promise<boolean> {
     const log = logger.child({ owner, repo, pr: pullNumber });
     try {
@@ -799,7 +799,12 @@ export class Reviewer {
       // without this load, `reviews.thread_gate: off` would be silently ignored
       // on every trigger but `ship`. Fully guarded: a config we can't read falls
       // through to the default rather than failing the whole sync.
-      const gate = opts.gate ?? (await this.loadThreadGate(installationId, owner, repo));
+      // A caller that passes the gate has the config, and passes its language too.
+      const loaded: { gate?: ThreadGate; language?: unknown } = opts.gate
+        ? { gate: opts.gate }
+        : await this.loadThreadGate(installationId, owner, repo);
+      const gate = loaded.gate;
+      const t = opts.t ?? translatorFor(loaded.language);
 
       // No approval: this path has no verdict of its own, and re-deriving one
       // from the last review would resurrect a REQUEST_CHANGES whose threads are
@@ -808,6 +813,7 @@ export class Reviewer {
         threads,
         successDescription: "All review threads resolved",
         gate,
+        t,
       });
       if (target.state === current) return false;
 
@@ -1137,6 +1143,7 @@ export class Reviewer {
       approval?: "APPROVE" | "COMMENT" | "REQUEST_CHANGES";
       successDescription: string;
       gate?: ThreadGate;
+      t: Translator;
     },
     signal: AbortSignal | undefined,
     onStatusError: (err: unknown) => void,
@@ -1162,6 +1169,7 @@ export class Reviewer {
       threads: liveThreads,
       successDescription: opts.successDescription,
       gate: opts.gate,
+      t: opts.t,
     });
     await this.github.setCommitStatus(
       installationId, owner, repo, headSha,
@@ -1516,7 +1524,7 @@ export class Reviewer {
           // instead of assumed green.
           await this.writeReviewStatus(
             installationId, owner, repo, context.headSha, pullNumber,
-            { successDescription: "No reviewable files", gate: repoConfig.reviews?.thread_gate },
+            { successDescription: "No reviewable files", gate: repoConfig.reviews?.thread_gate, t },
             signal,
             () => {},
           );
@@ -1672,6 +1680,7 @@ export class Reviewer {
         config: repoConfig.reviews?.static_analysis,
         signal,
         logger: log,
+        t,
       }).catch((err) => {
         // runStaticAnalysis is already non-throwing; this is belt-and-suspenders
         // so a static-analysis failure can never fail the whole review.
@@ -1842,9 +1851,9 @@ export class Reviewer {
               ),
           );
           if (checkResults.length > 0) {
-            preMergeBlock = formatCheckResults(checkResults);
+            preMergeBlock = formatCheckResults(checkResults, t);
             preMergeStatus = getOverallStatus(checkResults);
-            preMergeDescription = describePreMergeStatus(checkResults);
+            preMergeDescription = describePreMergeStatus(checkResults, t);
           }
         } catch (err) {
           log.warn({ err }, "Pre-merge checks failed");
@@ -1853,7 +1862,7 @@ export class Reviewer {
 
       // Run safety scanners (secrets, merge markers) on the diff and merge
       // findings into the review BEFORE risk assessment so they count.
-      const safetyFindings = runSafetyScanners(context.files);
+      const safetyFindings = runSafetyScanners(context.files, t);
       if (safetyFindings.length > 0) {
         log.info({ count: safetyFindings.length }, "Safety scanner produced findings");
         reviewResult.comments = [...safetyFindings, ...reviewResult.comments];
@@ -1866,7 +1875,7 @@ export class Reviewer {
       // Run anti-pattern + built-in heuristic checks. Admin-authored custom
       // rules (global + this repo's scope) compile in alongside the built-ins
       // and the .diffsentry.yaml anti_patterns.
-      const patternFindings = runPatternChecks(context.files, repoConfig, listCustomRulesForRepo(owner, repo));
+      const patternFindings = runPatternChecks(context.files, repoConfig, listCustomRulesForRepo(owner, repo), t);
       if (patternFindings.length > 0) {
         log.info({ count: patternFindings.length }, "Pattern checks produced findings");
         reviewResult.comments = [...patternFindings, ...reviewResult.comments];
@@ -1964,7 +1973,7 @@ export class Reviewer {
       let commitFindings: ReturnType<typeof reviewCommitMessages> = [];
       try {
         const commits = await this.github.listPRCommits(installationId, owner, repo, pullNumber, signal);
-        commitFindings = reviewCommitMessages(commits);
+        commitFindings = reviewCommitMessages(commits, t);
       } catch (err) {
         log.debug({ err }, "listPRCommits failed");
       }
@@ -2186,17 +2195,18 @@ export class Reviewer {
         // Warning-level drift is now surfaced as PR-level findings on the review
         // (see the fold above); render only the remaining info-level drift here
         // so it isn't reported twice.
-        const driftBlock = renderDriftBlock(driftFindings.filter((f) => f.level !== "warning"));
+        const driftBlock = renderDriftBlock(driftFindings.filter((f) => f.level !== "warning"), t);
         if (driftBlock) inner += "\n\n" + driftBlock;
-        const coachBlock = renderCommitCoachBlock(commitFindings);
+        const coachBlock = renderCommitCoachBlock(commitFindings, t);
         if (coachBlock) inner += "\n\n" + coachBlock;
-        const titleFinding = reviewPRTitle(context.title);
-        const titleBlock = renderTitleCoachBlock(context.title, titleFinding);
+        const titleFinding = reviewPRTitle(context.title, t);
+        const titleBlock = renderTitleCoachBlock(context.title, titleFinding, t);
         if (titleBlock) inner += "\n\n" + titleBlock;
         const licenseOffenders = scanLicenseHeaders(context.files, repoConfig.reviews?.license_header);
         const licenseBlock = renderLicenseHeaderBlock(
           licenseOffenders,
           repoConfig.reviews?.license_header?.required ?? "",
+          t,
         );
         if (licenseBlock) inner += "\n\n" + licenseBlock;
         // Single ranked Suggested Reviewers block: blame weight + CODEOWNERS,
@@ -2655,6 +2665,7 @@ export class Reviewer {
           approval: reviewResult.approval,
           threads: liveThreads ?? EMPTY_THREAD_SUMMARY,
           gate: repoConfig.reviews?.thread_gate,
+          t,
         });
         const stickyBody = renderStickyStatus({
           reviewState: displayVerdict.state,
@@ -2711,6 +2722,7 @@ export class Reviewer {
             successDescription:
               reviewResult.approval === "APPROVE" ? "Looks good!" : "Review complete with comments",
             gate: repoConfig.reviews?.thread_gate,
+            t,
           },
           signal,
           (err) => log.warn({ err }, "Failed to set commit status"),
@@ -2809,7 +2821,7 @@ export class Reviewer {
       log.info({ name: command.name }, "Unknown slash command");
       await this.github.replyToComment(
         installationId, owner, repo, pullNumber, commentId,
-        formatUnknownCommandMessage(this.config.botName, command.name, command.syntax), commentKind,
+        formatUnknownCommandMessage(this.config.botName, command.name, command.syntax, en), commentKind,
       );
       return;
     }
@@ -2831,7 +2843,7 @@ export class Reviewer {
     try {
       switch (command.type) {
         case "help": {
-          const helpText = formatHelpMessage(this.config.botName);
+          const helpText = formatHelpMessage(this.config.botName, en);
           await reply( helpText);
           break;
         }
@@ -2907,7 +2919,7 @@ export class Reviewer {
             aiProvider: this.config.aiProvider,
             maxFilesPerReview: this.config.maxFilesPerReview,
             botName: this.config.botName,
-          });
+          }, translatorFor(repoConfig.language));
           await reply( configMsg);
           break;
         }
@@ -2979,7 +2991,7 @@ export class Reviewer {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
           const octokit = await this.github.getInstallationOctokit(installationId);
           const result = await generateDocstrings(octokit, context, this.ai, undefined, command.delivery);
-          await reply(formatTouchReply("docstrings", result));
+          await reply(formatTouchReply("docstrings", result, en));
           break;
         }
 
@@ -2988,7 +3000,7 @@ export class Reviewer {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
           const octokit = await this.github.getInstallationOctokit(installationId);
           const result = await generateTests(octokit, context, this.ai, undefined, command.delivery);
-          await reply(formatTouchReply("tests", result));
+          await reply(formatTouchReply("tests", result, en));
           break;
         }
 
@@ -2997,7 +3009,7 @@ export class Reviewer {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
           const octokit = await this.github.getInstallationOctokit(installationId);
           const result = await simplifyCode(octokit, context, this.ai, undefined, command.delivery);
-          await reply(formatTouchReply("simplify", result));
+          await reply(formatTouchReply("simplify", result, en));
           break;
         }
 
@@ -3006,7 +3018,7 @@ export class Reviewer {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
           const octokit = await this.github.getInstallationOctokit(installationId);
           const result = await autofix(octokit, context, this.ai, undefined, command.delivery);
-          await reply(formatTouchReply("autofix", result));
+          await reply(formatTouchReply("autofix", result, en));
           break;
         }
 
@@ -3282,6 +3294,7 @@ Order by priority for review (highest-risk / load-bearing first), not alphabetic
           // read as off to one and on to the others, printing a failing check in
           // the comment that just greened it.
           const gate: ThreadGate = repoConfig.reviews?.thread_gate === "off" ? "off" : "blocking";
+          const t = translatorFor(repoConfig.language);
           const signals = assessShipSignals({ reviewState, threads, statuses, gate });
 
           // Push the corrected verdict back to GitHub so the PR's check list
@@ -3292,7 +3305,7 @@ Order by priority for review (highest-risk / load-bearing first), not alphabetic
           // status already matches.
           const statusRefreshed = await this.syncReviewCommitStatus(
             installationId, owner, repo, pullNumber,
-            { headSha: context.headSha, threads, gate },
+            { headSha: context.headSha, threads, gate, t },
           );
 
           const extraBlockers: string[] = [];
@@ -3332,6 +3345,7 @@ Order by priority for review (highest-risk / load-bearing first), not alphabetic
               statusRefreshed,
               extraBlockers,
               gate,
+              t,
             }),
           );
           break;
@@ -3667,7 +3681,7 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
 
     if (command.type === "unknown_command") {
       log.info({ name: command.name }, "Unknown slash command");
-      await reply(formatUnknownCommandMessage(this.config.botName, command.name, command.syntax));
+      await reply(formatUnknownCommandMessage(this.config.botName, command.name, command.syntax, en));
       return;
     }
 
@@ -3676,7 +3690,7 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
 
       switch (command.type) {
         case "help": {
-          await reply(formatIssueHelpMessage(this.config.botName));
+          await reply(formatIssueHelpMessage(this.config.botName, en));
           recordIssueAction({ owner, repo, number: issueNumber, action: "help" });
           return;
         }
@@ -3737,7 +3751,7 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
             aiProvider: this.config.aiProvider,
             maxFilesPerReview: this.config.maxFilesPerReview,
             botName: this.config.botName,
-          }));
+          }, translatorFor(repoConfig.language)));
           recordIssueAction({ owner, repo, number: issueNumber, action: "config" });
           return;
         }

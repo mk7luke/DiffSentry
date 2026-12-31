@@ -388,6 +388,9 @@ export interface ReviewComment {
   effort?: CommentEffort;
   // CodeRabbit-style metadata used by the renderer.
   title?: string;
+  /** `title` in the review's language, for drawing. `title` itself stays English
+   *  because storage and dedup key on it. Set by the built-in scanners. */
+  displayTitle?: string;
   suggestion?: string;
   suggestionLanguage?: "diff" | "suggestion";
   aiAgentPrompt?: string;

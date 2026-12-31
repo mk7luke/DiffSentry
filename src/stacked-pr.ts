@@ -2,6 +2,7 @@ import { Octokit } from "@octokit/rest";
 import { randomUUID } from "node:crypto";
 import { PRContext } from "./types.js";
 import { logger } from "./logger.js";
+import { en, type Translator } from "./i18n.js";
 
 /**
  * Stacked-PR delivery for the finishing touches.
@@ -379,32 +380,37 @@ export function formatDeliveryReply(
   outcome: StackedPrOutcome,
   subject: string,
   emptyNote: string,
+  t: Translator = en,
 ): string {
   const lines: string[] = [];
 
   if (outcome.stacked) {
     lines.push(
-      `Opened ${outcome.stacked.url} with ${subject} for ${outcome.filesChanged} file(s), ` +
-        `stacked on \`${outcome.stacked.base}\`.`,
+      t("delivery.opened", {
+        url: outcome.stacked.url,
+        subject,
+        count: outcome.filesChanged,
+        base: outcome.stacked.base,
+      }),
     );
   } else if (outcome.error) {
     lines.push("> [!WARNING]", `> ${outcome.error}`);
     if (outcome.orphanBranch) {
-      lines.push(
-        "",
-        `The generated changes are on \`${outcome.orphanBranch}\` — nothing was deleted, ` +
-          `so you can open the PR by hand or delete the branch.`,
-      );
+      lines.push("", t("delivery.orphanBranch", { branch: outcome.orphanBranch }));
     }
   } else if (outcome.filesChanged > 0) {
-    const sha = outcome.commitSha ? ` Commit: \`${outcome.commitSha.slice(0, 7)}\`` : "";
-    lines.push(`Applied ${subject} to ${outcome.filesChanged} file(s).${sha}`);
+    const values = { subject, count: outcome.filesChanged };
+    lines.push(
+      outcome.commitSha
+        ? t("delivery.appliedCommit", { ...values, sha: outcome.commitSha.slice(0, 7) })
+        : t("delivery.applied", values),
+    );
   } else {
     lines.push(emptyNote);
   }
 
   if (outcome.failures.length > 0) {
-    lines.push("", `I couldn't write ${outcome.failures.length} file(s):`);
+    lines.push("", t("delivery.failures", { count: outcome.failures.length }));
     for (const f of outcome.failures) lines.push(`- \`${f.path}\` — ${f.message}`);
   }
 

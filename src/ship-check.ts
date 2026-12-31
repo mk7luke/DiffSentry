@@ -1,4 +1,6 @@
 import { REVIEW_STATUS_CONTEXT, isReviewFeedbackAddressed, type ReviewThreadSummary } from "./github.js";
+import { en, type Translator } from "./i18n.js";
+import { clampStatusDescription } from "./pre-merge.js";
 
 /** The fields of a GitHub combined-status entry the ship check cares about. */
 export interface CommitStatusLike {
@@ -80,7 +82,9 @@ export function renderShipCheck(input: {
   extraBlockers?: string[];
   /** The repo's `reviews.thread_gate`. Must match what `assessShipSignals` saw. */
   gate?: ThreadGate;
+  t?: Translator;
 }): string {
+  const t = input.t ?? en;
   const { botName, reviewState, threads, signals, statusRefreshed } = input;
   const { failingChecks, staleFailing, pendingChecks, staleReviewState } = signals;
   const unresolvedThreads = threads.unresolved;
@@ -90,7 +94,7 @@ export function renderShipCheck(input: {
   const notes: string[] = [];
 
   if (reviewState === "CHANGES_REQUESTED" && !staleReviewState) {
-    blockers.push("DiffSentry has requested changes (latest review).");
+    blockers.push(t("ship.changesRequested"));
   }
   // Blocking findings gate the merge; nitpicks are worth naming but not worth
   // blocking on. Splitting them is what keeps the verdict honest — three open
@@ -102,83 +106,82 @@ export function renderShipCheck(input: {
   const gateOn = (input.gate ?? "blocking") !== "off";
   const blockingThreads = gateOn ? threads.botUnresolvedBlocking : 0;
   if (blockingThreads > 0) {
-    blockers.push(`${blockingThreads} unresolved blocking finding${blockingThreads === 1 ? "" : "s"}.`);
+    blockers.push(t("ship.blockingFindings", { count: blockingThreads }));
   }
   const nonBlocking = unresolvedThreads - blockingThreads;
   if (nonBlocking > 0) {
-    warnings.push(`${nonBlocking} unresolved review thread${nonBlocking === 1 ? "" : "s"}.`);
+    warnings.push(t("ship.unresolvedThreads", { count: nonBlocking }));
   }
+  const separator = t("common.listSeparator");
   if (failingChecks.length > 0) {
-    blockers.push(
-      `${failingChecks.length} failing commit status check${failingChecks.length === 1 ? "" : "s"}: ${failingChecks
-        .map((s) => `\`${s.context}\`${s.description ? ` (${s.description})` : ""}`)
-        .join(", ")}.`,
-    );
+    const checks = failingChecks
+      .map((s) => `\`${s.context}\`${s.description ? ` (${s.description})` : ""}`)
+      .join(separator);
+    blockers.push(t("ship.failingChecks", { count: failingChecks.length, checks }));
   }
   if (pendingChecks.length > 0) {
-    warnings.push(
-      `${pendingChecks.length} pending check${pendingChecks.length === 1 ? "" : "s"}: ${pendingChecks
-        .map((s) => `\`${s.context}\``)
-        .join(", ")}.`,
-    );
+    const checks = pendingChecks.map((s) => `\`${s.context}\``).join(separator);
+    warnings.push(t("ship.pendingChecks", { count: pendingChecks.length, checks }));
   }
   blockers.push(...(input.extraBlockers ?? []));
 
   if (staleFailing.length > 0) {
-    const all = `all ${threads.botTotal} DiffSentry thread${threads.botTotal === 1 ? " is" : "s are"} resolved`;
-    notes.push(
-      statusRefreshed
-        ? `Cleared a stale failing \`${REVIEW_STATUS_CONTEXT}\` check — ${all}. GitHub's check list may take a moment to catch up.`
-        : `The failing \`${REVIEW_STATUS_CONTEXT}\` check is stale (${all}), but refreshing it failed. Re-run \`@${botName} ship\`, or push a commit to trigger a fresh review.`,
-    );
+    const values = {
+      check: REVIEW_STATUS_CONTEXT,
+      allResolved: t("ship.allResolved", { count: threads.botTotal }),
+      botName,
+    };
+    notes.push(statusRefreshed ? t("ship.staleCleared", values) : t("ship.staleNotCleared", values));
   }
   if (staleReviewState) {
-    notes.push(
-      "The `CHANGES_REQUESTED` review is stale — every thread it opened is resolved. " +
-        "GitHub still counts it against branch protection, so dismiss it if the merge button stays blocked.",
-    );
+    notes.push(t("ship.staleReview"));
   }
 
   const verdict =
     blockers.length === 0
       ? warnings.length === 0
-        ? "🟢 **Ready to ship.** All blockers clear, no warnings."
-        : "🟡 **Probably safe to ship**, but address the warnings first."
-      : "🔴 **Not ready.** Address the blockers below before merging.";
+        ? t("ship.ready")
+        : t("ship.probably")
+      : t("ship.notReady");
 
   const lines: string[] = [];
-  lines.push(`# 🚀 Ship Check`);
+  lines.push(t("ship.heading"));
   lines.push("");
   lines.push(verdict);
   lines.push("");
-  lines.push(`| Surface | Status |`);
-  lines.push(`|---|---|`);
-  lines.push(`| DiffSentry review | \`${reviewState}\`${staleReviewState ? " (stale)" : ""} |`);
+  lines.push(t("ship.tableHeader"));
+  lines.push(t(staleReviewState ? "ship.reviewRowStale" : "ship.reviewRow", { state: reviewState }));
   lines.push(
-    `| Unresolved review threads | ${unresolvedThreads}${blockingThreads > 0 ? ` (${blockingThreads} blocking)` : ""} |`,
+    t(blockingThreads > 0 ? "ship.threadsRowBlocking" : "ship.threadsRow", {
+      count: unresolvedThreads,
+      blocking: blockingThreads,
+    }),
   );
   lines.push(
-    `| Failing commit statuses | ${failingChecks.length}${staleFailing.length > 0 ? ` (+${staleFailing.length} stale)` : ""} |`,
+    t(staleFailing.length > 0 ? "ship.failingRowStale" : "ship.failingRow", {
+      count: failingChecks.length,
+      stale: staleFailing.length,
+    }),
   );
-  lines.push(`| Pending commit statuses | ${pendingChecks.length} |`);
+  lines.push(t("ship.pendingRow", { count: pendingChecks.length }));
 
   if (blockers.length > 0) {
     lines.push("");
-    lines.push("## Blockers");
+    lines.push(t("ship.blockersHeading"));
     blockers.forEach((b) => lines.push(`- ❌ ${b}`));
   }
   if (warnings.length > 0) {
     lines.push("");
-    lines.push("## Warnings");
+    lines.push(t("ship.warningsHeading"));
     warnings.forEach((w) => lines.push(`- ⚠️ ${w}`));
   }
   if (notes.length > 0) {
     lines.push("");
-    lines.push("## Notes");
+    lines.push(t("ship.notesHeading"));
     notes.forEach((n) => lines.push(`- ♻️ ${n}`));
   }
 
-  return lines.join("\n") + `\n\n<sub>Re-run with \`@${botName} ship\` after addressing.</sub>`;
+  return lines.join("\n") + `\n\n${t("ship.footer", { botName })}`;
 }
 
 /** How unresolved DiffSentry threads affect the `DiffSentry` commit status. */
@@ -201,18 +204,20 @@ export function resolveReviewStatus(input: {
   /** Description used when nothing blocks, e.g. "No reviewable files". */
   successDescription: string;
   gate?: ThreadGate;
+  t?: Translator;
 }): { state: "success" | "failure"; description: string } {
+  const t = input.t ?? en;
   const blocking = input.threads.botUnresolvedBlocking;
   if ((input.gate ?? "blocking") === "blocking" && blocking > 0) {
     return {
       state: "failure",
-      description: `${blocking} unresolved blocking finding${blocking === 1 ? "" : "s"}`,
+      description: clampStatusDescription(t("reviewStatus.blocking", { count: blocking })),
     };
   }
   if (input.approval === "REQUEST_CHANGES") {
-    return { state: "failure", description: "Changes requested" };
+    return { state: "failure", description: clampStatusDescription(t("reviewStatus.changesRequested")) };
   }
-  return { state: "success", description: input.successDescription };
+  return { state: "success", description: clampStatusDescription(input.successDescription) };
 }
 
 /** What the sticky Status card shows, once the PR's live threads are folded in. */
@@ -252,21 +257,22 @@ export function resolveDisplayVerdict(input: {
   approval?: "APPROVE" | "COMMENT" | "REQUEST_CHANGES";
   threads: ReviewThreadSummary;
   gate?: ThreadGate;
+  t?: Translator;
 }): DisplayVerdict {
+  const t = input.t ?? en;
   const { approval, threads } = input;
   const blocking = (input.gate ?? "blocking") === "off" ? 0 : threads.botUnresolvedBlocking;
-  const plural = (n: number) => (n === 1 ? "" : "s");
 
   let state: DisplayVerdict["state"];
   let cause: string | undefined;
   if (blocking > 0) {
     state = "REQUEST_CHANGES";
-    cause = `${blocking} unresolved blocking finding${plural(blocking)} still open`;
+    cause = t("verdictCause.blocking", { count: blocking });
   } else if (approval === "REQUEST_CHANGES") {
     state = "REQUEST_CHANGES";
   } else if (threads.unresolved > 0) {
     state = "COMMENT";
-    cause = `${threads.unresolved} unresolved thread${plural(threads.unresolved)} still open`;
+    cause = t("verdictCause.threads", { count: threads.unresolved });
   } else {
     state = approval ?? "PENDING";
   }

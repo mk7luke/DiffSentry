@@ -1,4 +1,5 @@
 import { IssueChatCommand } from "./types.js";
+import { en, type Translator } from "./i18n.js";
 import { extractSlashCommand, SlashOptions } from "./slash-commands.js";
 import { unrecognized } from "./commands.js";
 
@@ -75,23 +76,24 @@ function matchIssueCommand(text: string): IssueChatCommand | null {
  * Markdown help message for issues. Distinct from the PR help — only commands
  * that apply to issues are listed here so users don't get confused.
  */
-export function formatIssueHelpMessage(botName: string): string {
-  return `## DiffSentry — Issue Commands
-
-Start a comment with a slash command. \`/${botName} <command>\` always works; the
-short form is a convenience that other bots on this repo may also claim.
-
-| Command | Description |
-|---------|-------------|
-| \`/summary\` | Regenerate the issue triage summary |
-| \`/plan [focus]\` | Generate a step-by-step implementation plan (optional focus narrows the scope) |
-| \`/pause\` | Stop auto-responding on this issue |
-| \`/resume\` | Resume auto-responding on this issue |
-| \`/configuration\` | Show the active \`.diffsentry.yaml\` configuration |
-| \`/learn <text>\` | Save a learning for future reviews of this repo |
-| \`/help\` | Show this help message |
-
-**To ask a question**, mention \`@${botName}\` followed by your question — the
-response is grounded in the issue body, recent comments, and the repository's
-top-level layout. Every command above also works as \`@${botName} <command>\`.`;
+export function formatIssueHelpMessage(botName: string, t: Translator = en): string {
+  const rows: [string, string][] = [
+    ["/summary", t("issueCommands.help.rows.summary")],
+    ["/plan [focus]", t("issueCommands.help.rows.plan")],
+    ["/pause", t("issueCommands.help.rows.pause")],
+    ["/resume", t("issueCommands.help.rows.resume")],
+    ["/configuration", t("issueCommands.help.rows.configuration")],
+    ["/learn <text>", t("issueCommands.help.rows.learn")],
+    ["/help", t("commands.help.rows.help")],
+  ];
+  return [
+    t("issueCommands.help.title"),
+    "",
+    t("commands.help.intro", { botName }),
+    "",
+    t("commands.help.tableHeader"),
+    ...rows.map(([command, description]) => `| \`${command}\` | ${description} |`),
+    "",
+    t("issueCommands.help.footer", { botName }),
+  ].join("\n");
 }
