@@ -195,6 +195,7 @@ export async function commitToHeadBranch(
   context: PRContext,
   edits: FileEdit[],
   commitMessage: string,
+  t: Translator = en,
 ): Promise<StackedPrOutcome> {
   const { filesChanged, commitSha, failures } = await writeAll(
     octokit,
@@ -210,7 +211,7 @@ export async function commitToHeadBranch(
     commitSha,
     failures,
     ...(filesChanged === 0 && failures.length > 0
-      ? { error: `every file write was refused on \`${context.headBranch}\`` }
+      ? { error: t("delivery.errors.writesRefused", { branch: context.headBranch }) }
       : {}),
   };
 }
@@ -224,6 +225,8 @@ export interface StackedPrOptions {
   body: string;
   /** Commit message for each file write. */
   commitMessage: string;
+  /** Language of the errors the PR author reads. */
+  t?: Translator;
 }
 
 /**
@@ -247,6 +250,7 @@ export async function createStackedPr(
   options: StackedPrOptions,
 ): Promise<StackedPrOutcome> {
   const { owner, repo, headBranch } = context;
+  const t = options.t ?? en;
   const log = logger.child({ owner, repo, pr: context.pullNumber, touch: options.touch });
 
   if (edits.length === 0) return { filesChanged: 0, failures: [] };
@@ -265,7 +269,7 @@ export async function createStackedPr(
     return {
       filesChanged: 0,
       failures: [],
-      error: `I couldn't read the head branch \`${headBranch}\` to stack onto: ${message}`,
+      error: t("delivery.errors.headUnreadable", { branch: headBranch, reason: message }),
     };
   }
 
@@ -294,7 +298,7 @@ export async function createStackedPr(
     return {
       filesChanged: 0,
       failures: [],
-      error: `I couldn't create a branch to stack onto \`${headBranch}\`: ${lastError}`,
+      error: t("delivery.errors.branchRefused", { branch: headBranch, reason: lastError }),
     };
   }
 
@@ -317,7 +321,7 @@ export async function createStackedPr(
       commitSha,
       failures,
       orphanBranch: branch,
-      error: `I created \`${branch}\` but could not write any file to it, so there was nothing to open a PR for.`,
+      error: t("delivery.errors.nothingWritten", { branch }),
     };
   }
 
@@ -346,7 +350,7 @@ export async function createStackedPr(
       commitSha,
       failures,
       orphanBranch: branch,
-      error: `I pushed the changes to \`${branch}\` but couldn't open a PR into \`${headBranch}\`: ${message}`,
+      error: t("delivery.errors.prRefused", { branch, base: headBranch, reason: message }),
     };
   }
 }
@@ -366,8 +370,11 @@ export async function deliver(
 ): Promise<StackedPrOutcome> {
   return delivery === "stacked"
     ? createStackedPr(octokit, context, edits, options)
-    : commitToHeadBranch(octokit, context, edits, options.commitMessage);
+    : commitToHeadBranch(octokit, context, edits, options.commitMessage, options.t);
 }
+
+/** The finishing touches; each has its own receipt sentences in the catalog. */
+export type TouchKind = "docstrings" | "tests" | "simplify" | "autofix";
 
 /**
  * The receipt DiffSentry posts after a finishing touch.
@@ -375,9 +382,6 @@ export async function deliver(
  * Single source for all four touches so no path can forget to mention a
  * failure. `kind` says what was produced, `emptyNote` what to say when the model returned nothing.
  */
-/** The finishing touches; each has its own receipt sentences in the catalog. */
-export type TouchKind = "docstrings" | "tests" | "simplify" | "autofix";
-
 export function formatDeliveryReply(
   outcome: StackedPrOutcome,
   kind: TouchKind,

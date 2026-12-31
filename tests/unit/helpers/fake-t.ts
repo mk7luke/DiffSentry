@@ -19,6 +19,10 @@ void i18n.init({
 /** English with catalog text wrapped in ⟦…⟧ and placeholder values left outside, so they get checked too. */
 export const fakeT: Translator = i18n.getFixedT("en");
 
+/** A second language, marked ⟪…⟫, for telling two translated outputs apart. */
+export const otherT = ((...args: Parameters<Translator>) =>
+  (fakeT(...args) as string).replace(/⟦/g, "⟪").replace(/⟧/g, "⟫")) as Translator;
+
 /** No letters outside ⟦…⟧ except hidden markers, HTML, code spans, link targets and `allowed`. */
 export function expectAllTranslated(output: string, allowed: string[] = []): void {
   expect(output).toContain("⟦");

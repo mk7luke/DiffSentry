@@ -331,7 +331,7 @@ describe("command, check and scanner text comes from the catalog", () => {
     expectAllTranslated(formatTouchReply("tests", { ...base, stacked: { url: "url-x", base: "base-x" } as never }, fakeT), data);
     expectAllTranslated(formatTouchReply("tests", { ...base, error: "error-x", orphanBranch: "branch-x" }, fakeT), [...data, "error-x", "WARNING"]);
     expectAllTranslated(
-      formatTouchReply("autofix", { filesChanged: 0, failures: [], error: en("touch.autofixUnreadable") }, fakeT),
+      formatTouchReply("autofix", { filesChanged: 0, failures: [], error: fakeT("touch.autofixUnreadable") }, fakeT),
       ["WARNING"],
     );
   });

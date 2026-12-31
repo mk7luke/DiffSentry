@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { AI_DISCLOSURE, withAiDisclosure } from "../../src/github.js";
+import { withAiDisclosure } from "../../src/github.js";
+import { en } from "../../src/i18n.js";
 import { DIFFSENTRY_COMMENT_FOOTER } from "../../src/thread-severity.js";
+
+const AI_DISCLOSURE = en("replies.aiDisclosure");
 
 describe("AI disclosure on conversational replies", () => {
   it("appends the disclosure to a plain prose reply", () => {
