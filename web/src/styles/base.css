@@ -2919,12 +2919,12 @@ a.dot-marker:hover,
     width: 20px;
     height: 20px;
   }
-  .tbl td[data-label="Select"] {
+  .tbl td.cell-select {
     padding-top: 8px;
     padding-bottom: 8px;
   }
   .tbl th .check-tap,
-  .tbl td[data-label="Select"] .check-tap {
+  .tbl td.cell-select .check-tap {
     min-width: 44px;
     min-height: 44px;
   }

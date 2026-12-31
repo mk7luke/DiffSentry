@@ -11,10 +11,13 @@ import { EmptyShieldArt, EmptyState, QueryBoundary } from "../components/states"
 import { Markdown } from "../components/Markdown";
 import { DiffViewer } from "../components/DiffViewer";
 import { useEventStream, type StreamEnvelope } from "../realtime/useEventStream";
-import { pluralize, relativeTime } from "../lib/format";
+import { relativeTime } from "../lib/format";
 import type { PRReviewRow } from "../api/types";
+import { useTranslation } from "react-i18next";
+import { valueLabel } from "../lib/labels";
 
 function LatestReview({ latest }: { latest: PRReviewRow }) {
+  const { t } = useTranslation();
   const [showRaw, setShowRaw] = useState(false);
   return (
     <>
@@ -25,28 +28,28 @@ function LatestReview({ latest }: { latest: PRReviewRow }) {
       </div>
       <dl className="kv">
         <div>
-          <dt>Files processed</dt>
+          <dt>{t("pr.filesProcessed")}</dt>
           <dd>{latest.files_processed ?? 0}</dd>
         </div>
         <div>
-          <dt>Findings</dt>
+          <dt>{t("columns.findings")}</dt>
           <dd>{latest.finding_count}</dd>
         </div>
         <div>
-          <dt>Skipped · similar</dt>
+          <dt>{t("pr.skippedSimilar")}</dt>
           <dd>{latest.files_skipped_similar ?? 0}</dd>
         </div>
         <div>
-          <dt>Skipped · trivial</dt>
+          <dt>{t("pr.skippedTrivial")}</dt>
           <dd>{latest.files_skipped_trivial ?? 0}</dd>
         </div>
       </dl>
       {latest.summary ? (
         <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--line-soft)" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-            <div className="chip muted uppercase">Summary</div>
+            <div className="chip muted uppercase">{t("pr.summary")}</div>
             <button type="button" className="btn btn-link" style={{ fontSize: 11 }} onClick={() => setShowRaw((v) => !v)}>
-              toggle raw
+              {t("pr.toggleRaw")}
             </button>
           </div>
           {showRaw ? (
@@ -66,6 +69,7 @@ function LatestReview({ latest }: { latest: PRReviewRow }) {
 }
 
 export function PRDetailPage() {
+  const { t } = useTranslation();
   const params = useParams();
   const owner = params.owner ?? "";
   const repo = params.repo ?? "";
@@ -92,18 +96,18 @@ export function PRDetailPage() {
     <>
       <Breadcrumbs
         crumbs={[
-          { label: "Repos", to: "/overview" },
+          { label: t("nav.repos"), to: "/overview" },
           { label: `${owner}/${repo}`, to: `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}` },
           { label: `#${number}` },
         ]}
       />
-      <QueryBoundary query={query} loadingLabel="Loading PR…">
+      <QueryBoundary query={query} loadingLabel={t("pr.loading")}>
         {(a) => {
           const latestReviewId = a.latest?.id ?? null;
           return (
             <>
               <PageHeader
-                title={a.pr?.title ?? `PR #${a.number}`}
+                title={a.pr?.title ?? t("chart.pr", { number: a.number })}
                 subtitle={
                   <>
                     <span className="mono" style={{ color: "var(--text-2)" }}>
@@ -119,14 +123,14 @@ export function PRDetailPage() {
                         </span>
                       </>
                     ) : null}{" "}
-                    {a.pr?.state ? <span className={`chip ${a.pr.state === "open" ? "good" : "muted"} uppercase`}>{a.pr.state}</span> : null}
+                    {a.pr?.state ? <span className={`chip ${a.pr.state === "open" ? "good" : "muted"} uppercase`}>{valueLabel(t, "prState", a.pr.state)}</span> : null}
                   </>
                 }
               />
 
               <ActionBar owner={owner} repo={repo} number={a.number} variant="pr" />
 
-              <div className="prtabs" role="tablist" aria-label="PR views">
+              <div className="prtabs" role="tablist" aria-label={t("pr.views")}>
                 <button
                   type="button"
                   role="tab"
@@ -134,7 +138,7 @@ export function PRDetailPage() {
                   className={`prtab${view === "overview" ? " active" : ""}`}
                   onClick={() => setView("overview")}
                 >
-                  Overview
+                  {t("nav.overview")}
                 </button>
                 <button
                   type="button"
@@ -143,7 +147,7 @@ export function PRDetailPage() {
                   className={`prtab${view === "diff" ? " active" : ""}`}
                   onClick={() => setView("diff")}
                 >
-                  Diff
+                  {t("pr.diff")}
                   {a.findings.length > 0 ? <span className="prtab-count">{a.findings.length}</span> : null}
                 </button>
               </div>
@@ -153,20 +157,20 @@ export function PRDetailPage() {
               ) : (
                 <div className="grid stack">
                 {a.latest ? (
-                  <Card title="Latest review" subtitle={`${(a.latest.sha ?? "").slice(0, 7)} · ${relativeTime(a.latest.created_at)}`}>
+                  <Card title={t("pr.latestReview")} subtitle={`${(a.latest.sha ?? "").slice(0, 7)} · ${relativeTime(a.latest.created_at)}`}>
                     <LatestReview latest={a.latest} />
                   </Card>
                 ) : (
                   <Card>
-                    <EmptyState title="No reviews for this PR" hint="Trigger a review to get started." />
+                    <EmptyState title={t("pr.noReviews")} hint={t("pr.noReviewsHint")} />
                   </Card>
                 )}
 
                 <Card
-                  title="Findings"
+                  title={t("columns.findings")}
                   subtitle={
                     a.findings.length > 0
-                      ? `${a.findings.length} across ${a.reviews.length} ${pluralize(a.reviews.length, "review")}`
+                      ? t("pr.across", { findings: a.findings.length, count: a.reviews.length })
                       : undefined
                   }
                   bodyClass="flush"
@@ -174,19 +178,19 @@ export function PRDetailPage() {
                   {a.findings.length === 0 ? (
                     <EmptyState
                       illustration={<EmptyShieldArt />}
-                      title="No findings — all clear"
-                      hint="Nothing was flagged across any review of this PR."
+                      title={t("pr.clear")}
+                      hint={t("pr.clearHint")}
                     />
                   ) : (
                     <table className="tbl rail">
                       <thead>
                         <tr>
-                          <th>Severity</th>
-                          <th>Location</th>
-                          <th>Title</th>
-                          <th>Review</th>
-                          <th>Source</th>
-                          <th>Triage</th>
+                          <th>{t("columns.severity")}</th>
+                          <th>{t("columns.location")}</th>
+                          <th>{t("columns.title")}</th>
+                          <th>{t("columns.review")}</th>
+                          <th>{t("columns.source")}</th>
+                          <th>{t("columns.triage")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -195,10 +199,10 @@ export function PRDetailPage() {
                           const sha = (f.review_sha ?? "").slice(0, 7);
                           return (
                             <tr key={f.id} data-sev={(f.severity ?? "").toLowerCase()}>
-                              <td data-label="Severity">
+                              <td data-label={t("columns.severity")}>
                                 <SeverityBadge severity={f.severity} />
                               </td>
-                              <td className="mono" data-label="Location">
+                              <td className="mono" data-label={t("columns.location")}>
                                 {f.path ?? ""}
                                 {f.line ? <span className="line-num">:{f.line}</span> : null}
                               </td>
@@ -206,20 +210,20 @@ export function PRDetailPage() {
                                 <div className="strong">{f.title ?? "—"}</div>
                                 {f.body ? (
                                   <details style={{ marginTop: 4 }}>
-                                    <summary style={{ fontSize: 11, color: "var(--text-3)", cursor: "pointer" }}>Show rendered body</summary>
+                                    <summary style={{ fontSize: 11, color: "var(--text-3)", cursor: "pointer" }}>{t("pr.showBody")}</summary>
                                     <div style={{ marginTop: 8, paddingLeft: 12, borderLeft: "2px solid var(--line)" }}>
                                       <Markdown source={f.body.slice(0, 4000)} />
                                     </div>
                                   </details>
                                 ) : null}
                               </td>
-                              <td className="nowrap" data-label="Review">
+                              <td className="nowrap" data-label={t("columns.review")}>
                                 <span className="mono" style={{ color: isLatest ? "var(--accent-bright)" : "var(--text-3)" }} title={f.review_at}>
                                   {sha || "—"}
                                 </span>
                                 {isLatest ? (
                                   <span className="chip muted uppercase" style={{ marginLeft: 4 }}>
-                                    latest
+                                    {t("pr.latest")}
                                   </span>
                                 ) : (
                                   <span className="muted" style={{ fontSize: 10.5, marginLeft: 4 }}>
@@ -227,8 +231,8 @@ export function PRDetailPage() {
                                   </span>
                                 )}
                               </td>
-                              <td className="muted" data-label="Source">{f.source ?? "—"}</td>
-                              <td data-label="Triage">
+                              <td className="muted" data-label={t("columns.source")}>{f.source ? valueLabel(t, "source", f.source) : "—"}</td>
+                              <td data-label={t("columns.triage")}>
                                 <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                                   <TriageBadge row={f} />
                                   <TriageMenu target={{ kind: "single", id: f.id }} compact />
@@ -243,31 +247,31 @@ export function PRDetailPage() {
                 </Card>
 
                 {a.reviews.length > 1 ? (
-                  <Card title={`All reviews (${a.reviews.length})`} bodyClass="flush">
+                  <Card title={t("pr.allReviews", { total: a.reviews.length })} bodyClass="flush">
                     <table className="tbl">
                       <thead>
                         <tr>
-                          <th className="right">When</th>
-                          <th>SHA</th>
-                          <th>Profile</th>
-                          <th>Risk</th>
-                          <th className="num">Findings</th>
-                          <th>Approval</th>
+                          <th className="right">{t("columns.when")}</th>
+                          <th>{t("pr.sha")}</th>
+                          <th>{t("pr.profile")}</th>
+                          <th>{t("columns.risk")}</th>
+                          <th className="num">{t("columns.findings")}</th>
+                          <th>{t("columns.approval")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {a.reviews.map((rv) => (
                           <tr key={rv.id}>
-                            <td className="right muted" data-label="When">{relativeTime(rv.created_at)}</td>
-                            <td className="mono" style={{ color: "var(--accent-bright)" }} data-label="SHA">
+                            <td className="right muted" data-label={t("columns.when")}>{relativeTime(rv.created_at)}</td>
+                            <td className="mono" style={{ color: "var(--accent-bright)" }} data-label={t("pr.sha")}>
                               {(rv.sha ?? "").slice(0, 7)}
                             </td>
-                            <td className="muted" data-label="Profile">{rv.profile ?? "—"}</td>
-                            <td data-label="Risk">
+                            <td className="muted" data-label={t("pr.profile")}>{rv.profile ?? "—"}</td>
+                            <td data-label={t("columns.risk")}>
                               <RiskBadge level={rv.risk_level} score={rv.risk_score} />
                             </td>
-                            <td className={`num ${rv.finding_count > 0 ? "strong" : "zero"}`} data-label="Findings">{rv.finding_count}</td>
-                            <td data-label="Approval">
+                            <td className={`num ${rv.finding_count > 0 ? "strong" : "zero"}`} data-label={t("columns.findings")}>{rv.finding_count}</td>
+                            <td data-label={t("columns.approval")}>
                               <ApprovalBadge approval={rv.approval} />
                             </td>
                           </tr>
@@ -277,9 +281,9 @@ export function PRDetailPage() {
                   </Card>
                 ) : null}
 
-                <Card title="Events" subtitle={`${a.events.length} most recent`} bodyClass="flush">
+                <Card title={t("pr.events")} subtitle={t("pr.recentEvents", { count: a.events.length })} bodyClass="flush">
                   {a.events.length === 0 ? (
-                    <EmptyState title="No events" hint="PR hooks haven't fired yet." />
+                    <EmptyState title={t("pr.noEvents")} hint={t("pr.noEventsHint")} />
                   ) : (
                     <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: 380, overflow: "auto" }}>
                       {a.events.map((ev) => (

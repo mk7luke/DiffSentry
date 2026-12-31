@@ -14,6 +14,9 @@ import {
   type WebhookPayload,
 } from "../realtime/useEventStream";
 import type { ActivityRow } from "../api/types";
+import type { TFunction } from "i18next";
+import { Trans, useTranslation } from "react-i18next";
+import type { TKey } from "../i18n";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ops Console — a live, filterable tail of everything the bot is doing.
@@ -48,6 +51,7 @@ interface FeedItem {
   finding_count?: number | null;
   title?: string | null;
   detail?: string | null;
+  mode?: string | null;
   actor?: string | null;
   result?: string | null;
 }
@@ -92,7 +96,8 @@ function envToItem(env: StreamEnvelope): FeedItem | null {
       number: p.number,
       kind: env.topic,
       severity: null,
-      detail: env.topic === "review.failed" ? p.error : p.mode ? `${p.mode} review` : null,
+      detail: env.topic === "review.failed" ? p.error : null,
+      mode: p.mode,
     };
   }
   if (env.topic === "webhook.received") {
@@ -124,51 +129,62 @@ function envToItem(env: StreamEnvelope): FeedItem | null {
 }
 
 // Category → dot color + short tag. Drives the color-coding of the feed.
-function classify(item: FeedItem): { color: string; tag: string } {
+function classify(item: FeedItem): { color: string; tag: TKey } {
   const k = item.kind;
-  if (k === "review.failed") return { color: "var(--sev-crit)", tag: "FAILED" };
-  if (k === "review.finished") return { color: "var(--good)", tag: "DONE" };
-  if (k === "review.started") return { color: "var(--accent-bright)", tag: "START" };
+  if (k === "review.failed") return { color: "var(--sev-crit)", tag: "ops.tags.failed" };
+  if (k === "review.finished") return { color: "var(--good)", tag: "ops.tags.done" };
+  if (k === "review.started") return { color: "var(--accent-bright)", tag: "ops.tags.start" };
   if (k.startsWith("action.")) {
     return item.result && item.result !== "ok" && item.result !== "accepted"
-      ? { color: "var(--sev-crit)", tag: "ACTION" }
-      : { color: "var(--accent-2)", tag: "ACTION" };
+      ? { color: "var(--sev-crit)", tag: "ops.tags.action" }
+      : { color: "var(--accent-2)", tag: "ops.tags.action" };
   }
   if (k === "review") {
     // Historical review row — color by its worst finding severity.
     const sev = (item.severity ?? "").toLowerCase();
-    if (sev === "critical") return { color: "var(--sev-crit)", tag: "REVIEW" };
-    if (sev === "major") return { color: "var(--sev-major)", tag: "REVIEW" };
-    if (sev === "minor") return { color: "var(--sev-minor)", tag: "REVIEW" };
-    if (sev === "nit") return { color: "var(--sev-nit)", tag: "REVIEW" };
-    return { color: "var(--good)", tag: "REVIEW" };
+    if (sev === "critical") return { color: "var(--sev-crit)", tag: "ops.tags.review" };
+    if (sev === "major") return { color: "var(--sev-major)", tag: "ops.tags.review" };
+    if (sev === "minor") return { color: "var(--sev-minor)", tag: "ops.tags.review" };
+    if (sev === "nit") return { color: "var(--sev-nit)", tag: "ops.tags.review" };
+    return { color: "var(--good)", tag: "ops.tags.review" };
   }
-  if (k.startsWith("pull_request")) return { color: "var(--accent)", tag: "PR" };
-  if (k.startsWith("issue")) return { color: "var(--accent-2)", tag: "ISSUE" };
-  if (k.startsWith("push")) return { color: "var(--sev-minor)", tag: "PUSH" };
-  return { color: "var(--text-3)", tag: "HOOK" };
+  if (k.startsWith("pull_request")) return { color: "var(--accent)", tag: "ops.tags.pr" };
+  if (k.startsWith("issue")) return { color: "var(--accent-2)", tag: "ops.tags.issue" };
+  if (k.startsWith("push")) return { color: "var(--sev-minor)", tag: "ops.tags.push" };
+  return { color: "var(--text-3)", tag: "ops.tags.hook" };
 }
 
+const APPROVAL_TEXT: Record<string, TKey> = {
+  approve: "ops.approval.approve",
+  request_changes: "ops.approval.request_changes",
+  comment: "ops.approval.comment",
+};
+
 // Human-readable right-hand description for a row.
-function describe(item: FeedItem): string {
+function describe(t: TFunction, item: FeedItem): string {
   switch (item.kind) {
     case "review.started":
-      return item.detail ?? "review started";
+      if (item.mode === "full") return t("toast.fullReview");
+      if (item.mode === "incremental") return t("toast.incrementalReview");
+      return item.mode ? t("ops.otherModeReview", { mode: item.mode }) : t("ops.reviewStarted");
     case "review.finished":
-      return "review finished";
+      return t("ops.reviewFinished");
     case "review.failed":
-      return item.detail ? `failed — ${item.detail}` : "review failed";
+      return item.detail ? t("ops.failedWith", { error: item.detail }) : t("ops.reviewFailed");
     case "review": {
       const bits: string[] = [];
       if (item.title) bits.push(item.title);
-      if (item.approval) bits.push(item.approval.replace(/_/g, " "));
-      if (typeof item.finding_count === "number") bits.push(`${item.finding_count} finding${item.finding_count === 1 ? "" : "s"}`);
-      if (typeof item.risk_score === "number") bits.push(`risk ${item.risk_score}`);
-      return bits.join(" · ") || "review";
+      if (item.approval) {
+        const key = APPROVAL_TEXT[item.approval];
+        bits.push(key ? t(key) : item.approval.replace(/_/g, " "));
+      }
+      if (typeof item.finding_count === "number") bits.push(t("chart.findings", { count: item.finding_count }));
+      if (typeof item.risk_score === "number") bits.push(t("ops.risk", { score: item.risk_score }));
+      return bits.join(" · ") || t("ops.review");
     }
     default:
       if (item.kind.startsWith("action.")) {
-        const who = item.actor ? `@${item.actor}` : "someone";
+        const who = item.actor ? `@${item.actor}` : t("common.someone");
         const verb = item.kind.slice("action.".length);
         return [`${who} · ${verb}`, item.result && item.result !== "ok" ? item.result : null, item.detail]
           .filter(Boolean)
@@ -178,9 +194,10 @@ function describe(item: FeedItem): string {
   }
 }
 
-const SEVERITIES = ["critical", "major", "minor", "nit"];
+const SEVERITIES = ["critical", "major", "minor", "nit"] as const;
 
 export function OpsConsolePage() {
+  const { t } = useTranslation();
   const [repo, setRepo] = useState("");
   const [kind, setKind] = useState("");
   const [severity, setSeverity] = useState("");
@@ -365,27 +382,27 @@ export function OpsConsolePage() {
     } catch (err) {
       // The click handler discards the promise (`void loadOlder()`), so surface
       // the failure here rather than letting it vanish into the event boundary.
-      setOlderError(err instanceof Error ? err.message : "Failed to load older activity.");
+      setOlderError(err instanceof Error ? err.message : t("ops.olderFailed"));
     } finally {
       setLoadingOlder(false);
     }
-  }, [loadingOlder, repo, kind, severity, cursor.before, cursor.hasMore]);
+  }, [loadingOlder, repo, kind, severity, cursor.before, cursor.hasMore, t]);
 
   const repoOptions = repos.data?.repos.map((r) => `${r.owner}/${r.repo}`) ?? [];
   const hasFilters = !!(repo || kind || severity);
 
   return (
     <div className="ops">
-      <Breadcrumbs crumbs={[{ label: "Ops Console" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.ops") }]} />
       <PageHeader
-        title="Ops Console"
-        subtitle="Live tail of every review, webhook, and command across all repos."
+        title={t("nav.ops")}
+        subtitle={t("ops.subtitle")}
         right={
           <div className="ops-headmeta">
             <RateSparkline buckets={spark} />
             <div className="ops-rate">
               <span className="n">{perMin}</span>
-              <span className="u">events/min</span>
+              <span className="u">{t("ops.perMinute")}</span>
             </div>
             <ConnIndicator status={status} />
           </div>
@@ -395,9 +412,9 @@ export function OpsConsolePage() {
       <Card bodyClass="tight">
         <div className="ops-filters">
           <label className="field">
-            Repo
+            {t("columns.repo")}
             <select value={repo} onChange={(e) => setRepo(e.target.value)}>
-              <option value="">All repos</option>
+              <option value="">{t("filters.allRepos")}</option>
               {repoOptions.map((r) => (
                 <option key={r} value={r}>
                   {r}
@@ -406,9 +423,9 @@ export function OpsConsolePage() {
             </select>
           </label>
           <label className="field">
-            Kind
+            {t("ops.kind")}
             <select value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="">All kinds</option>
+              <option value="">{t("ops.allKinds")}</option>
               {kindOptions.map((k) => (
                 <option key={k} value={k}>
                   {k}
@@ -417,12 +434,12 @@ export function OpsConsolePage() {
             </select>
           </label>
           <label className="field">
-            Severity
+            {t("columns.severity")}
             <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
-              <option value="">Any severity</option>
+              <option value="">{t("filters.anySeverity")}</option>
               {SEVERITIES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {t(`severity.${s}`)}
                 </option>
               ))}
             </select>
@@ -437,7 +454,7 @@ export function OpsConsolePage() {
                   setSeverity("");
                 }}
               >
-                Clear
+                {t("common.clear")}
               </button>
             ) : null}
           </div>
@@ -446,15 +463,13 @@ export function OpsConsolePage() {
 
       <Card
         bodyClass="flush"
-        title="Activity stream"
+        title={t("ops.stream")}
         right={
           <span className={`ops-tailstate ${paused ? "paused" : "live"}`}>
             {paused ? (
-              "paused — move away to resume"
+              t("ops.paused")
             ) : (
-              <>
-                tailing · <LiveCount value={visible.length} /> shown
-              </>
+              <Trans i18nKey="ops.tailing" components={{ count: <LiveCount value={visible.length} /> }} />
             )}
           </span>
         }
@@ -465,7 +480,7 @@ export function OpsConsolePage() {
             <div className="ops-older">
               {cursor.hasMore && cursor.before ? (
                 <button className="btn btn-link" onClick={() => void loadOlder()} disabled={loadingOlder}>
-                  {loadingOlder ? "Loading…" : olderError ? "↑ Retry" : "↑ Load older"}
+                  {loadingOlder ? t("common.loading") : olderError ? t("ops.retry") : t("ops.loadOlder")}
                 </button>
               ) : null}
               {olderError ? <span className="ops-older-err">{olderError}</span> : null}
@@ -483,7 +498,7 @@ export function OpsConsolePage() {
             }}
           >
             {backfill.isPending ? (
-              <SkeletonBlock label="Loading activity…">
+              <SkeletonBlock label={t("ops.loading")}>
                 {Array.from({ length: 8 }).map((_, i) => (
                   <div key={i} className="ops-row" style={{ alignItems: "center" }}>
                     <Skeleton width={48} height={10} />
@@ -499,8 +514,8 @@ export function OpsConsolePage() {
               <ErrorState error={backfill.error} />
             ) : visible.length === 0 ? (
               <EmptyState
-                title={hasFilters ? "Nothing matches these filters" : "No activity yet"}
-                hint={hasFilters ? "Clear the filters or load older history." : "Trigger a review or open a PR to see it stream in live."}
+                title={hasFilters ? t("ops.noMatches") : t("ops.empty")}
+                hint={hasFilters ? t("ops.noMatchesHint") : t("ops.emptyHint")}
               />
             ) : (
               visible.map((it) => <FeedRow key={it.key} item={it} onOpen={open} />)
@@ -513,6 +528,7 @@ export function OpsConsolePage() {
 }
 
 function FeedRow({ item, onOpen }: { item: FeedItem; onOpen: (i: FeedItem) => void }) {
+  const { t } = useTranslation();
   const { color, tag } = classify(item);
   const ref = item.owner && item.repo ? `${item.owner}/${item.repo}${item.number != null ? `#${item.number}` : ""}` : "";
   const clickable = !!(item.owner && item.repo);
@@ -522,7 +538,11 @@ function FeedRow({ item, onOpen }: { item: FeedItem; onOpen: (i: FeedItem) => vo
       onClick={clickable ? () => onOpen(item) : undefined}
       role={clickable ? "button" : undefined}
       tabIndex={clickable ? 0 : undefined}
-      aria-label={clickable ? `Open ${item.number != null ? "PR" : "repo"} ${ref}: ${item.kind} — ${describe(item)}` : undefined}
+      aria-label={
+        clickable
+          ? t(item.number != null ? "ops.openPr" : "ops.openRepo", { ref, kind: item.kind, description: describe(t, item) })
+          : undefined
+      }
       onKeyDown={
         clickable
           ? (e) => {
@@ -537,33 +557,34 @@ function FeedRow({ item, onOpen }: { item: FeedItem; onOpen: (i: FeedItem) => vo
       }
     >
       <span className="when" title={item.ts}>
-        {relativeTime(item.ts) || "now"}
+        {relativeTime(item.ts) || t("common.now")}
       </span>
       <span className="dot" style={{ background: color }} aria-hidden="true" />
       <span className="tag" style={{ color }}>
-        {tag}
+        {t(tag)}
       </span>
       <span className="kindlabel">{item.kind}</span>
-      <span className="msg">{describe(item)}</span>
+      <span className="msg">{describe(t, item)}</span>
       {ref ? <span className="ref mono">{ref}</span> : <span />}
     </div>
   );
 }
 
 function ConnIndicator({ status }: { status: "connecting" | "live" | "reconnecting" }) {
-  const label = status === "live" ? "LIVE" : status === "reconnecting" ? "RECONNECTING" : "CONNECTING";
+  const { t } = useTranslation();
   return (
-    <span className={`ops-conn ${status}`} title={`SSE stream ${status}`}>
+    <span className={`ops-conn ${status}`} title={t(`stream.title.${status}`)}>
       <span className="dot" />
-      {label}
+      {t(`stream.${status}`)}
     </span>
   );
 }
 
 function RateSparkline({ buckets }: { buckets: number[] }) {
+  const { t } = useTranslation();
   const max = Math.max(1, ...buckets);
   return (
-    <div className="ops-spark" aria-hidden="true" title={`${buckets.reduce((a, b) => a + b, 0)} events over the last ${buckets.length} min`}>
+    <div className="ops-spark" aria-hidden="true" title={t("ops.sparkTitle", { count: buckets.reduce((a, b) => a + b, 0), minutes: buckets.length })}>
       {buckets.map((b, i) => (
         <span key={i} className="bar" style={{ height: `${Math.max(6, (b / max) * 100).toFixed(0)}%`, opacity: b === 0 ? 0.25 : 1 }} />
       ))}

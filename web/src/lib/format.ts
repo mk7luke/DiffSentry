@@ -111,7 +111,7 @@ export function formatNumber(n: number): string {
 }
 
 /** `toFixed` with the active language's decimal separator. */
-function formatFixed(n: number, digits: number): string {
+export function formatFixed(n: number, digits: number): string {
   // toFixed rounds first: Intl rounds some halves the other way.
   return Number(n.toFixed(digits)).toLocaleString(currentLocale(), {
     minimumFractionDigits: digits,

@@ -10,15 +10,17 @@ import { EmptyState, QueryBoundary, Skeleton, SkeletonMetrics } from "../compone
 import { buildDaySeries, groupActivityByRepo, relativeTime, repoHealth } from "../lib/format";
 import { computeHealth } from "../lib/health";
 import type { RepoOverviewRow } from "../api/types";
+import { Trans, useTranslation } from "react-i18next";
+import type { TKey } from "../i18n";
 
 type SortKey = "last_review" | "critical_7d" | "findings_7d" | "prs_reviewed" | "repo";
 
-const SORTS: { key: SortKey; label: string }[] = [
-  { key: "last_review", label: "Last review" },
-  { key: "critical_7d", label: "Critical" },
-  { key: "findings_7d", label: "Findings" },
-  { key: "prs_reviewed", label: "PRs" },
-  { key: "repo", label: "Name" },
+const SORTS: { key: SortKey; labelKey: TKey }[] = [
+  { key: "last_review", labelKey: "overview.sort.lastReview" },
+  { key: "critical_7d", labelKey: "columns.critical" },
+  { key: "findings_7d", labelKey: "columns.findings" },
+  { key: "prs_reviewed", labelKey: "columns.prs" },
+  { key: "repo", labelKey: "overview.sort.name" },
 ];
 
 function sortRepos(rows: RepoOverviewRow[], key: SortKey): RepoOverviewRow[] {
@@ -33,17 +35,18 @@ function sortRepos(rows: RepoOverviewRow[], key: SortKey): RepoOverviewRow[] {
 }
 
 export function OverviewPage() {
+  const { t } = useTranslation();
   const query = useRepos();
   const [sort, setSort] = useState<SortKey>("last_review");
   const [showInactive, setShowInactive] = useState(false);
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Repos" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.repos") }]} />
       <OverviewHero />
       <QueryBoundary
         query={query}
-        loadingLabel="Loading repos…"
+        loadingLabel={t("overview.loading")}
         skeleton={
           <>
             <div className="grid hero" style={{ marginBottom: 20 }}>
@@ -116,49 +119,49 @@ export function OverviewPage() {
           return (
             <>
               <PageHeader
-                title="Overview"
-                subtitle={`${totals.active} active · ${totals.repos} installed · rolling 7-day stats`}
+                title={t("nav.overview")}
+                subtitle={t("overview.subtitle", { active: totals.active, installed: totals.repos })}
                 right={
                   <button className="btn btn-ghost" onClick={() => setShowInactive((v) => !v)}>
-                    {showInactive ? `Hide inactive (${inactiveCount})` : `Show inactive (${inactiveCount})`}
+                    {t(showInactive ? "overview.hideInactive" : "overview.showInactive", { total: inactiveCount })}
                   </button>
                 }
               />
 
               <div className="grid hero" style={{ marginBottom: 20 }}>
-                <Card title="Activity · last 14 days" subtitle={`${aggTotal} findings across all repos`} bodyClass="chart">
+                <Card title={t("overview.activity")} subtitle={t("overview.findingsAll", { count: aggTotal })} bodyClass="chart">
                   <StackedSeverityBar series={aggregate} hrefForSeverity={(s) => `/findings?severity=${s}`} />
                 </Card>
                 <div className="grid stack">
                   <Metric
-                    label="Critical · 7D"
+                    label={t("overview.critical7")}
                     value={totals.critical}
                     tone={totals.critical > 0 ? "danger" : undefined}
                     hero
                     foot={
                       totals.critical > 0 ? (
                         <Chip tone="danger" uppercase dot>
-                          needs attention
+                          {t("overview.needsAttention")}
                         </Chip>
                       ) : (
                         <Chip tone="good" uppercase dot>
-                          clean
+                          {t("overview.clean")}
                         </Chip>
                       )
                     }
                   />
                   <div className="grid three" style={{ gap: 10 }}>
-                    <Metric label="Active repos" value={totals.active} />
-                    <Metric label="PRs reviewed" value={totals.prs} />
-                    <Metric label="Findings · 7D" value={totals.findings} />
+                    <Metric label={t("overview.activeRepos")} value={totals.active} />
+                    <Metric label={t("overview.prsReviewed")} value={totals.prs} />
+                    <Metric label={t("overview.findings7")} value={totals.findings} />
                   </div>
                 </div>
               </div>
 
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "8px 2px 12px" }}>
-                <h2 style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", letterSpacing: "-0.005em" }}>Repositories</h2>
+                <h2 style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", letterSpacing: "-0.005em" }}>{t("overview.repositories")}</h2>
                 <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: "var(--text-3)" }}>
-                  <span style={{ marginRight: 4 }}>Sort:</span>
+                  <span style={{ marginRight: 4 }}>{t("overview.sortLabel")}</span>
                   {SORTS.map((s) => (
                     <button
                       key={s.key}
@@ -166,7 +169,7 @@ export function OverviewPage() {
                       style={{ color: s.key === sort ? "var(--text)" : "var(--text-3)" }}
                       onClick={() => setSort(s.key)}
                     >
-                      {s.label}
+                      {t(s.labelKey)}
                       {s.key === sort ? <span style={{ color: "var(--accent-bright)" }}> ↓</span> : null}
                     </button>
                   ))}
@@ -176,11 +179,11 @@ export function OverviewPage() {
               {visibleRows.length === 0 ? (
                 <Card>
                   <EmptyState
-                    title={data.repos.length === 0 ? "No repos recorded yet" : "No repos with reviewed PRs yet"}
+                    title={data.repos.length === 0 ? t("overview.noRepos") : t("overview.noReviewed")}
                     hint={
                       data.repos.length === 0
-                        ? "Open a PR in an installed repo to populate the database."
-                        : "Click “Show inactive” to see dormant installations."
+                        ? t("overview.noReposHint")
+                        : t("overview.noReviewedHint")
                     }
                   />
                 </Card>
@@ -211,19 +214,31 @@ export function OverviewPage() {
                           </div>
                           <div className="meta">
                             <span className="stat">
-                              <span className={`n${r.prs_reviewed === 0 ? " zero" : ""}`}>{r.prs_reviewed}</span> PRs reviewed
+                              <Trans
+                                i18nKey="overview.statPrs"
+                                count={r.prs_reviewed}
+                                components={{ n: <span className={`n${r.prs_reviewed === 0 ? " zero" : ""}`} /> }}
+                              />
                             </span>
                             <span className="stat">
-                              <span className={`n${r.findings_7d === 0 ? " zero" : ""}`}>{r.findings_7d}</span> findings · 7d
+                              <Trans
+                                i18nKey="overview.statFindings"
+                                count={r.findings_7d}
+                                components={{ n: <span className={`n${r.findings_7d === 0 ? " zero" : ""}`} /> }}
+                              />
                             </span>
                             <span className="stat">
-                              <span className={`n${r.critical_7d > 0 ? " crit" : " zero"}`}>{r.critical_7d}</span> critical · 7d
+                              <Trans
+                                i18nKey="overview.statCritical"
+                                count={r.critical_7d}
+                                components={{ n: <span className={`n${r.critical_7d > 0 ? " crit" : " zero"}`} /> }}
+                              />
                             </span>
                           </div>
                         </div>
                         <div className="right">
                           <GradeBadge health={grade} />
-                          <div className="when">{relativeTime(r.last_review) || "never"}</div>
+                          <div className="when">{relativeTime(r.last_review) || t("overview.never")}</div>
                         </div>
                         <MiniSparkbar series={series} />
                       </Link>

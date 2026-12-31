@@ -12,6 +12,9 @@ import { useToast } from "../realtime/toast";
 import { ApiError } from "../api/client";
 import { relativeTime } from "../lib/format";
 import type { FindingExplorerRow, PRFindingRow, TriageState } from "../api/types";
+import { Trans, useTranslation } from "react-i18next";
+import type { TKey } from "../i18n";
+import { valueLabel } from "../lib/labels";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Triage mode — a focused, keyboard-driven queue. One finding per large centred
@@ -33,11 +36,11 @@ const SEV_RANK: Record<string, number> = { critical: 4, major: 3, minor: 2, nit:
 
 type SortKey = "severity" | "newest" | "oldest" | "path";
 
-const SORTS: Array<{ value: SortKey; label: string }> = [
-  { value: "severity", label: "Severity (high → low)" },
-  { value: "newest", label: "Newest first" },
-  { value: "oldest", label: "Oldest first" },
-  { value: "path", label: "Repo / path" },
+const SORTS: Array<{ value: SortKey; labelKey: TKey }> = [
+  { value: "severity", labelKey: "triageMode.sort.severity" },
+  { value: "newest", labelKey: "triageMode.sort.newest" },
+  { value: "oldest", labelKey: "triageMode.sort.oldest" },
+  { value: "path", labelKey: "triageMode.sort.path" },
 ];
 
 function comparator(sort: SortKey): (a: FindingExplorerRow, b: FindingExplorerRow) => number {
@@ -58,6 +61,12 @@ function comparator(sort: SortKey): (a: FindingExplorerRow, b: FindingExplorerRo
   }
 }
 
+const MARKED: Record<TriageState, TKey> = {
+  accepted: "triage.markedAccepted",
+  dismissed: "triage.markedDismissed",
+  snoozed: "triage.markedSnoozed",
+};
+
 /** Local yyyy-mm-dd a week out, used to seed the snooze date. */
 function defaultSnoozeDate(): string {
   const d = new Date();
@@ -68,6 +77,7 @@ function defaultSnoozeDate(): string {
 }
 
 export function TriageModePage() {
+  const { t } = useTranslation();
   const [params] = useSearchParams();
   const [sort, setSort] = useState<SortKey>("severity");
 
@@ -91,42 +101,36 @@ export function TriageModePage() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Findings", to: "/findings" }, { label: "Triage mode" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.findings"), to: "/findings" }, { label: t("nav.triageMode") }]} />
       <PageHeader
-        title="Triage mode"
-        subtitle="One finding at a time — accept, dismiss, or snooze without leaving the keyboard."
+        title={t("nav.triageMode")}
+        subtitle={t("triageMode.subtitle")}
         right={
           <div className="triage-head-controls">
             <label className="field">
-              Order
+              {t("triageMode.order")}
               <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
                 {SORTS.map((s) => (
                   <option key={s.value} value={s.value}>
-                    {s.label}
+                    {t(s.labelKey)}
                   </option>
                 ))}
               </select>
             </label>
             <Link to={backTo} className="btn btn-ghost">
-              ← Back to list
+              {t("triageMode.back")}
             </Link>
           </div>
         }
       />
 
-      <QueryBoundary query={query} loadingLabel="Loading findings…">
+      <QueryBoundary query={query} loadingLabel={t("findings.loading")}>
         {(data) =>
           data.rows.length === 0 ? (
             <EmptyState
-              title="Nothing to triage"
+              title={t("triageMode.nothing")}
               hint={
-                <>
-                  No findings match the current filters.{" "}
-                  <Link className="link" to={backTo}>
-                    Adjust filters
-                  </Link>
-                  .
-                </>
+                <Trans i18nKey="triageMode.nothingHint" components={{ filters: <Link className="link" to={backTo} /> }} />
               }
             />
           ) : (
@@ -146,6 +150,7 @@ interface TriageDeckProps {
 }
 
 function TriageDeck({ rows, total, sort, backTo }: TriageDeckProps) {
+  const { t } = useTranslation();
   const { capabilities } = useAuth();
   const { push } = useToast();
   const triage = useTriageFinding();
@@ -181,7 +186,7 @@ function TriageDeck({ rows, total, sort, backTo }: TriageDeckProps) {
     (state: TriageState) => {
       if (!active || !canTriage) return;
       if (state === "snoozed" && !snoozeUntil) {
-        push({ tone: "danger", title: "Pick a snooze-until date first." });
+        push({ tone: "danger", title: t("triage.pickDate") });
         return;
       }
       const id = active.id;
@@ -201,8 +206,8 @@ function TriageDeck({ rows, total, sort, backTo }: TriageDeckProps) {
         .then((r) => {
           push({
             tone: "success",
-            title: `Marked ${state}`,
-            body: r.changed > 0 ? "Saved" : "Already up to date",
+            title: t(MARKED[state]),
+            body: r.changed > 0 ? t("triage.saved") : t("triage.upToDate"),
           });
         })
         .catch((err) => {
@@ -215,16 +220,16 @@ function TriageDeck({ rows, total, sort, backTo }: TriageDeckProps) {
           const message =
             err instanceof ApiError
               ? err.code === "forbidden"
-                ? "You don't have permission to triage."
+                ? t("triage.forbidden")
                 : err.message
-              : "Triage failed.";
-          push({ tone: "danger", title: "Triage failed", body: message });
+              : t("triage.failed");
+          push({ tone: "danger", title: t("triage.failedTitle"), body: message });
         })
         .finally(() => {
           inFlight.current.delete(id);
         });
     },
-    [active, canTriage, snoozeUntil, note, goNext, triage, push],
+    [active, canTriage, snoozeUntil, note, goNext, triage, push, t],
   );
 
   // Keyboard nav + triage. Mirrors <DiffViewer>: ignore while typing in a field
@@ -302,30 +307,30 @@ function TriageDeck({ rows, total, sort, backTo }: TriageDeckProps) {
   if (atEnd) {
     return (
       <section className="triage-done card" aria-live="polite">
-        <h2>End of queue</h2>
+        <h2>{t("triageMode.end")}</h2>
         <p className="muted">
-          You reached the end of {queue.length} finding{queue.length === 1 ? "" : "s"}.
+          {t("triageMode.reached", { count: queue.length })}
         </p>
         <dl className="triage-tally">
           <div>
-            <dt>Accepted</dt>
+            <dt>{t("triageMode.accepted")}</dt>
             <dd className="good">{tally.accepted}</dd>
           </div>
           <div>
-            <dt>Dismissed</dt>
+            <dt>{t("triageMode.dismissed")}</dt>
             <dd>{tally.dismissed}</dd>
           </div>
           <div>
-            <dt>Snoozed</dt>
+            <dt>{t("triageMode.snoozed")}</dt>
             <dd className="warn">{tally.snoozed}</dd>
           </div>
         </dl>
         <div className="triage-done-actions">
           <button type="button" className="btn btn-ghost" onClick={() => setIndex(0)}>
-            ↺ Review again
+            {t("triageMode.again")}
           </button>
           <Link to={backTo} className="btn btn-primary">
-            Back to findings
+            {t("triageMode.backToFindings")}
           </Link>
         </div>
       </section>
@@ -336,14 +341,18 @@ function TriageDeck({ rows, total, sort, backTo }: TriageDeckProps) {
     <div className="triage-stage">
       <div className="triage-bar">
         <p className="triage-progress" aria-live="polite" role="status">
-          {index + 1} <span className="muted">of</span> {queue.length}
-          {total > queue.length ? <span className="muted"> · first {queue.length} of {total}</span> : null}
+          <Trans
+            i18nKey="triageMode.progress"
+            values={{ index: index + 1, total: queue.length }}
+            components={{ muted: <span className="muted" /> }}
+          />
+          {total > queue.length ? <span className="muted"> {t("triageMode.firstOf", { shown: queue.length, total })}</span> : null}
         </p>
         <div className="triage-progress-track" aria-hidden="true">
           <span className="triage-progress-fill" style={{ width: `${((index + 1) / queue.length) * 100}%` }} />
         </div>
         {tally.total > 0 ? (
-          <p className="triage-session muted">{tally.total} triaged this session</p>
+          <p className="triage-session muted">{t("triageMode.session", { count: tally.total })}</p>
         ) : (
           <span />
         )}
@@ -354,53 +363,53 @@ function TriageDeck({ rows, total, sort, backTo }: TriageDeckProps) {
         finding={active!}
         overlay={decided.get(active!.id)}
         cardRef={cardRef}
-        position={`Finding ${index + 1} of ${queue.length}`}
+        index={index + 1}
+        total={queue.length}
       />
 
       {canTriage ? (
         <div className="triage-actions">
           <label className="field triage-note">
-            Note (optional)
+            {t("triage.note")}
             <input
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Why? (applies to your next decision)"
+              placeholder={t("triageMode.notePlaceholder")}
               maxLength={2000}
             />
           </label>
           <div className="triage-buttons">
             <button type="button" className="btn btn-primary triage-act" onClick={() => applyTriage("accepted")}>
-              Accept <kbd>A</kbd>
+              {t("triage.accept")} <kbd>A</kbd>
             </button>
             <button type="button" className="btn btn-danger triage-act" onClick={() => applyTriage("dismissed")}>
-              Dismiss <kbd>D</kbd>
+              {t("triage.dismiss")} <kbd>D</kbd>
             </button>
             <div className="triage-snooze">
               <button type="button" className="btn btn-ghost triage-act" onClick={() => applyTriage("snoozed")}>
-                Snooze <kbd>S</kbd>
+                {t("triage.snooze")} <kbd>S</kbd>
               </button>
               <input
                 type="date"
-                aria-label="Snooze until"
+                aria-label={t("triage.snoozeUntil")}
                 value={snoozeUntil}
                 onChange={(e) => setSnoozeUntil(e.target.value)}
               />
             </div>
             <button type="button" className="btn btn-ghost triage-act" onClick={goNext}>
-              Skip <kbd>→</kbd>
+              {t("triageMode.skip")} <kbd>→</kbd>
             </button>
           </div>
         </div>
       ) : (
         <div className="triage-readonly card tone-accent">
-          <p className="muted">You have read-only access — triage actions are disabled for your role.</p>
+          <p className="muted">{t("triageMode.readOnly")}</p>
         </div>
       )}
 
       <p className="triage-legend muted" aria-hidden="true">
-        <kbd>←</kbd>/<kbd>→</kbd> or <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>A</kbd> accept · <kbd>D</kbd> dismiss ·{" "}
-        <kbd>S</kbd> snooze · <kbd>Enter</kbd> accept
+        <Trans i18nKey="triageMode.legend" components={{ kbd: <kbd /> }} />
       </p>
     </div>
   );
@@ -413,13 +422,16 @@ function TriageCard({
   finding,
   overlay,
   cardRef,
-  position,
+  index,
+  total,
 }: {
   finding: FindingExplorerRow;
   overlay?: TriageState;
   cardRef: React.RefObject<HTMLElement | null>;
-  position: string;
+  index: number;
+  total: number;
 }) {
+  const { t } = useTranslation();
   const diffQuery = usePRDiff(finding.owner, finding.repo, finding.number);
   // The explorer row has no body; pull the full finding from the PR diff payload.
   const full: PRFindingRow | undefined = diffQuery.data?.findings.find((f) => f.id === finding.id);
@@ -429,7 +441,12 @@ function TriageCard({
       className="triage-card card"
       tabIndex={-1}
       ref={cardRef}
-      aria-label={`${position}: ${finding.title ?? "untitled"}, severity ${finding.severity ?? "unknown"}`}
+      aria-label={t("triageMode.card", {
+        index,
+        total,
+        title: finding.title ?? t("triageMode.cardUntitled"),
+        severity: finding.severity ? valueLabel(t, "severity", finding.severity) : t("triageMode.cardUnknown"),
+      })}
     >
       <header className="triage-card-head">
         <SeverityBadge severity={finding.severity} />
@@ -440,14 +457,14 @@ function TriageCard({
         >
           {finding.owner}/{finding.repo} #{finding.number}
         </Link>
-        {finding.source ? <span className="muted">· {finding.source}</span> : null}
+        {finding.source ? <span className="muted">· {valueLabel(t, "source", finding.source)}</span> : null}
         <span className="muted triage-card-when">{relativeTime(finding.created_at)}</span>
       </header>
 
-      <h2 className="triage-card-title">{finding.title ?? "(untitled finding)"}</h2>
+      <h2 className="triage-card-title">{finding.title ?? t("triageMode.untitledFinding")}</h2>
 
       {diffQuery.isPending ? (
-        <div className="triage-snippet-missing muted">Loading changed lines…</div>
+        <div className="triage-snippet-missing muted">{t("triageMode.loadingLines")}</div>
       ) : (
         <DiffSnippet
           diff={diffQuery.data?.diff ?? null}
@@ -461,7 +478,7 @@ function TriageCard({
         {full?.body ? (
           <Markdown source={full.body.slice(0, 12000)} />
         ) : diffQuery.isPending ? null : (
-          <p className="muted">No description was recorded for this finding.</p>
+          <p className="muted">{t("triageMode.noDescription")}</p>
         )}
       </div>
     </section>
