@@ -51,8 +51,8 @@ function escapeTableCell(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
 }
 
-function cohortRow(c: { label: string; files: string[]; summary: string }): string {
-  const files = c.files.map((f) => `\`${f}\``).join(", ");
+function cohortRow(c: { label: string; files: string[]; summary: string }, t: Translator): string {
+  const files = c.files.map((f) => `\`${f}\``).join(t("common.listSeparator"));
   const cell = `**${escapeTableCell(c.label)}** <br> ${files}`;
   return `|${cell}|${escapeTableCell(c.summary)}|`;
 }
@@ -81,7 +81,7 @@ function renderChangesTable(result: WalkthroughResult, t: Translator): string | 
       else groups.set(key, [c]);
     }
     const tables = Array.from(groups.entries()).map(([theme, members]) => {
-      const rows = members.map(cohortRow).join("\n");
+      const rows = members.map((c) => cohortRow(c, t)).join("\n");
       const table = `${t("walkthrough.cohortTableHeader")}\n${rows}`;
       return theme ? `**${theme}**\n\n${table}` : table;
     });
@@ -146,14 +146,14 @@ export function formatWalkthroughInner(
   }
 
   if (config.suggested_labels && result.suggestedLabels?.length) {
-    const labels = result.suggestedLabels.map((l) => `\`${l}\``).join(", ");
+    const labels = result.suggestedLabels.map((l) => `\`${l}\``).join(t("common.listSeparator"));
     sections.push(t("walkthrough.suggestedLabels", { labels }));
   }
 
   if (config.suggested_reviewers && result.suggestedReviewers?.length) {
     const reviewers = result.suggestedReviewers
       .map((r) => (r.startsWith("@") ? r : `@${r}`))
-      .join(", ");
+      .join(t("common.listSeparator"));
     sections.push(t("reviewers.suggested", { names: reviewers }));
   }
 

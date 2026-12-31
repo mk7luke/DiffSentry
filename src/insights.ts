@@ -70,11 +70,14 @@ export function assessRisk(opts: {
   if (highRiskFiles.length > 0) {
     add(Math.min(20, highRiskFiles.length * 7), (t) => ({
       label: t("risk.factors.highRiskPaths.label"),
-      detail: highRiskFiles.map((f) => `\`${f.filename}\``).join(", "),
+      detail: highRiskFiles.map((f) => `\`${f.filename}\``).join(t("common.listSeparator")),
     }));
   }
   const linesChanged = (t: Translator) =>
-    t("risk.factors.linesChanged", { lines: totalChangedLines, files: fileCount });
+    t("risk.factors.linesChanged", {
+      lines: t("risk.factors.lines", { count: totalChangedLines }),
+      files: t("risk.factors.files", { count: fileCount }),
+    });
   if (totalChangedLines >= 500) {
     add(Math.min(15, Math.round(totalChangedLines / 200)), (t) => ({
       label: t("risk.factors.largeChange.label"),
@@ -239,7 +242,11 @@ export function assessCoverage(files: FileChange[]): CoverageSignal {
     flag = productionAdditions > 30 ? "missing" : "warn";
     detailText = (t) => t("coverage.untested", { count: productionAdditions });
   } else if (productionAdditions > 0 && testAdditions > 0) {
-    detailText = (t) => t("coverage.ratio", { prod: productionAdditions, test: testAdditions });
+    detailText = (t) =>
+      t("coverage.ratio", {
+        prod: t("coverage.prodCount", { count: productionAdditions }),
+        test: t("coverage.testLines", { count: testAdditions }),
+      });
   } else if (productionAdditions === 0) {
     detailText = (t) => t("coverage.noProduction");
   }
@@ -653,7 +660,7 @@ export function renderSplitSuggestion(
   lines.push(t("split.intro"));
   lines.push("");
   for (const [i, c] of cohorts.entries()) {
-    lines.push(`${i + 1}. **${c.label}** — \`${c.files.join("`, `")}\``);
+    lines.push(`${i + 1}. **${c.label}** — \`${c.files.join(`\`${t("common.listSeparator")}\``)}\``);
   }
   lines.push("");
   lines.push(t("split.footer"));

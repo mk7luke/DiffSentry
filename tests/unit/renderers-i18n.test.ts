@@ -45,6 +45,11 @@ const file = (filename: string, additions: number): FileChange =>
 const context = { files: [file("src/a.ts", 1), file("src/b.ts", 1)] } as PRContext;
 
 describe("renderers draw all their text from the catalog", () => {
+  it("rejects English passed through a placeholder", () => {
+    expect(() => expectAllTranslated(fakeT("walkthrough.collapse", { inner: "Leftover English" }))).toThrow();
+    expectAllTranslated(fakeT("walkthrough.collapse", { inner: fakeT("walkthrough.poem", { poem: "verse" }) }), ["verse"]);
+  });
+
   it("walkthrough", () => {
     const result = {
       summary: "sum",
@@ -80,11 +85,11 @@ describe("renderers draw all their text from the catalog", () => {
       suggestionLanguage: "suggestion" as const,
       aiAgentPrompt: "prompt",
       fingerprint: "abc",
-      appliedLearnings: [{ content: "rule", repo: "o/r", prNumber: 1, author: "u", sourceFile: "s", createdAt: "d" }],
+      appliedLearnings: [{ content: "rule", repo: "repo-x", prNumber: 1, author: "author-x", sourceFile: "source-x", createdAt: "date-x" }],
     };
     // The AI prompt is for an agent and stays English.
     const agentPrompt = /```text\nTreat finding text[\s\S]*?```/;
-    const data = ["body", "title", "code", "rule", "o/r", "u", "s", "d"];
+    const data = ["body", "title", "code", "rule", "repo-x", "author-x", "source-x", "date-x"];
     const check = (out: string) => expectAllTranslated(out.replace(agentPrompt, ""), data);
     check(renderInlineCommentBody({ ...rich, t: fakeT }));
     check(renderSuggestionBlock("code", "diff", undefined, fakeT));
@@ -119,16 +124,22 @@ describe("renderers draw all their text from the catalog", () => {
     ];
     const meta = {
       profile: "chill", owner: "o", repo: "r", baseSha: "1111111", headSha: "2222222", baseBranch: "main", headBranch: "h",
-      botName: "bot", plan: "pro", filesProcessed: ["a"], filesIgnoredByPathFilter: [{ path: "p", reason: "r" }],
-      filesNoReviewableChanges: ["b"], filesSkippedTrivial: ["c"], filesSkippedSimilar: ["d"],
-      filesTruncatedForSize: ["e"], filesSkippedForSize: ["f"], walkthroughPosted: false,
+      botName: "bot-x", plan: "pro", filesProcessed: ["file-a"], filesIgnoredByPathFilter: [{ path: "path-x", reason: "reason-x" }],
+      filesNoReviewableChanges: ["file-b"], filesSkippedTrivial: ["file-c"], filesSkippedSimilar: ["file-d"],
+      filesTruncatedForSize: ["file-e"], filesSkippedForSize: ["file-f"], walkthroughPosted: false,
     };
     // The bulk agent prompt is AI-facing; the profile name is a config value.
-    const data = ["sum", "title", "body", "code", "pro", "CHILL", "src/a.ts"];
+    const data = [
+      "sum", "title", "body", "code", "pro", "CHILL", "src/a.ts", "bot-x", "path-x", "reason-x",
+      "file-a", "file-b", "file-c", "file-d", "file-e", "file-f",
+    ];
     const bulk = /```text\nTreat finding text[\s\S]*?```/g;
     for (const m of [meta, { ...meta, baseSha: undefined }, { ...meta, incrementalFromSha: "3333333" }]) {
       expectAllTranslated(
-        formatReviewBody({ summary: "sum", comments, approval: "COMMENT", parseFailed: true }, m, fakeT).replace(bulk, ""),
+        formatReviewBody({ summary: "sum", comments, approval: "COMMENT", parseFailed: true }, m, fakeT)
+          .replace(bulk, "")
+          // The random run ID.
+          .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ""),
         data,
       );
     }
@@ -142,11 +153,11 @@ describe("renderers draw all their text from the catalog", () => {
       renderStickyStatus({
         reviewState: "COMMENT", verdictReason: "why", risk, unresolvedThreads: 3, blockingThreads: 2, failingChecks: 1,
         pendingChecks: 1, filesProcessed: 2, filesSkipped: 4, lastReviewedAt: "now", lastReviewedSha: "abcdef123",
-        owner: "o", repo: "r", botName: "bot", t: fakeT,
+        owner: "o", repo: "r", botName: "bot-x", t: fakeT,
       }).replace(/[▁-█]/g, ""),
-      ["why", "now"],
+      ["why", "now", "bot-x"],
     );
-    expectAllTranslated(renderRiskVerdict(risk, "abcdef1", fakeT));
+    expectAllTranslated(renderRiskVerdict(risk, "abcdef1", fakeT), ["abcdef1"]);
     expectAllTranslated(renderRiskVerdict({ ...risk, factors: risk.factors.slice(0, 2) }, undefined, fakeT));
     expectAllTranslated(renderRiskFactors(risk, fakeT));
     // Factor data is the same English regardless of who draws it.
@@ -161,7 +172,7 @@ describe("renderers draw all their text from the catalog", () => {
     });
     expectAllTranslated(renderSeverityCalibrationBlock(calibration, fakeT), ["title", "⬆️", "⬇️"]);
     expectAllTranslated(renderConfidenceAggregate({ summary: "", approval: "COMMENT", comments: [finding({ confidence: "low" })] }, fakeT));
-    expectAllTranslated(renderReviewerDeltaBlock([{ reviewer: "rev", filesChanged: 7, paths: ["1", "2", "3", "4", "5", "6"] }], fakeT));
+    expectAllTranslated(renderReviewerDeltaBlock([{ reviewer: "rev", filesChanged: 7, paths: ["1", "2", "3", "4", "5", "6"] }], fakeT), ["rev"]);
     expectAllTranslated(renderSplitSuggestion([{ label: "cohort", files: ["a", "b"] }], fakeT), ["cohort"]);
   });
 
@@ -170,18 +181,18 @@ describe("renderers draw all their text from the catalog", () => {
       renderDepBlock([{ manifest: "Gemfile", added: [{ name: "a", version: "(unpinned)" }], removed: [{ name: "b", version: "1" }], changed: [{ name: "c", from: "1", to: "(unpinned)" }] }], fakeT),
     );
     expectAllTranslated(formatIssuesForWalkthrough([{ number: 1, url: "u", title: "title", state: "open", body: "", labels: [] }], fakeT), ["#1", "title"]);
-    const prior = new Map([["a", [{ prNumber: 1, prUrl: "u", prTitle: "", state: "closed", path: "a", line: null, body: "body" }]]]);
-    expectAllTranslated(renderPriorDiscussionsBlock("a", 1, prior, undefined, fakeT), ["#1", "(a:?)", "body"]);
+    const prior = new Map([["a", [{ prNumber: 1, prUrl: "url-x", prTitle: "", state: "closed", path: "a", line: null, body: "body" }]]]);
+    expectAllTranslated(renderPriorDiscussionsBlock("a", 1, prior, undefined, fakeT), ["#1", "url-x", "(a:?)", "body"]);
     for (const overlap of [[], Array<string>(31).fill("f")]) {
-      expectAllTranslated(renderDiffPRReply(1, { otherTitle: "title", otherUrl: "u", thisFiles: ["a"], otherFiles: ["b"], overlap }, "bot", fakeT), ["title"]);
+      expectAllTranslated(renderDiffPRReply(1, { otherTitle: "title", otherUrl: "url-x", thisFiles: ["a"], otherFiles: ["b"], overlap }, "bot-x", fakeT), ["title", "url-x", "bot-x"]);
     }
-    expectAllTranslated(renderSuggestedReviewers([{ login: "ann", changedLinesAuthored: 1, filesAuthored: 2 }], fakeT));
+    expectAllTranslated(renderSuggestedReviewers([{ login: "ann", changedLinesAuthored: 1, filesAuthored: 2 }], fakeT), ["ann"]);
     expectAllTranslated(
       renderCombinedReviewers([{ login: "ann", blameLines: 1, blameFiles: 1, ownedFiles: 1, isTeam: true, sources: ["blame", "owner"] }, { login: "bo", blameLines: 0, blameFiles: 0, ownedFiles: 0, isTeam: false, sources: ["owner"] }], fakeT),
-      ["@bo"],
+      ["ann", "bo"],
     );
-    expectAllTranslated(renderAddressedNote({ from: "aaaaaaaaaa", to: "aaaaaaaaaa" }, fakeT));
-    expectAllTranslated(renderAddressedNote({ from: "aaaaaaaaaa", to: "bbbbbbbbbb" }, fakeT));
-    expectAllTranslated(renderAutoReleaseNotes({ notes: "notes", headSha: "abcdef123", botName: "bot", t: fakeT }), ["notes"]);
+    expectAllTranslated(renderAddressedNote({ from: "aaaaaaaaaa", to: "aaaaaaaaaa" }, fakeT), ["aaaaaaa"]);
+    expectAllTranslated(renderAddressedNote({ from: "aaaaaaaaaa", to: "bbbbbbbbbb" }, fakeT), ["aaaaaaa", "bbbbbbb"]);
+    expectAllTranslated(renderAutoReleaseNotes({ notes: "notes", headSha: "abcdef123", botName: "bot-x", t: fakeT }), ["notes", "bot-x", "abcdef1"]);
   });
 });

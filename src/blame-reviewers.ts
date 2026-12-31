@@ -155,7 +155,11 @@ export function renderSuggestedReviewers(reviewers: ReviewerCandidate[], t: Tran
   if (reviewers.length === 0) return "";
   const names = reviewers
     .map((r) =>
-      t("reviewers.touchedAcross", { login: r.login, lines: r.changedLinesAuthored, files: r.filesAuthored }),
+      t("reviewers.touchedAcross", {
+        login: r.login,
+        lines: t("reviewers.touched", { count: r.changedLinesAuthored }),
+        files: t("reviewers.files", { count: r.filesAuthored }),
+      }),
     )
     .join(t("common.listSeparator"));
   return t("reviewers.suggested", { names });

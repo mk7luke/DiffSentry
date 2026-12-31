@@ -5,7 +5,7 @@ import type { Translator } from "../../../src/i18n.js";
 
 const wrap = (node: object): object =>
   Object.fromEntries(
-    Object.entries(node).map(([k, v]) => [k, typeof v === "string" ? `⟦${v}⟧` : wrap(v)]),
+    Object.entries(node).map(([k, v]) => [k, typeof v === "string" ? `⟦${v.replace(/\{\{[^}]+\}\}/g, "⟧$&⟦")}⟧` : wrap(v)]),
   );
 
 const i18n = createInstance();
@@ -16,19 +16,14 @@ void i18n.init({
   interpolation: { escapeValue: false },
 });
 
-/** English with every catalog string wrapped in ⟦…⟧, placeholders still filled. */
+/** English with catalog text wrapped in ⟦…⟧ and placeholder values left outside, so they get checked too. */
 export const fakeT: Translator = i18n.getFixedT("en");
 
 /** No letters outside ⟦…⟧ except hidden markers, HTML, code spans, link targets and `allowed`. */
 export function expectAllTranslated(output: string, allowed: string[] = []): void {
   expect(output).toContain("⟦");
-  let rest = output;
-  // Innermost first: a translated value can sit inside a translated sentence.
-  for (let prev = ""; prev !== rest; ) {
-    prev = rest;
-    rest = rest.replace(/⟦[^⟦⟧]*⟧/g, " ");
-  }
-  rest = rest
+  const rest0 = output.replace(/⟦[^⟦⟧]*⟧/g, " ");
+  let rest = rest0
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<\/?[a-z][^<>]*>/gi, " ")
     .replace(/```\w*/g, " ")

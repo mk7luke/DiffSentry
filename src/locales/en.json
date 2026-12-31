@@ -48,11 +48,13 @@
   "reviewers": {
     "suggested": "**Suggested reviewers:** {{names}}",
     "team": "@{{login}} (team)",
-    "touchedAcross": "@{{login}} ({{lines}} touched line(s) across {{files}} file(s))",
+    "touchedAcross": "@{{login}} ({{lines}} across {{files}})",
     "touched_one": "{{count}} touched line(s)",
     "touched_other": "{{count}} touched line(s)",
     "owns_one": "owns {{count}} file(s)",
-    "owns_other": "owns {{count}} file(s)"
+    "owns_other": "owns {{count}} file(s)",
+    "files_one": "{{count}} file(s)",
+    "files_other": "{{count}} file(s)"
   },
   "comment": {
     "type": {
@@ -231,7 +233,7 @@
       "moderateChange": {
         "label": "Moderate change"
       },
-      "linesChanged": "{{lines}} lines changed across {{files}} files",
+      "linesChanged": "{{lines}} changed across {{files}}",
       "effort": {
         "label": "High review effort",
         "detail": "Effort estimate {{estimate}}/5"
@@ -239,7 +241,11 @@
       "noTests": {
         "label": "No new tests",
         "detail": "Production code added/changed without accompanying tests"
-      }
+      },
+      "lines_one": "{{count}} lines",
+      "lines_other": "{{count}} lines",
+      "files_one": "{{count}} files",
+      "files_other": "{{count}} files"
     },
     "verdict": "**Merge Risk:** _{{badge}}_ · {{score}}/100",
     "verdictUpTo": "**Merge Risk:** _{{badge}}_ · {{score}}/100 · up to `{{sha}}`",
@@ -256,9 +262,13 @@
     "heading": "**Test coverage signal**",
     "untested_one": "{{count}} line(s) of production code added with no test changes.",
     "untested_other": "{{count}} line(s) of production code added with no test changes.",
-    "ratio": "{{prod}} prod / {{test}} test lines added.",
+    "ratio": "{{prod}} / {{test}} added.",
     "noProduction": "No production code changes.",
-    "tableHeader": "| Source files changed | Test files changed | Source lines + | Test lines + |\n|---|---|---|---|"
+    "tableHeader": "| Source files changed | Test files changed | Source lines + | Test lines + |\n|---|---|---|---|",
+    "prodCount_one": "{{count}} prod",
+    "prodCount_other": "{{count}} prod",
+    "testLines_one": "{{count}} test lines",
+    "testLines_other": "{{count}} test lines"
   },
   "calibration": {
     "heading": "**⚖️ Severity calibration**",
