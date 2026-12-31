@@ -84,13 +84,19 @@ describe("renderers draw all their text from the catalog", () => {
       poem: "verse",
     };
     const config = { sequence_diagrams: true, estimate_effort: true, suggested_labels: true, suggested_reviewers: true, poem: true };
-    const data = ["sum", "modified", "desc", "diagram", "@bob", "verse"];
+    const data = ["sum", "desc", "diagram", "@bob", "verse"];
     expectAllTranslated(formatWalkthrough(result, config, fakeT), data);
     expectAllTranslated(
       formatWalkthrough({ summary: "sum", fileDescriptions: [], cohorts: [{ label: "cohort", files: ["a"], summary: "desc", theme: "theme" }] }, {}, fakeT),
       ["sum", "cohort", "desc", "theme"],
     );
     expectAllTranslated(formatPRSummary(result, fakeT), ["sum", "desc"]);
+    const row = (status: string) =>
+      formatWalkthrough({ summary: "sum", fileDescriptions: [{ filename: "a.ts", status, changeDescription: "desc" }] }, {}, fakeT);
+    for (const status of ["added", "removed", "modified", "renamed", "copied", "changed", "unchanged"]) {
+      expect(row(status)).toContain(`| ⟦${status}⟧ |`);
+    }
+    expect(row("odd")).toContain("| odd |");
     expectAllTranslated(parseWalkthroughResponse("{}", fakeT).summary);
   });
 

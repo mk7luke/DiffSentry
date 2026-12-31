@@ -7,7 +7,7 @@ import {
   renderFingerprintMarker,
   DIFFSENTRY_COMMENT_FOOTER,
 } from "../thread-severity.js";
-import { en, type Translator } from "../i18n.js";
+import { en, LANGUAGE_LEARNING_ID, type Translator } from "../i18n.js";
 
 const VALID_CONFIDENCE: Confidence[] = ["high", "medium", "low"];
 
@@ -626,7 +626,9 @@ export function resolveAppliedLearnings(raw: unknown, learnings: Learning[] | un
     if (entry < 1 || entry > learnings.length) continue;
     if (seen.has(entry)) continue;
     seen.add(entry);
-    out.push(learnings[entry - 1]);
+    const learning = learnings[entry - 1];
+    // Numbered like the rest, but it is our own prompt text, not something the repo taught.
+    if (learning.id !== LANGUAGE_LEARNING_ID) out.push(learning);
   }
   return out;
 }

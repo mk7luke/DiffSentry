@@ -23,6 +23,15 @@
     "changedFiles_other": "Changed files ({{count}})",
     "cohortTableHeader": "|Layer / File(s)|Summary|\n|---|---|",
     "fileTableHeader": "| File | Status | Summary |\n|------|--------|---------|",
+    "fileStatus": {
+      "added": "added",
+      "removed": "removed",
+      "modified": "modified",
+      "renamed": "renamed",
+      "copied": "copied",
+      "changed": "changed",
+      "unchanged": "unchanged"
+    },
     "sequenceDiagrams": "### Sequence Diagram(s)",
     "changeType": "**Change:** {{type}}",
     "changeTypes": {

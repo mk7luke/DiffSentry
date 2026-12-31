@@ -47,6 +47,9 @@ export function translatorFor(language: unknown): Translator {
   return i18n.getFixedT(resolveLocale(language));
 }
 
+/** The review prompt carries the instruction as a learning with this id. */
+export const LANGUAGE_LEARNING_ID = "__lang__";
+
 export function languageInstruction(language: unknown): string {
   if (typeof language !== "string") return "";
   const name = language.trim().replace(/\s+/g, " ");

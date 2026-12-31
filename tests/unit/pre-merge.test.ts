@@ -29,6 +29,8 @@ describe("parseCheckResponse", () => {
 
   it("treats an unreadable answer as inconclusive, not a silent pass", () => {
     expect(parseCheckResponse("sure, looks fine").outcome).toBe("inconclusive");
+    // A model told to write in Spanish may translate the outcome word too.
+    expect(parseCheckResponse('{"outcome":"aprobado","message":"ok"}').outcome).toBe("inconclusive");
   });
 });
 

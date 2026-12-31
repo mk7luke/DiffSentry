@@ -5,7 +5,7 @@ import { FailoverProvider } from "./ai/failover.js";
 import { isAiTimeoutError } from "./ai/timeout.js";
 import { EMPTY_THREAD_SUMMARY, GitHubClient, REVIEW_STATUS_CONTEXT, type ReviewThreadSummary } from "./github.js";
 import { assessShipSignals, renderShipCheck, resolveDisplayVerdict, resolveReviewStatus, type CommitStatusLike, type ThreadGate } from "./ship-check.js";
-import { en, translatorFor, type Translator } from "./i18n.js";
+import { en, LANGUAGE_LEARNING_ID, languageInstruction, translatorFor, type Translator } from "./i18n.js";
 import { loadRepoConfig, mergeWithDefaults, shouldReviewPR, isPathIncluded } from "./repo-config.js";
 import { WALKTHROUGH_MARKER, formatWalkthrough, formatWalkthroughInner, wrapWalkthroughCollapse, formatPRSummary } from "./walkthrough.js";
 import { parseCommand, formatHelpMessage, formatConfigMessage, formatUnknownCommandMessage } from "./commands.js";
@@ -45,7 +45,6 @@ import { recordRepo, recordPR, recordReview, recordFindings, recordPatternHits, 
 import { applyReactionFeedback } from "./feedback.js";
 import { runSafetyScanners } from "./safety-scanner.js";
 import { findingSource } from "./finding-source.js";
-import { languageInstruction } from "./i18n.js";
 import { runPatternChecks } from "./pattern-checks.js";
 import { runStaticAnalysis, resolveCheckoutDir, dedupeStaticFindings } from "./static-analysis.js";
 import { scanDependencyChanges, renderDepBlock } from "./dep-scanner.js";
@@ -1617,7 +1616,7 @@ export class Reviewer {
       const instruction = languageInstruction(repoConfig.language);
       if (instruction) {
         knowledgeLearnings.unshift({
-          id: "__lang__",
+          id: LANGUAGE_LEARNING_ID,
           repo: repoFullName,
           content: instruction,
           createdAt: "",
@@ -1821,7 +1820,7 @@ export class Reviewer {
             repoConfig.reviews.pre_merge_checks,
             async (name, instruction) =>
               parseCheckResponse(
-                await this.ai.chat(checksContext, buildCheckPrompt(name, instruction, unavailableFiles)),
+                await this.ai.chat(checksContext, buildCheckPrompt(name, instruction, unavailableFiles), repoConfig),
               ),
           );
           if (checkResults.length > 0) {

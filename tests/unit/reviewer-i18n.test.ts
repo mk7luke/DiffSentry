@@ -163,6 +163,44 @@ describe("a review in a repo with a language", () => {
   });
 });
 
+describe("model calls that follow the repo's language", () => {
+  function recordChat(opts: Options = {}, config = "") {
+    const chats: { message: string; language: unknown }[] = [];
+    const chat = async (_c: unknown, message: string, repoConfig?: { language?: unknown }) => {
+      chats.push({ message, language: repoConfig?.language });
+      return "answer-x";
+    };
+    return { chats, ...setup({ ...opts, ai: { chat } }, config) };
+  }
+
+  it("custom checks and drift detection", async () => {
+    const h = recordChat(
+      {
+        octokit: {
+          "pulls.get": () => ({
+            title: "pr-title-x", body: "A description long enough to be compared with the diff.", labels: [],
+            user: { login: "user-x", type: "User" }, base: { ref: "main", sha: "2", repo: { default_branch: "main" } },
+            head: { ref: "feat/x", sha: "3333333333" },
+          }),
+        },
+      },
+      "reviews:\n  pre_merge_checks:\n    custom_checks:\n      - name: check-x\n        mode: warning\n        instructions: look\n",
+    );
+    await h.review();
+    const languageOf = (start: string) => h.chats.filter((c) => c.message.startsWith(start)).map((c) => c.language);
+    expect(languageOf('Pre-merge check "check-x"')).toEqual(["xx"]);
+    expect(languageOf("Compare the PR description")).toEqual(["xx"]);
+  });
+
+  it("automatic release notes, prompt and fixed text", async () => {
+    const h = recordChat({}, "release_notes:\n  auto: true\n");
+    await h.reviewer.reconsiderAutoReleaseNotes(1, "o", "xx", 1);
+    expect(h.chats.map((c) => c.language)).toEqual(["xx"]);
+    expect(h.posts).toHaveLength(1);
+    expectTranslated(h.posts, ["3333333"]);
+  });
+});
+
 describe("commands in a repo with a language", () => {
   const commands = [
     "help", "pause", "resume", "resolve", "summary", "configuration", "learn", "learn note-x", "bench", "changelog",

@@ -57,6 +57,14 @@ function cohortRow(c: { label: string; files: string[]; summary: string }, t: Tr
   return `|${cell}|${escapeTableCell(c.summary)}|`;
 }
 
+const FILE_STATUSES = ["added", "removed", "modified", "renamed", "copied", "changed", "unchanged"] as const;
+
+// The model reports the status, so it can be a word we don't know.
+function drawnStatus(status: string, t: Translator): string {
+  const known = FILE_STATUSES.find((s) => s === status);
+  return known ? t(`walkthrough.fileStatus.${known}`) : status;
+}
+
 /**
  * The changes table(s), grouped by theme.
  *
@@ -91,7 +99,7 @@ function renderChangesTable(result: WalkthroughResult, t: Translator): string | 
   if (result.fileDescriptions.length > 0) {
     const header = t("walkthrough.fileTableHeader");
     const rows = result.fileDescriptions.map(
-      (f) => `| \`${f.filename}\` | ${f.status} | ${f.changeDescription} |`,
+      (f) => `| \`${f.filename}\` | ${drawnStatus(f.status, t)} | ${f.changeDescription} |`,
     );
     const table = `${header}\n${rows.join("\n")}`;
     if (result.fileDescriptions.length > 10) {
