@@ -19,10 +19,12 @@
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-query-persist-client": "^5.108.9",
     "dompurify": "^3.5.2",
+    "i18next": "^27.2.17",
     "js-yaml": "^4.3.3",
     "marked": "^18.4.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.5",
     "react-router": "^8.5.5"
   },
   "devDependencies": {

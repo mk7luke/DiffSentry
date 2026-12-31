@@ -1,4 +1,6 @@
 import { useEffect, useState, type ComponentType, type CSSProperties, type SVGProps } from "react";
+import { useTranslation } from "react-i18next";
+import { availableLocales, getLangPref, setLangPref, type TKey } from "../i18n";
 import { useTheme } from "../theme/useTheme";
 import { accentVars, canonicalHex, DEFAULT_ACCENT, DEFAULT_INSTANCE_NAME } from "../theme/theme";
 import { useBranding, useSetBranding } from "../api/hooks";
@@ -10,13 +12,13 @@ import type { Density, ThemePref } from "../theme/theme";
 import { MonitorIcon, MoonIcon, SunIcon } from "./icons";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Appearance controls — theme + density (per-browser, localStorage) and the
-// admin-only instance branding (name + accent, persisted server-side).
+// Appearance controls — theme, density + language (per-browser, localStorage) and
+// the admin-only instance branding (name + accent, persisted server-side).
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface SegOption<T extends string> {
   value: T;
-  label: string;
+  labelKey: TKey;
   Icon?: ComponentType<SVGProps<SVGSVGElement>>;
 }
 
@@ -31,6 +33,7 @@ function Segmented<T extends string>({
   onChange: (v: T) => void;
   ariaLabel: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="segmented" role="group" aria-label={ariaLabel}>
       {options.map((opt) => (
@@ -42,7 +45,7 @@ function Segmented<T extends string>({
           onClick={() => onChange(opt.value)}
         >
           {opt.Icon ? <opt.Icon /> : null}
-          {opt.label}
+          {t(opt.labelKey)}
         </button>
       ))}
     </div>
@@ -50,34 +53,78 @@ function Segmented<T extends string>({
 }
 
 const THEME_OPTIONS: SegOption<ThemePref>[] = [
-  { value: "dark", label: "Dark", Icon: MoonIcon },
-  { value: "light", label: "Light", Icon: SunIcon },
-  { value: "system", label: "System", Icon: MonitorIcon },
+  { value: "dark", labelKey: "appearance.dark", Icon: MoonIcon },
+  { value: "light", labelKey: "appearance.light", Icon: SunIcon },
+  { value: "system", labelKey: "appearance.system", Icon: MonitorIcon },
 ];
 
 const DENSITY_OPTIONS: SegOption<Density>[] = [
-  { value: "comfortable", label: "Comfortable" },
-  { value: "compact", label: "Compact" },
+  { value: "comfortable", labelKey: "appearance.comfortable" },
+  { value: "compact", labelKey: "appearance.compact" },
 ];
 
-/** The per-user theme + density picker (Settings → Appearance). */
+/** Each language's name in that language, or the tag if the browser has no name for it. */
+function languageName(tag: string): string {
+  return new Intl.DisplayNames([tag], { type: "language" }).of(tag) ?? tag;
+}
+
+function LanguageSelect() {
+  const { t } = useTranslation();
+  const { push } = useToast();
+  const [pref, setPref] = useState(getLangPref);
+
+  async function onChange(next: string) {
+    try {
+      await setLangPref(next);
+    } catch {
+      push({ tone: "danger", title: t("appearance.languageFailed"), body: t("appearance.languageFailedBody") });
+    }
+    setPref(getLangPref());
+  }
+
+  return (
+    <select
+      aria-label={t("appearance.language")}
+      value={pref}
+      onChange={(e) => void onChange(e.target.value)}
+      style={{ width: 160 }}
+    >
+      <option value="system">{t("appearance.system")}</option>
+      {availableLocales.map((tag) => (
+        <option key={tag} value={tag} lang={tag}>
+          {languageName(tag)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** The per-user theme, density + language picker (Settings → Appearance). */
 export function ThemeControls() {
+  const { t } = useTranslation();
   const { theme, density, setTheme, setDensity } = useTheme();
   return (
     <>
       <div className="appearance-row">
         <div className="label">
-          <span className="name">Theme</span>
-          <span className="hint">Dark, light, or follow your operating system.</span>
+          <span className="name">{t("appearance.theme")}</span>
+          <span className="hint">{t("appearance.themeHint")}</span>
         </div>
-        <Segmented value={theme} options={THEME_OPTIONS} onChange={setTheme} ariaLabel="Theme" />
+        <Segmented value={theme} options={THEME_OPTIONS} onChange={setTheme} ariaLabel={t("appearance.theme")} />
       </div>
       <div className="appearance-row">
         <div className="label">
-          <span className="name">Density</span>
-          <span className="hint">Compact tightens spacing to fit more on screen.</span>
+          <span className="name">{t("appearance.density")}</span>
+          <span className="hint">{t("appearance.densityHint")}</span>
         </div>
-        <Segmented value={density} options={DENSITY_OPTIONS} onChange={setDensity} ariaLabel="Density" />
+        <Segmented value={density} options={DENSITY_OPTIONS} onChange={setDensity} ariaLabel={t("appearance.density")} />
+      </div>
+      <div className="appearance-row">
+        <div className="label">
+          <span className="name">{t("appearance.language")}</span>
+          <span className="hint">{t("appearance.languageHint")}</span>
+        </div>
+        <LanguageSelect />
       </div>
     </>
   );
@@ -86,14 +133,15 @@ export function ThemeControls() {
 /** Sidebar icon button that flips dark ⇄ light. */
 export function SidebarThemeToggle() {
   const { resolvedTheme, toggleTheme } = useTheme();
-  const next = resolvedTheme === "dark" ? "light" : "dark";
+  const { t } = useTranslation();
+  const label = t(resolvedTheme === "dark" ? "appearance.switchToLight" : "appearance.switchToDark");
   return (
     <button
       type="button"
       className="theme-toggle"
       onClick={toggleTheme}
-      title={`Switch to ${next} theme`}
-      aria-label={`Switch to ${next} theme`}
+      title={label}
+      aria-label={label}
     >
       {resolvedTheme === "dark" ? <SunIcon /> : <MoonIcon />}
     </button>
@@ -102,6 +150,7 @@ export function SidebarThemeToggle() {
 
 /** Admin-only branding editor: instance name + accent color. */
 export function BrandingForm() {
+  const { t } = useTranslation();
   const { capabilities } = useAuth();
   const query = useBranding();
   const live = useInstanceBranding();
@@ -145,10 +194,10 @@ export function BrandingForm() {
         const message =
           err instanceof ApiError
             ? err.code === "forbidden"
-              ? "You don't have permission to change branding."
+              ? t("branding.forbidden")
               : err.message
-            : "Failed to save branding.";
-        push({ tone: "danger", title: "Branding not saved", body: message });
+            : t("branding.saveFailed");
+        push({ tone: "danger", title: t("branding.notSaved"), body: message });
       },
     });
   }
@@ -156,21 +205,21 @@ export function BrandingForm() {
   function onSave() {
     const trimmed = name.trim();
     if (!trimmed) {
-      push({ tone: "danger", title: "Instance name required", body: "Enter a name or use Reset to defaults." });
+      push({ tone: "danger", title: t("branding.nameRequired"), body: t("branding.nameRequiredBody") });
       return;
     }
     // Send the canonical #rrggbb form so the server's (#-required) validation
     // accepts hashless / 3-digit input the user may have typed.
     const canonical = canonicalHex(accent);
     if (!canonical) {
-      push({ tone: "danger", title: "Invalid accent color", body: "Use a hex color like #5a8dff." });
+      push({ tone: "danger", title: t("branding.invalidAccent"), body: t("branding.invalidAccentBody") });
       return;
     }
-    update({ instanceName: trimmed, accentColor: canonical }, "Branding saved");
+    update({ instanceName: trimmed, accentColor: canonical }, t("branding.saved"));
   }
 
   function onReset() {
-    update({ instanceName: null, accentColor: null }, "Branding reset to defaults");
+    update({ instanceName: null, accentColor: null }, t("branding.resetDone"));
   }
 
   const pending = setBranding.isPending;
@@ -179,7 +228,7 @@ export function BrandingForm() {
     <div className="branding-form">
       <div className="row">
         <label className="field grow">
-          Instance name
+          {t("branding.instanceName")}
           <input
             type="text"
             value={name}
@@ -192,11 +241,11 @@ export function BrandingForm() {
           />
         </label>
         <label className="field">
-          Accent color
+          {t("branding.accentColor")}
           <span className="color-field">
             <input
               type="color"
-              aria-label="Accent color picker"
+              aria-label={t("branding.accentPicker")}
               value={previewAccent}
               onChange={(e) => {
                 setAccent(e.target.value);
@@ -205,7 +254,7 @@ export function BrandingForm() {
             />
             <input
               type="text"
-              aria-label="Accent color hex"
+              aria-label={t("branding.accentHex")}
               value={accent}
               spellCheck={false}
               placeholder={DEFAULT_ACCENT}
@@ -225,21 +274,20 @@ export function BrandingForm() {
         <span style={{ flex: 1 }} />
         <button type="button" className="btn btn-primary" onClick={onSave} disabled={pending} aria-busy={pending}>
           {pending ? <span className="spinner btn-spinner" /> : null}
-          Save branding
+          {t("branding.save")}
         </button>
         <button
           type="button"
           className="btn btn-ghost"
           onClick={onReset}
           disabled={pending}
-          title="Clear the saved branding and revert to the instance default"
+          title={t("branding.resetTitle")}
         >
-          Reset to defaults
+          {t("branding.reset")}
         </button>
       </div>
       <p className="muted" style={{ fontSize: 11.5 }}>
-        Branding is instance-wide and applies to everyone. The accent recolors the whole UI; per-user theme and
-        density above are stored only in this browser.
+        {t("branding.note")}
       </p>
     </div>
   );

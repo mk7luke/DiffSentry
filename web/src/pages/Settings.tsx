@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { useHealth } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
@@ -8,40 +9,41 @@ import { RoleBadge } from "../components/badges";
 import { BrandingForm, ThemeControls } from "../components/appearance";
 import { EmptyState, QueryBoundary } from "../components/states";
 import type { Capabilities } from "../api/types";
-import { formatBytes, relativeTime } from "../lib/format";
+import { formatBytes, formatNumber, relativeTime } from "../lib/format";
 
-const CAPABILITY_LABELS: { key: keyof Capabilities; label: string }[] = [
-  { key: "viewDashboard", label: "View dashboard" },
-  { key: "triageFindings", label: "Triage findings" },
-  { key: "triggerReview", label: "Trigger reviews" },
-  { key: "manageLearnings", label: "Manage learnings" },
-  { key: "manageConfig", label: "Manage config" },
-  { key: "manageRoles", label: "Manage roles" },
-  { key: "viewAudit", label: "View audit log" },
-  { key: "manageTokens", label: "Manage API tokens" },
-];
+const CAPABILITIES = [
+  "viewDashboard",
+  "triageFindings",
+  "triggerReview",
+  "manageLearnings",
+  "manageConfig",
+  "manageRoles",
+  "viewAudit",
+  "manageTokens",
+] as const satisfies readonly (keyof Capabilities)[];
 
 export function SettingsPage() {
+  const { t } = useTranslation();
   const query = useHealth();
   const auth = useAuth();
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Settings" }]} />
+      <Breadcrumbs crumbs={[{ label: t("settings.crumb") }]} />
       <PageHeader
-        title="Settings & health"
-        subtitle="Appearance, operator controls, persistence stats, recent warnings, and the signed-in session."
+        title={t("settings.title")}
+        subtitle={t("settings.subtitle")}
         right={
           <Link to="/settings/diagnostics" className="btn btn-ghost btn-sm">
-            Diagnostics & setup →
+            {t("settings.diagnosticsLink")}
           </Link>
         }
       />
       <div className="grid two" style={{ marginBottom: 16 }}>
-        <Card title="Appearance" subtitle="theme · density">
+        <Card title={t("settings.appearance")} subtitle={t("settings.appearanceSubtitle")}>
           <ThemeControls />
         </Card>
         {auth.capabilities.manageConfig ? (
-          <Card title="Branding" subtitle="admin · instance-wide">
+          <Card title={t("settings.branding")} subtitle={t("settings.brandingSubtitle")}>
             <BrandingForm />
           </Card>
         ) : null}
@@ -56,79 +58,77 @@ export function SettingsPage() {
         </div>
       ) : null}
 
-      <QueryBoundary query={query} loadingLabel="Loading health…">
+      <QueryBoundary query={query} loadingLabel={t("settings.loadingHealth")}>
         {(data) => {
           const c = data.counts;
           return (
             <>
               <div className="grid four" style={{ marginBottom: 16 }}>
-                <Metric label="Repos" value={c.repos.toLocaleString()} />
-                <Metric label="PRs" value={c.prs.toLocaleString()} />
-                <Metric label="Reviews" value={c.reviews.toLocaleString()} />
-                <Metric label="Findings" value={c.findings.toLocaleString()} />
+                <Metric label={t("settings.repos")} value={formatNumber(c.repos)} />
+                <Metric label={t("settings.prs")} value={formatNumber(c.prs)} />
+                <Metric label={t("settings.reviews")} value={formatNumber(c.reviews)} />
+                <Metric label={t("settings.findings")} value={formatNumber(c.findings)} />
               </div>
               <div className="grid two" style={{ marginBottom: 16 }}>
-                <Card title="Database">
+                <Card title={t("settings.database")}>
                   <dl className="kv">
                     <div>
-                      <dt>Issues</dt>
-                      <dd>{c.issues.toLocaleString()}</dd>
+                      <dt>{t("settings.issues")}</dt>
+                      <dd>{formatNumber(c.issues)}</dd>
                     </div>
                     <div>
-                      <dt>Events</dt>
-                      <dd>{c.events.toLocaleString()}</dd>
+                      <dt>{t("settings.events")}</dt>
+                      <dd>{formatNumber(c.events)}</dd>
                     </div>
                     <div>
-                      <dt>Pattern hits</dt>
-                      <dd>{c.pattern_hits.toLocaleString()}</dd>
+                      <dt>{t("settings.patternHits")}</dt>
+                      <dd>{formatNumber(c.pattern_hits)}</dd>
                     </div>
                     <div>
-                      <dt>DB size</dt>
+                      <dt>{t("settings.dbSize")}</dt>
                       <dd>{formatBytes(c.db_bytes)}</dd>
                     </div>
                     <div>
-                      <dt>Oldest review</dt>
+                      <dt>{t("settings.oldestReview")}</dt>
                       <dd className="mono">{c.oldest_review ? c.oldest_review.slice(0, 10) : "—"}</dd>
                     </div>
                     <div>
-                      <dt>Newest review</dt>
+                      <dt>{t("settings.newestReview")}</dt>
                       <dd className="mono">{c.newest_review ? relativeTime(c.newest_review) : "—"}</dd>
                     </div>
                   </dl>
                 </Card>
-                <Card title="Session & access">
+                <Card title={t("settings.session")}>
                   <dl className="kv">
                     <div>
-                      <dt>Signed in as</dt>
+                      <dt>{t("settings.signedInAs")}</dt>
                       <dd className="mono">{auth.login ? `@${auth.login}` : "—"}</dd>
                     </div>
                     <div>
-                      <dt>Role</dt>
+                      <dt>{t("settings.role")}</dt>
                       <dd>{auth.role ? <RoleBadge role={auth.role} /> : "—"}</dd>
                     </div>
                     <div>
-                      <dt>OAuth</dt>
-                      <dd>{auth.authEnabled ? "enabled" : "disabled (local — admin)"}</dd>
+                      <dt>{t("settings.oauth")}</dt>
+                      <dd>{auth.authEnabled ? t("settings.oauthEnabled") : t("settings.oauthDisabled")}</dd>
                     </div>
                   </dl>
                   <div className="caps">
-                    {CAPABILITY_LABELS.map(({ key, label }) => (
+                    {CAPABILITIES.map((key) => (
                       <div key={key} className={`cap${auth.capabilities[key] ? " on" : ""}`}>
                         <span className="cap-dot" aria-hidden="true" />
-                        <span>{label}</span>
+                        <span>{t(`settings.capabilities.${key}`)}</span>
                       </div>
                     ))}
                   </div>
                   <p className="muted" style={{ fontSize: 11.5, marginTop: 12 }}>
-                    Roles resolve from the roles table, then the{" "}
-                    <span className="mono">DASHBOARD_ADMIN_LOGINS</span> /{" "}
-                    <span className="mono">DASHBOARD_AUTHOR_LOGINS</span> env allowlists, then viewer.
+                    <Trans i18nKey="settings.rolesNote" components={{ code: <span className="mono" /> }} />
                   </p>
                 </Card>
               </div>
-              <Card title="Recent warnings & errors" subtitle={`${data.logs.length} in the in-memory ring buffer`} bodyClass="flush">
+              <Card title={t("settings.logs")} subtitle={t("settings.logsSubtitle", { count: data.logs.length })} bodyClass="flush">
                 {data.logs.length === 0 ? (
-                  <EmptyState title="No warnings or errors" hint="The warn/error log ring is empty — nothing to report." />
+                  <EmptyState title={t("settings.logsEmpty")} hint={t("settings.logsEmptyHint")} />
                 ) : (
                   <div>
                     {[...data.logs].reverse().map((l, i) => (
