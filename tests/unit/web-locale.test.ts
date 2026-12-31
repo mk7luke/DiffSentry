@@ -4,6 +4,7 @@ import { resolveLocale, setCurrentLocale } from "../../web/src/lib/locale";
 import {
   formatBytes,
   formatCompact,
+  formatDate,
   formatMinutesSaved,
   formatNumber,
   formatTokens,
@@ -43,10 +44,13 @@ describe("relativeTime", () => {
     return () => vi.useRealTimers();
   });
 
-  it("keeps the English wording", () => {
+  it("keeps the English wording, whatever the browser's Intl data says", () => {
+    const intl = vi.spyOn(Intl, "RelativeTimeFormat");
     expect([-5, 0, 1, 3, 59, 120, 23 * 60, DAY, 5 * DAY, 29 * DAY, 30 * DAY].map(ago)).toEqual([
       "just now", "just now", "1m ago", "3m ago", "59m ago", "2h ago", "23h ago", "1d ago", "5d ago", "29d ago", "2026-05-16",
     ]);
+    expect(intl).not.toHaveBeenCalled();
+    intl.mockRestore();
     expect(relativeTime(null)).toBe("");
     expect(relativeTime("nope")).toBe("");
   });
@@ -54,6 +58,15 @@ describe("relativeTime", () => {
   it("follows the active language", () => {
     setCurrentLocale("zh-CN");
     expect([0, 3, 120, 5 * DAY, 30 * DAY].map(ago)).toEqual(["现在", "3分钟前", "2小时前", "5天前", "2026年5月16日"]);
+  });
+});
+
+describe("formatDate", () => {
+  it("is the UTC day, in the active language", () => {
+    expect(formatDate("2026-05-16T23:30:00.000Z")).toBe("2026-05-16");
+    expect(formatDate("not a date")).toBe("not a date");
+    setCurrentLocale("zh-CN");
+    expect(formatDate("2026-05-16T23:30:00.000Z")).toBe("2026年5月16日");
   });
 });
 

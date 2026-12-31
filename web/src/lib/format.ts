@@ -13,6 +13,15 @@ export interface DayBin {
   nit: number;
 }
 
+/** The UTC day of a timestamp: YYYY-MM-DD in English, the usual medium form in other languages. */
+export function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const locale = currentLocale();
+  if (locale === "en") return date.toISOString().slice(0, 10);
+  return date.toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" });
+}
+
 /** Relative "3h ago" style timestamps; falls back to a date past 30 days. */
 export function relativeTime(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -20,8 +29,9 @@ export function relativeTime(iso: string | null | undefined): string {
   if (Number.isNaN(ts)) return "";
   const diff = Date.now() - ts;
   const locale = currentLocale();
-  const ago = (n: number, unit: Intl.RelativeTimeFormatUnit) =>
-    new Intl.RelativeTimeFormat(locale, { style: "narrow" }).format(-n, unit);
+  // Not Intl for English: older browsers say "3 min. ago".
+  const ago = (n: number, unit: "minute" | "hour" | "day") =>
+    locale === "en" ? `${n}${unit[0]} ago` : new Intl.RelativeTimeFormat(locale, { style: "narrow" }).format(-n, unit);
   const min = Math.round(diff / 60_000);
   if (min < 1) {
     return locale === "en" ? "just now" : new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
@@ -31,8 +41,7 @@ export function relativeTime(iso: string | null | undefined): string {
   if (hr < 24) return ago(hr, "hour");
   const day = Math.round(hr / 24);
   if (day < 30) return ago(day, "day");
-  if (locale === "en") return new Date(ts).toISOString().slice(0, 10);
-  return new Date(ts).toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" });
+  return formatDate(iso);
 }
 
 /**

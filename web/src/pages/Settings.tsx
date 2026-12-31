@@ -9,7 +9,7 @@ import { RoleBadge } from "../components/badges";
 import { BrandingForm, ThemeControls } from "../components/appearance";
 import { EmptyState, QueryBoundary } from "../components/states";
 import type { Capabilities } from "../api/types";
-import { formatBytes, formatNumber, relativeTime } from "../lib/format";
+import { formatBytes, formatDate, formatNumber, relativeTime } from "../lib/format";
 
 const CAPABILITIES = [
   "viewDashboard",
@@ -90,7 +90,7 @@ export function SettingsPage() {
                     </div>
                     <div>
                       <dt>{t("settings.oldestReview")}</dt>
-                      <dd className="mono">{c.oldest_review ? c.oldest_review.slice(0, 10) : "—"}</dd>
+                      <dd className="mono">{c.oldest_review ? formatDate(c.oldest_review) : "—"}</dd>
                     </div>
                     <div>
                       <dt>{t("settings.newestReview")}</dt>

@@ -68,24 +68,36 @@ function languageName(tag: string): string {
   return new Intl.DisplayNames([tag], { type: "language" }).of(tag) ?? tag;
 }
 
+/** The language being picked. Outlives LanguageSelect, which the switch remounts, so the new one can take focus. */
+let picked: string | null = null;
+
 function LanguageSelect() {
   const { t } = useTranslation();
   const { push } = useToast();
-  const [pref, setPref] = useState(getLangPref);
+  const [pending, setPending] = useState<string | null>(null);
 
   async function onChange(next: string) {
+    picked = next;
+    setPending(next);
     try {
       await setLangPref(next);
     } catch {
       push({ tone: "danger", title: t("appearance.languageFailed"), body: t("appearance.languageFailedBody") });
     }
-    setPref(getLangPref());
+    // Unless another language was picked meanwhile.
+    setPending((current) => (current === next ? null : current));
+    // After the remount, which React does in a microtask.
+    setTimeout(() => {
+      if (picked === next) picked = null;
+    });
   }
 
   return (
     <select
       aria-label={t("appearance.language")}
-      value={pref}
+      aria-busy={pending !== null}
+      autoFocus={picked === getLangPref()}
+      value={pending ?? getLangPref()}
       onChange={(e) => void onChange(e.target.value)}
       style={{ width: 160 }}
     >

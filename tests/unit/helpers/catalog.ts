@@ -18,7 +18,8 @@ const withoutCount = (names: string) => names.split("\n").filter((n) => n !== "c
 const LITERALS = {
   "code spans": /(`[^`\n]*`)/g,
   "alert markers": /(\[!\w+\])/g,
-  "HTML tags": /(<\/?[a-z][^<>]*>)/gi,
+  // Includes the dashboard's <Trans> tags, which may be numbered.
+  "HTML tags": /(<\/?[a-z\d][^<>]*>)/gi,
   "table separators": /^(\|[ :|-]*-[ :|-]*)$/gm,
 };
 

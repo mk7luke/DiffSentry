@@ -31,24 +31,39 @@ export function getLangPref(): LangPref {
   return active;
 }
 
+/** Rejects on failure or after LOAD_TIMEOUT_MS. A file that arrives later is ignored. */
+function loadCatalog(locale: string): Promise<typeof en> {
+  const timeout = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error(`Timed out loading language file ${locale}`)), LOAD_TIMEOUT_MS);
+  });
+  return Promise.race([loaders[pathOf(locale)](), timeout]);
+}
+
 async function apply(pref: LangPref): Promise<void> {
   const request = ++latest;
   const locale = resolveLocale(pref === "system" ? navigator.languages : [pref], availableLocales);
   if (!i18n.hasResourceBundle(locale, "translation")) {
-    i18n.addResourceBundle(locale, "translation", await loaders[pathOf(locale)]());
+    try {
+      i18n.addResourceBundle(locale, "translation", await loadCatalog(locale));
+    } catch (err) {
+      if (request === latest) throw err;
+    }
   }
   if (request !== latest) return; // a newer choice was made while this one loaded
   active = pref;
   await i18n.changeLanguage(locale);
 }
 
-/** Switch language, then remember it. Rejects, changing nothing, if the language file can't be loaded. */
+/** Switch language, then remember it. Rejects, changing nothing, if the language file can't be loaded in time. */
 export async function setLangPref(pref: LangPref): Promise<void> {
   await apply(pref);
   if (active === pref) writeStored(LANG_KEY, pref);
 }
 
-/** Never rejects: a language that is slow to load replaces English when it arrives; one that fails leaves English. */
+/**
+ * Never rejects. If the language file fails or is slow, this visit stays in English:
+ * switching after the first paint would remount the page and lose typed text.
+ */
 export async function initI18n(): Promise<void> {
   i18n.on("languageChanged", (locale) => {
     setCurrentLocale(locale);
@@ -63,6 +78,5 @@ export async function initI18n(): Promise<void> {
   const saved = readStored(LANG_KEY);
   const pref = saved && availableLocales.includes(saved) ? saved : "system";
   if (pref !== "system") active = "en";
-  const applied = apply(pref).catch((err) => console.warn("Language file failed to load; using English.", err));
-  await Promise.race([applied, new Promise((resolve) => setTimeout(resolve, LOAD_TIMEOUT_MS))]);
+  await apply(pref).catch((err) => console.warn("Language file failed to load; using English.", err));
 }
