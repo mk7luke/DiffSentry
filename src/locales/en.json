@@ -1,0 +1,8 @@
+{
+  "walkthrough": {
+    "section": "## Walkthrough\n\n{{summary}}",
+    "changesHeading": "### Changes",
+    "changedFiles_one": "Changed files ({{count}})",
+    "changedFiles_other": "Changed files ({{count}})"
+  }
+}
