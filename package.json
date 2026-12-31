@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Self-hosted AI-powered PR review bot",
   "main": "dist/index.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "npm run build:server && npm run build:web",
     "build:server": "tsc",

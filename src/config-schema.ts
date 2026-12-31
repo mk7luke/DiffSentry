@@ -46,7 +46,7 @@ export const REPO_CONFIG_SCHEMA: JsonSchema = {
   type: "object",
   additionalProperties: false,
   properties: {
-    language: { type: "string", description: "Natural language for review comments (e.g. en, es)." },
+    language: { type: "string", description: "Language of DiffSentry's posts: a tag (zh-CN) or a name (Spanish). AI text follows either; fixed text needs a catalog and is otherwise English." },
     tone_instructions: { type: "string", widget: "multiline", description: "Extra tone guidance for the reviewer." },
 
     reviews: {

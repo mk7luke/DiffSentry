@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`language` now covers the whole post, not only the AI text.** DiffSentry's
+  own headings, tables and replies on pull requests and issues come from a
+  catalog in `src/locales/` and follow `.diffsentry.yaml`. Only English ships
+  today, so with another language set the AI text is translated and the fixed
+  text stays English until a catalog is added (see "Add a language" in
+  `CONTRIBUTING.md`). Commands, config keys, commit messages, stored rule names
+  and the titles of pull requests DiffSentry opens stay English. DiffSentry now
+  requires Node.js 22 or later.
+
 - **A 👎 reaction now retires a finding.** React 👎 to one of DiffSentry's
   inline comments and the next review stops raising it — across every PR that
   finding class fires on, not just this one; 👍 confirms it. Replying to a
