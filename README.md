@@ -459,12 +459,13 @@ There are two kinds of text:
 text is translated, but the fixed text is still English until a catalog exists.
 You can [add one](CONTRIBUTING.md#add-a-language).
 
-A catalog is chosen by tag, matching the language and script: `zh` finds
-`zh-CN`, but `zh-TW` does not. A plain name such as `Spanish` never selects a
-catalog, so prefer a tag.
+DiffSentry picks a catalog by language tag. `zh` uses the `zh-CN` catalog.
+`zh-TW` does not, because it uses a different writing system (Traditional
+Chinese). A name such as `Spanish` does not select a catalog, so prefer a tag.
 
 These stay in English: commands, config keys, commit messages, stored rule
-names, and the titles of pull requests that DiffSentry opens.
+names, the titles of pull requests that DiffSentry opens, and the fixed text of
+the prompts for AI agents.
 
 ### Automatic release notes on a green PR
 

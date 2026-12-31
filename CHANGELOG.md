@@ -15,8 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   today, so with another language set the AI text is translated and the fixed
   text stays English until a catalog is added (see "Add a language" in
   `CONTRIBUTING.md`). Commands, config keys, commit messages, stored rule names
-  and the titles of pull requests DiffSentry opens stay English. DiffSentry now
-  requires Node.js 22 or later.
+  and the titles of pull requests DiffSentry opens stay English.
 
 - **A 👎 reaction now retires a finding.** React 👎 to one of DiffSentry's
   inline comments and the next review stops raising it — across every PR that
@@ -178,6 +177,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     Surface 4 survived five months.
 
 ### Changed
+
+- **DiffSentry now requires Node.js 22 or later.**
 
 - Internal clean-up pass (dead code + deduplication). No intended behavior
   change beyond what is noted below:
