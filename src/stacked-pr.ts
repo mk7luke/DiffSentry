@@ -2,6 +2,7 @@ import { Octokit } from "@octokit/rest";
 import { randomUUID } from "node:crypto";
 import { PRContext } from "./types.js";
 import { logger } from "./logger.js";
+import { en, type Translator } from "./i18n.js";
 
 /**
  * Stacked-PR delivery for the finishing touches.
@@ -194,6 +195,7 @@ export async function commitToHeadBranch(
   context: PRContext,
   edits: FileEdit[],
   commitMessage: string,
+  t: Translator = en,
 ): Promise<StackedPrOutcome> {
   const { filesChanged, commitSha, failures } = await writeAll(
     octokit,
@@ -209,7 +211,7 @@ export async function commitToHeadBranch(
     commitSha,
     failures,
     ...(filesChanged === 0 && failures.length > 0
-      ? { error: `every file write was refused on \`${context.headBranch}\`` }
+      ? { error: t("delivery.errors.writesRefused", { branch: context.headBranch }) }
       : {}),
   };
 }
@@ -223,6 +225,8 @@ export interface StackedPrOptions {
   body: string;
   /** Commit message for each file write. */
   commitMessage: string;
+  /** Language of the errors the PR author reads. */
+  t?: Translator;
 }
 
 /**
@@ -246,6 +250,7 @@ export async function createStackedPr(
   options: StackedPrOptions,
 ): Promise<StackedPrOutcome> {
   const { owner, repo, headBranch } = context;
+  const t = options.t ?? en;
   const log = logger.child({ owner, repo, pr: context.pullNumber, touch: options.touch });
 
   if (edits.length === 0) return { filesChanged: 0, failures: [] };
@@ -264,7 +269,7 @@ export async function createStackedPr(
     return {
       filesChanged: 0,
       failures: [],
-      error: `I couldn't read the head branch \`${headBranch}\` to stack onto: ${message}`,
+      error: t("delivery.errors.headUnreadable", { branch: headBranch, reason: message }),
     };
   }
 
@@ -293,7 +298,7 @@ export async function createStackedPr(
     return {
       filesChanged: 0,
       failures: [],
-      error: `I couldn't create a branch to stack onto \`${headBranch}\`: ${lastError}`,
+      error: t("delivery.errors.branchRefused", { branch: headBranch, reason: lastError }),
     };
   }
 
@@ -316,7 +321,7 @@ export async function createStackedPr(
       commitSha,
       failures,
       orphanBranch: branch,
-      error: `I created \`${branch}\` but could not write any file to it, so there was nothing to open a PR for.`,
+      error: t("delivery.errors.nothingWritten", { branch }),
     };
   }
 
@@ -345,7 +350,7 @@ export async function createStackedPr(
       commitSha,
       failures,
       orphanBranch: branch,
-      error: `I pushed the changes to \`${branch}\` but couldn't open a PR into \`${headBranch}\`: ${message}`,
+      error: t("delivery.errors.prRefused", { branch, base: headBranch, reason: message }),
     };
   }
 }
@@ -365,46 +370,52 @@ export async function deliver(
 ): Promise<StackedPrOutcome> {
   return delivery === "stacked"
     ? createStackedPr(octokit, context, edits, options)
-    : commitToHeadBranch(octokit, context, edits, options.commitMessage);
+    : commitToHeadBranch(octokit, context, edits, options.commitMessage, options.t);
 }
+
+/** The finishing touches; each has its own receipt sentences in the catalog. */
+export type TouchKind = "docstrings" | "tests" | "simplify" | "autofix";
 
 /**
  * The receipt DiffSentry posts after a finishing touch.
  *
  * Single source for all four touches so no path can forget to mention a
- * failure. `subject` is the noun phrase for what was produced ("docstrings",
- * "unit tests"), `emptyNote` what to say when the model returned nothing.
+ * failure. `kind` says what was produced, `emptyNote` what to say when the model returned nothing.
  */
 export function formatDeliveryReply(
   outcome: StackedPrOutcome,
-  subject: string,
+  kind: TouchKind,
   emptyNote: string,
+  t: Translator = en,
 ): string {
   const lines: string[] = [];
 
   if (outcome.stacked) {
     lines.push(
-      `Opened ${outcome.stacked.url} with ${subject} for ${outcome.filesChanged} file(s), ` +
-        `stacked on \`${outcome.stacked.base}\`.`,
+      t(`delivery.opened.${kind}`, {
+        url: outcome.stacked.url,
+        count: outcome.filesChanged,
+        base: outcome.stacked.base,
+      }),
     );
   } else if (outcome.error) {
     lines.push("> [!WARNING]", `> ${outcome.error}`);
     if (outcome.orphanBranch) {
-      lines.push(
-        "",
-        `The generated changes are on \`${outcome.orphanBranch}\` — nothing was deleted, ` +
-          `so you can open the PR by hand or delete the branch.`,
-      );
+      lines.push("", t("delivery.orphanBranch", { branch: outcome.orphanBranch }));
     }
   } else if (outcome.filesChanged > 0) {
-    const sha = outcome.commitSha ? ` Commit: \`${outcome.commitSha.slice(0, 7)}\`` : "";
-    lines.push(`Applied ${subject} to ${outcome.filesChanged} file(s).${sha}`);
+    const values = { count: outcome.filesChanged };
+    lines.push(
+      outcome.commitSha
+        ? t(`delivery.appliedCommit.${kind}`, { ...values, sha: outcome.commitSha.slice(0, 7) })
+        : t(`delivery.applied.${kind}`, values),
+    );
   } else {
     lines.push(emptyNote);
   }
 
   if (outcome.failures.length > 0) {
-    lines.push("", `I couldn't write ${outcome.failures.length} file(s):`);
+    lines.push("", t("delivery.failures", { count: outcome.failures.length }));
     for (const f of outcome.failures) lines.push(`- \`${f.path}\` — ${f.message}`);
   }
 

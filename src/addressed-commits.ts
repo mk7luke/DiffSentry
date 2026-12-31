@@ -16,6 +16,8 @@
  * for the range form), not a degradation invented here.
  */
 
+import { en, type Translator } from "./i18n.js";
+
 /** Length GitHub abbreviates a SHA to in its own UI, and the length both
  *  captured forms use. */
 const SHORT_SHA = 7;
@@ -90,10 +92,10 @@ export function stampRaisedShas(
 }
 
 /** Render a range as the note body. Two forms, both from the corpus. */
-export function renderAddressedNote(range: AddressedRange): string {
+export function renderAddressedNote(range: AddressedRange, t: Translator = en): string {
   const from = range.from.slice(0, SHORT_SHA);
   const to = range.to.slice(0, SHORT_SHA);
   return from === to
-    ? `✅ Addressed in commit ${from}`
-    : `✅ Addressed in commits ${from} to ${to}`;
+    ? t("addressed.single", { commit: from })
+    : t("addressed.range", { from, to });
 }

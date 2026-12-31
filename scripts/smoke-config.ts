@@ -394,6 +394,8 @@ async function main() {
     const prRes = await req("PUT", CFG, { session: adminSess, csrf: true, body: { yaml: "chat:\n  auto_reply: false\n", mode: "pr" } });
     ok("PUT(admin, pr) → 200 mode=pr", prRes.status === 200 && prRes.json.data.mode === "pr" && prRes.json.data.prNumber === 99);
     ok("pr → git.createRef + pulls.create called", calls.some((c) => c.method === "git.createRef") && calls.some((c) => c.method === "pulls.create"));
+    const prCreate = calls.find((c) => c.method === "pulls.create");
+    ok("pr body is English without a language", (prCreate?.args[0] as { body?: string }).body === "Update `.diffsentry.yaml` from the DiffSentry command center.");
     ok("bus emitted config.updated (pr)", await waitForEvent((e) => e.topic === "config.updated" && e.payload.mode === "pr"));
 
     // ── PR branch collision (422) is retried with a fresh name ─────────

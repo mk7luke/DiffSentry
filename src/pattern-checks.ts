@@ -9,148 +9,120 @@ import type {
   ReviewComment,
 } from "./types.js";
 import { renderInlineCommentBody } from "./ai/parse.js";
+import { en, type Translator } from "./i18n.js";
+import type enCatalog from "./locales/en.json";
 
 /**
  * Built-in performance / footgun heuristics. Tight regexes only — false
  * positives are a trust killer. Each entry produces an inline review
  * comment when matched on an added line.
  */
-type BuiltinPattern = Required<Pick<AntiPattern, "name" | "pattern" | "severity" | "type" | "message" | "advice">> & { path?: string };
+type BuiltinPattern = Required<Pick<AntiPattern, "name" | "pattern" | "severity" | "type" | "message" | "advice">> & {
+  path?: string;
+  key: keyof typeof enCatalog.patterns.builtin;
+};
+
+/** The rule's English text, which its fingerprint, AI prompt and stored name use. */
+const builtin = (key: BuiltinPattern["key"]) => ({
+  key,
+  name: en(`patterns.builtin.${key}.name`),
+  message: en(`patterns.builtin.${key}.message`),
+  advice: en(`patterns.builtin.${key}.advice`),
+});
 
 const BUILTIN_PATTERNS: BuiltinPattern[] = [
   {
-    name: "async callback in .forEach",
+    ...builtin("forEachAsync"),
     // arr.forEach(async (...) => ...)   .forEach(async function ...)
     pattern: "\\.forEach\\s*\\(\\s*async\\b",
     severity: "major",
     type: "issue",
-    message:
-      "`Array.prototype.forEach` ignores the promises returned by an async callback. Errors are silently swallowed and ordering / completion is not awaited — `forEach` returns before the work finishes.",
-    advice:
-      "Use `for (const x of arr) { await ... }` if order matters, or `await Promise.all(arr.map(async (x) => ...))` for parallel execution.",
   },
   {
-    name: "Deep clone via JSON.parse(JSON.stringify(...))",
+    ...builtin("jsonDeepClone"),
     pattern: "JSON\\.parse\\s*\\(\\s*JSON\\.stringify\\s*\\(",
     severity: "minor",
     type: "suggestion",
-    message:
-      "`JSON.parse(JSON.stringify(x))` silently drops `undefined`, functions, `Date` (becomes string), `Map`/`Set`, `Symbol`, and circular refs. It's also significantly slower than purpose-built deep-clone helpers.",
-    advice:
-      "Prefer `structuredClone(x)` (Node 17+, modern browsers). Use `lodash.cloneDeep` if you need to support older runtimes.",
   },
   {
-    name: "child_process.exec with template literal",
+    ...builtin("execTemplate"),
     pattern: "child_process\\.exec(?:Sync|File|FileSync)?\\s*\\(\\s*`",
     severity: "critical",
     type: "security",
-    message:
-      "Calling `exec` with a template literal lets unsanitized values become shell metacharacters — classic shell-injection foothold.",
-    advice:
-      "Use `execFile` / `spawn` with an args array so the shell never sees user input. If you need shell features, escape values explicitly (e.g. `shell-quote.quote`).",
   },
   {
-    name: "setInterval without stored handle",
+    ...builtin("unstoredInterval"),
     // bare expression statement, not assigned anywhere
     pattern: "(?:^|[^=\\w.$])setInterval\\s*\\(",
     severity: "minor",
     type: "suggestion",
-    message:
-      "An unassigned `setInterval` call has no handle, so it can't be cleared. The timer leaks for the lifetime of the process and fires forever even after the calling component/handler is gone.",
-    advice:
-      "Capture the return value (`const id = setInterval(...)`) and pair every `setInterval` with a `clearInterval(id)` in the corresponding cleanup path.",
   },
   {
-    name: "RegExp built from a variable",
+    ...builtin("variableRegExp"),
     pattern: "new\\s+RegExp\\s*\\(\\s*[A-Za-z_$][\\w$]*\\s*[,)]",
     severity: "minor",
     type: "suggestion",
-    message:
-      "Constructing a `RegExp` from a runtime string risks ReDoS or accidental injection of regex metacharacters from user input.",
-    advice:
-      "Validate the source against a strict allowlist before passing it to `RegExp`, or escape with a helper like `escape-string-regexp`. Consider a pre-built RegExp literal where possible.",
   },
   {
-    name: "Math.random() used to build a string id",
+    ...builtin("randomId"),
     // Detect the common ID-generation idioms: Math.random().toString(...)
     // or Math.random() * 1eN — both shape randomness into token-like output.
     pattern: "Math\\.random\\s*\\(\\s*\\)\\s*(?:\\.toString|\\*\\s*1e)",
     severity: "major",
     type: "security",
-    message:
-      "`Math.random()` is not cryptographically secure — outputs are predictable enough to forge tokens, session IDs, OTPs, and other secrets. Both `Math.random().toString(36)` and `Math.random() * 1eN` are common ID-generation shortcuts that should not be used for anything authentication-adjacent.",
-    advice:
-      "Use `crypto.randomUUID()` for IDs or `crypto.randomBytes(n).toString('hex')` for keyed material.",
   },
   {
-    name: "setTimeout / setInterval with string body",
+    ...builtin("stringTimer"),
     pattern: "(setTimeout|setInterval)\\s*\\(\\s*['\"`]",
     severity: "major",
     type: "security",
-    message:
-      "Passing a string to `setTimeout`/`setInterval` invokes `eval` on it, exposing an injection surface and breaking minifiers / strict CSPs.",
-    advice: "Pass an inline arrow function instead: `setTimeout(() => doThing(), ms)`.",
   },
   {
-    name: "Wide-open CORS",
+    ...builtin("openCors"),
     // app.use(cors()) or cors({ origin: "*" }) or origin: true
     pattern:
       "(?:app\\.use\\s*\\(\\s*cors\\s*\\(\\s*\\)|cors\\s*\\(\\s*\\{[^}]*origin\\s*:\\s*(?:['\"]\\*['\"]|true))",
     severity: "major",
     type: "security",
-    message:
-      "Permissive CORS exposes endpoints to any origin, including malicious ones. Combined with credentialed requests this lets third-party sites act on behalf of authenticated users.",
-    advice:
-      "Pass an explicit allowlist: `cors({ origin: ['https://app.example.com'], credentials: true })`. Even better, derive the list from config.",
   },
   {
-    name: "Object.assign as object spread",
+    ...builtin("objectAssign"),
     pattern: "Object\\.assign\\s*\\(\\s*\\{\\s*\\}\\s*,",
     severity: "trivial",
     type: "nitpick",
-    message: "`Object.assign({}, ...)` can be expressed more concisely as a spread.",
-    advice: "Replace with `{ ...a, ...b }` for readability and to keep prototypes/getters consistent.",
   },
 
   // ─── Accessibility (JSX/TSX) ──────────────────────────────────
   {
-    name: "<img> without alt attribute",
+    ...builtin("imgAlt"),
     pattern: "<img(?![^>]*\\salt\\s*=)[^>]*/?>",
     severity: "minor",
     type: "issue",
-    message: "Images without an `alt` attribute are invisible to screen readers and can fail accessibility audits.",
-    advice: "Add `alt=\"\"` for purely decorative images, or a descriptive string for meaningful ones.",
   },
   {
-    name: "<button> with no accessible name",
+    ...builtin("buttonName"),
     // <button>...</button> with no text content AND no aria-label/aria-labelledby
     pattern: "<button(?![^>]*\\b(?:aria-label|aria-labelledby)\\s*=)[^>]*>\\s*<\\/button>",
     severity: "minor",
     type: "issue",
-    message: "An empty `<button>` with no `aria-label` is unlabeled to assistive tech and unusable via keyboard navigation.",
-    advice: "Add `aria-label=\"...\"` or visible text content describing the action.",
   },
   {
-    name: "onClick on non-interactive element",
+    ...builtin("clickNonInteractive"),
     // <div onClick=... or <span onClick=... lacking role/keyboard handlers
     pattern: "<(?:div|span)(?![^>]*\\brole\\s*=)[^>]*\\bonClick\\s*=",
     severity: "minor",
     type: "issue",
-    message: "Click handlers on `<div>` / `<span>` aren't focusable and don't fire on keyboard activation. Screen reader and keyboard users can't reach them.",
-    advice: "Use a `<button>` (preferred) or add `role=\"button\"`, `tabIndex={0}`, and a matching `onKeyDown` handler.",
   },
 
   // ─── i18n / localization ──────────────────────────────────────
   {
-    name: "Hardcoded user-facing string in JSX text",
+    ...builtin("hardcodedString"),
     // >Plain English< inside JSX, not wrapped in {t(...)} or {i18n.*}
     // Heuristic: > ... < containing 2+ words and a lowercase letter,
     // not interpolated and not whitespace-only.
     pattern: ">\\s*[A-Z][A-Za-z][A-Za-z0-9 ,!\\?'-]{8,}\\s*<",
     severity: "minor",
     type: "documentation",
-    message: "Hardcoded strings inside JSX bypass the translation pipeline and break for non-English users.",
-    advice: "Wrap in your i18n helper, e.g. `{t('users.greeting', { name })}` instead of literal text.",
     path: "**/*.{tsx,jsx}",
   },
 ];
@@ -200,6 +172,8 @@ type CompiledPattern = {
   rule: AntiPattern & { severity: CommentSeverity; type: CommentType };
   regex: RegExp;
   origin: PatternOrigin;
+  /** Set only for shipped heuristics, whose text the catalog can translate. */
+  builtinKey?: BuiltinPattern["key"];
   /** Set only for admin-authored custom rules. */
   customRuleId?: number;
 };
@@ -233,6 +207,7 @@ function buildPatterns(
         rule: { ...r, severity: r.severity, type: r.type },
         regex: rx,
         origin: "builtin",
+        builtinKey: r.key,
       });
     }
   }
@@ -253,6 +228,7 @@ export function runPatternChecks(
   files: FileChange[],
   repoConfig: RepoConfig | undefined,
   customRules: EngineCustomRule[] = [],
+  t: Translator = en,
 ): ReviewComment[] {
   const patterns = buildPatterns(repoConfig, customRules);
   if (patterns.length === 0) return [];
@@ -285,15 +261,19 @@ export function runPatternChecks(
           p.regex.lastIndex = 0;
           if (p.regex.test(content)) {
             const title = p.rule.name;
+            const key = p.builtinKey;
+            const displayTitle = key ? t(`patterns.builtin.${key}.name`) : title;
+            const message = key ? t(`patterns.builtin.${key}.message`) : p.rule.message;
+            const advice = key ? t(`patterns.builtin.${key}.advice`) : p.rule.advice;
             const bodyParts: string[] = [];
-            if (p.rule.message) bodyParts.push(p.rule.message);
-            if (p.rule.advice) bodyParts.push(`**Suggested fix:** ${p.rule.advice}`);
+            if (message) bodyParts.push(message);
+            if (advice) bodyParts.push(t("patterns.suggestedFix", { advice }));
             bodyParts.push(
               p.origin === "builtin"
-                ? "_DiffSentry built-in pattern check — disable globally with `reviews.builtin_patterns: false`._"
+                ? t("patterns.footerBuiltin")
                 : p.origin === "custom"
-                  ? "_Custom rule (managed in the DiffSentry command center)._"
-                  : "_Project anti-pattern from `.diffsentry.yaml`._",
+                  ? t("patterns.footerCustom")
+                  : t("patterns.footerConfig"),
             );
             const body = bodyParts.join("\n\n");
             const aiAgentPrompt =
@@ -307,12 +287,14 @@ export function runPatternChecks(
               type: p.rule.type,
               severity: p.rule.severity,
               title,
+              displayTitle,
               aiAgentPrompt,
               fingerprint,
               patternSource: p.origin === "builtin" ? "builtin" : "custom",
               customRuleId: p.customRuleId,
               body: renderInlineCommentBody({
-                title,
+                title: displayTitle,
+                t,
                 body,
                 type: p.rule.type,
                 severity: p.rule.severity,

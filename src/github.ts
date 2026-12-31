@@ -2,6 +2,7 @@ import { createAppAuth } from "@octokit/auth-app";
 import { Octokit } from "@octokit/rest";
 import { Config, FileChange, PRContext, ReviewComment, ReviewResult, IssueContext, IssueComment } from "./types.js";
 import { logger } from "./logger.js";
+import { en, type Translator } from "./i18n.js";
 import { isFileLevelFinding, REVIEW_BODY_MARKER } from "./review-body.js";
 import { injectSummaryIntoPRBody } from "./walkthrough.js";
 import type { ThreadFeedback } from "./feedback.js";
@@ -35,7 +36,7 @@ export const REVIEW_STATUS_CONTEXT = "DiffSentry";
  * of 23 reply comments there and 0 of 51 findings — a reply footer, despite
  * living in a file named for inline comments.
  */
-export const AI_DISCLOSURE = "_You are interacting with an AI system._";
+const AI_DISCLOSURE_KEY = "replies.aiDisclosure";
 
 /**
  * A reply body carrying exactly one disclosure.
@@ -51,15 +52,16 @@ export const AI_DISCLOSURE = "_You are interacting with an AI system._";
  * arrangements this function itself produces (disclosure last, or disclosure
  * immediately ahead of the auto-generated marker) count as "already present".
  */
-export function withAiDisclosure(body: string): string {
+export function withAiDisclosure(body: string, t: Translator = en): string {
+  const disclosure = t(AI_DISCLOSURE_KEY);
   const trimmed = body.trimEnd();
-  if (trimmed.endsWith(AI_DISCLOSURE)) return trimmed;
+  if (trimmed.endsWith(disclosure)) return trimmed;
   if (trimmed.endsWith(DIFFSENTRY_COMMENT_FOOTER)) {
     const head = trimmed.slice(0, -DIFFSENTRY_COMMENT_FOOTER.length).trimEnd();
-    if (head.endsWith(AI_DISCLOSURE)) return trimmed;
-    return `${head}\n\n${AI_DISCLOSURE}\n\n${DIFFSENTRY_COMMENT_FOOTER}`;
+    if (head.endsWith(disclosure)) return trimmed;
+    return `${head}\n\n${disclosure}\n\n${DIFFSENTRY_COMMENT_FOOTER}`;
   }
-  return `${trimmed}\n\n${AI_DISCLOSURE}`;
+  return `${trimmed}\n\n${disclosure}`;
 }
 
 /** Resolution tallies for a PR's review threads, split by author so callers can
@@ -104,24 +106,17 @@ export function isReviewFeedbackAddressed(threads: ReviewThreadSummary): boolean
  *  file instead of a diff line. */
 type DraftThread = { comment: ReviewComment; subjectType: "LINE" | "FILE" };
 
-/** Body a superseded COMMENTED review is rewritten to. Keeps the timeline entry
- *  honest (the review did happen) without leaving its full text competing with
- *  the current one. Carries no REVIEW_BODY_MARKER, so a later run doesn't
- *  re-retire what's already retired. */
-const SUPERSEDED_REVIEW_STUB =
-  "<sub>🛡️ This DiffSentry review has been superseded by a newer one. Its findings, if still present, appear there.</sub>";
-
 /** Findings GitHub refused a review thread for, rendered into the review body
  *  so their substance still reaches the reviewer. Rare — the file usually left
  *  the diff mid-review. */
-function renderFileLevelFallbackSection(comments: ReviewComment[]): string {
+function renderFileLevelFallbackSection(comments: ReviewComment[], t: Translator): string {
   const blocks = comments
     .map((c) => `**\`${c.path}${c.line > 0 ? `:${c.line}` : ""}\`**\n\n${c.body.trim()}`)
     .join("\n\n---\n\n");
   return [
-    `### 🔎 Findings that couldn't be attached to their file (${comments.length})`,
+    t("reviewBody.unattachedHeading", { count: comments.length }),
     "",
-    "<sub>DiffSentry couldn't open a review thread on these files — they may no longer be part of the diff.</sub>",
+    t("reviewBody.unattachedNote"),
     "",
     blocks,
   ].join("\n");
@@ -778,6 +773,7 @@ export class GitHubClient {
     octokit: Octokit,
     context: PRContext,
     log: Logger,
+    t: Translator,
   ): Promise<void> {
     try {
       const reviews = await octokit.paginate(octokit.pulls.listReviews, {
@@ -795,7 +791,7 @@ export class GitHubClient {
               repo: context.repo,
               pull_number: context.pullNumber,
               review_id: review.id,
-              message: "Superseded by a newer DiffSentry review.",
+              message: t("reviewBody.dismissed"),
             });
           } else if (review.state === "COMMENTED") {
             await octokit.pulls.updateReview({
@@ -803,7 +799,10 @@ export class GitHubClient {
               repo: context.repo,
               pull_number: context.pullNumber,
               review_id: review.id,
-              body: SUPERSEDED_REVIEW_STUB,
+              // Keeps the timeline entry honest (the review did happen) without
+              // leaving its full text competing with the current one. Carries no
+              // REVIEW_BODY_MARKER, so a later run doesn't re-retire it.
+              body: t("reviewBody.superseded"),
             });
           }
         } catch (err) {
@@ -890,6 +889,7 @@ export class GitHubClient {
     result: ReviewResult,
     threads: DraftThread[],
     log: Logger,
+    t: Translator,
   ): Promise<void> {
     const { pullRequestId, pendingReviewIds } = await this.resolvePullRequestNode(octokit, context);
 
@@ -909,8 +909,8 @@ export class GitHubClient {
 
     try {
       const unpostable: ReviewComment[] = [];
-      for (const t of threads) {
-        const isLine = t.subjectType === "LINE";
+      for (const thread of threads) {
+        const isLine = thread.subjectType === "LINE";
         try {
           await octokit.graphql(
             `mutation($review:ID!,$path:String!,$body:String!,$line:Int,$side:DiffSide,$subject:PullRequestReviewThreadSubjectType!){
@@ -921,20 +921,20 @@ export class GitHubClient {
              }`,
             {
               review: reviewId,
-              path: t.comment.path,
-              body: t.comment.body,
-              line: isLine ? t.comment.line : null,
-              side: isLine ? t.comment.side : null,
-              subject: t.subjectType,
+              path: thread.comment.path,
+              body: thread.comment.body,
+              line: isLine ? thread.comment.line : null,
+              side: isLine ? thread.comment.side : null,
+              subject: thread.subjectType,
             },
           );
         } catch (err) {
           // One unanchorable thread must not cost the reader the finding.
           log.warn(
-            { err, path: t.comment.path, line: t.comment.line, subjectType: t.subjectType },
+            { err, path: thread.comment.path, line: thread.comment.line, subjectType: thread.subjectType },
             "Review thread rejected; folding into review body",
           );
-          unpostable.push(t.comment);
+          unpostable.push(thread.comment);
         }
       }
 
@@ -952,7 +952,7 @@ export class GitHubClient {
 
       let body = result.summary;
       if (unpostable.length > 0) {
-        body += "\n\n" + renderFileLevelFallbackSection(unpostable);
+        body += "\n\n" + renderFileLevelFallbackSection(unpostable, t);
       }
 
       await octokit.graphql(
@@ -985,6 +985,7 @@ export class GitHubClient {
     inlineComments: ReviewComment[],
     fileLevelComments: ReviewComment[],
     log: Logger,
+    t: Translator,
   ): Promise<void> {
     const unpostable: ReviewComment[] = [];
     for (const c of fileLevelComments) {
@@ -1006,7 +1007,7 @@ export class GitHubClient {
 
     let body = result.summary;
     if (unpostable.length > 0) {
-      body += "\n\n" + renderFileLevelFallbackSection(unpostable);
+      body += "\n\n" + renderFileLevelFallbackSection(unpostable, t);
     }
 
     try {
@@ -1042,7 +1043,7 @@ export class GitHubClient {
           pull_number: context.pullNumber,
           commit_id: context.headSha,
           event: result.approval,
-          body: `${body}\n\n---\n\n## Inline Comments\n\n${commentBlock}`,
+          body: `${body}\n\n---\n\n${t("reviewBody.inlineHeading")}\n\n${commentBlock}`,
         });
       } else {
         throw err;
@@ -1054,12 +1055,13 @@ export class GitHubClient {
     installationId: number,
     context: PRContext,
     result: ReviewResult,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    t: Translator = en,
   ): Promise<void> {
     const octokit = await this.getInstallationOctokit(installationId, signal);
     const log = logger.child({ owner: context.owner, repo: context.repo, pr: context.pullNumber });
 
-    await this.retireSupersededReviews(octokit, context, log);
+    await this.retireSupersededReviews(octokit, context, log, t);
 
     // `quietOverflow` findings are deliberately withheld from the inline stream
     // under `reviews.profile: quiet` — they are rendered in the review body's
@@ -1086,13 +1088,13 @@ export class GitHubClient {
     ];
 
     try {
-      await this.submitReviewAsSingleEntry(octokit, context, result, threads, log);
+      await this.submitReviewAsSingleEntry(octokit, context, result, threads, log, t);
       return;
     } catch (err) {
       log.warn({ err }, "Single-entry review submission failed; falling back to REST");
     }
 
-    await this.submitReviewViaRest(octokit, context, result, inlineComments, fileLevelComments, log);
+    await this.submitReviewViaRest(octokit, context, result, inlineComments, fileLevelComments, log, t);
   }
 
   async postComment(
@@ -1381,13 +1383,14 @@ export class GitHubClient {
     pullNumber: number,
     commentId: number,
     body: string,
-    kind: "issue" | "review_thread" = "issue"
+    kind: "issue" | "review_thread" = "issue",
+    t: Translator = en,
   ): Promise<void> {
     const octokit = await this.getInstallationOctokit(installationId);
     // Every conversational reply DiffSentry posts goes through here, and only
     // conversational replies do — so this is the one place the disclosure can
     // be attached without a second emitter to keep in step.
-    const disclosed = withAiDisclosure(body);
+    const disclosed = withAiDisclosure(body, t);
     if (kind === "review_thread") {
       // Reply inside the existing review thread so the conversation stays
       // collapsed under the diff hunk instead of fragmenting into a new

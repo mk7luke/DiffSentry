@@ -1,4 +1,5 @@
 import type { RiskAssessment } from "./insights.js";
+import { en, type Translator } from "./i18n.js";
 
 export const STICKY_MARKER = "<!-- DiffSentry Sticky Status -->";
 
@@ -29,48 +30,58 @@ export function renderStickyStatus(opts: {
   repo: string;
   botName: string;
   riskHistory?: number[];
+  t?: Translator;
 }): string {
+  const t = opts.t ?? en;
   const verdict =
     opts.reviewState === "REQUEST_CHANGES"
-      ? "🔴 **Changes requested**"
+      ? t("sticky.changesRequested")
       : opts.reviewState === "APPROVE"
-      ? "🟢 **Approved**"
+      ? t("sticky.approved")
       : opts.reviewState === "COMMENT"
-      ? "🟡 **Comments only**"
-      : "⚪ **Pending review**";
+      ? t("sticky.commentsOnly")
+      : t("sticky.pending");
 
   const lines: string[] = [];
   lines.push(STICKY_MARKER);
   lines.push("");
   const headLink = `[\`${opts.lastReviewedSha.slice(0, 7)}\`](https://github.com/${opts.owner}/${opts.repo}/commit/${opts.lastReviewedSha})`;
-  lines.push(`# 📌 Status — last updated ${headLink}`);
+  lines.push(t("sticky.heading", { commit: headLink }));
   lines.push("");
   lines.push(verdict);
   if (opts.verdictReason) {
     lines.push("");
-    lines.push(`<sub>Reflects the PR's open threads, not just the latest pass: ${opts.verdictReason}.</sub>`);
+    lines.push(t("sticky.reason", { reason: opts.verdictReason }));
   }
   lines.push("");
   lines.push(`| | |`);
   lines.push(`|---|---|`);
   if (opts.risk) {
-    lines.push(`| **Risk score** | ${opts.risk.score}/100 (${capitalize(opts.risk.level)}) ${sparkline(opts.riskHistory ?? [opts.risk.score])} |`);
+    lines.push(
+      t("sticky.risk", {
+        score: opts.risk.score,
+        level: t(`risk.levels.${opts.risk.level}`),
+        sparkline: sparkline(opts.riskHistory ?? [opts.risk.score]),
+      }),
+    );
   }
   lines.push(
-    `| **Unresolved threads** | ${opts.unresolvedThreads}${opts.blockingThreads ? ` (${opts.blockingThreads} blocking)` : ""} |`,
+    opts.blockingThreads
+      ? t("sticky.unresolvedBlocking", { count: opts.unresolvedThreads, blocking: opts.blockingThreads })
+      : t("sticky.unresolved", { count: opts.unresolvedThreads }),
   );
-  lines.push(`| **Failing checks** | ${opts.failingChecks} |`);
-  lines.push(`| **Pending checks** | ${opts.pendingChecks} |`);
-  lines.push(`| **Files reviewed** | ${opts.filesProcessed}${opts.filesSkipped ? ` (${opts.filesSkipped} skipped)` : ""} |`);
-  lines.push(`| **Updated** | <code>${opts.lastReviewedAt}</code> |`);
+  lines.push(t("sticky.failing", { count: opts.failingChecks }));
+  lines.push(t("sticky.pendingChecks", { count: opts.pendingChecks }));
+  lines.push(
+    opts.filesSkipped
+      ? t("sticky.reviewedSkipped", { count: opts.filesProcessed, skipped: opts.filesSkipped })
+      : t("sticky.reviewed", { count: opts.filesProcessed }),
+  );
+  lines.push(t("sticky.updated", { time: opts.lastReviewedAt }));
   lines.push("");
-  lines.push(`<sub>Live-updated by DiffSentry on every push. Use \`@${opts.botName} ship\` for a verdict, \`@${opts.botName} timeline\` for full history.</sub>`);
+  lines.push(t("sticky.footer", { botName: opts.botName }));
 
   return lines.join("\n");
-}
-
-function capitalize(s: string): string {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
 /**

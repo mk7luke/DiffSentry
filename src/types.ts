@@ -388,6 +388,9 @@ export interface ReviewComment {
   effort?: CommentEffort;
   // CodeRabbit-style metadata used by the renderer.
   title?: string;
+  /** `title` in the review's language, for drawing. `title` itself stays English
+   *  because storage and dedup key on it. Set by the built-in scanners. */
+  displayTitle?: string;
   suggestion?: string;
   suggestionLanguage?: "diff" | "suggestion";
   aiAgentPrompt?: string;
@@ -441,6 +444,8 @@ export interface ReviewComment {
   /** Set by the static-analysis integration so callers can record the producing
    *  analyzer ("eslint" / "tsc" / "semgrep") without sniffing the rendered body. */
   staticSource?: "eslint" | "tsc" | "semgrep";
+  /** Set by the diff safety scanner (secrets, merge markers). */
+  safetyScanner?: true;
 }
 
 // ─── Review Result ─────────────────────────────────────────────
@@ -751,6 +756,8 @@ export interface CustomCheck {
 export type CheckOutcome = "passed" | "failed" | "inconclusive";
 
 export interface CheckResult {
+  /** Set on our own title and description checks, whose names get translated. */
+  builtin?: "title" | "description";
   name: string;
   mode: CheckMode;
   outcome: CheckOutcome;

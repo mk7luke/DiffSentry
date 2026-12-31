@@ -438,6 +438,35 @@ from stale or feature branches that don't contain it. A `.diffsentry.yaml`
 that exists only on a PR branch is ignored; merge it to the default branch
 to make it take effect.
 
+### Language
+
+Set `language` to get DiffSentry's posts on pull requests and issues in your
+language. Use a tag such as `zh-CN` (recommended) or a plain name such as
+`Spanish`:
+
+```yaml
+language: "zh-CN"
+```
+
+There are two kinds of text:
+
+- **AI-written text** (findings, summaries, chat answers) follows a tag or a
+  name.
+- **Fixed text** (headings, tables, replies) needs a translation catalog in
+  `src/locales/`. Without one it stays English.
+
+**Only the English catalog ships today.** If you set another language, the AI
+text is translated, but the fixed text is still English until a catalog exists.
+You can [add one](CONTRIBUTING.md#add-a-language).
+
+DiffSentry picks a catalog by language tag. `zh` uses the `zh-CN` catalog.
+`zh-TW` does not, because it uses a different writing system (Traditional
+Chinese). A name such as `Spanish` does not select a catalog, so prefer a tag.
+
+These stay in English: commands, config keys, commit messages, stored rule
+names, the titles of pull requests that DiffSentry opens, and the fixed text of
+the prompts for AI agents.
+
 ### Automatic release notes on a green PR
 
 Off by default. Turn it on and DiffSentry posts release notes without being

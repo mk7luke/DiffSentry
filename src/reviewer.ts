@@ -5,6 +5,7 @@ import { FailoverProvider } from "./ai/failover.js";
 import { isAiTimeoutError } from "./ai/timeout.js";
 import { EMPTY_THREAD_SUMMARY, GitHubClient, REVIEW_STATUS_CONTEXT, type ReviewThreadSummary } from "./github.js";
 import { assessShipSignals, renderShipCheck, resolveDisplayVerdict, resolveReviewStatus, type CommitStatusLike, type ThreadGate } from "./ship-check.js";
+import { en, LANGUAGE_LEARNING_ID, languageInstruction, translatorFor, type Translator } from "./i18n.js";
 import { loadRepoConfig, mergeWithDefaults, shouldReviewPR, isPathIncluded } from "./repo-config.js";
 import { WALKTHROUGH_MARKER, formatWalkthrough, formatWalkthroughInner, wrapWalkthroughCollapse, formatPRSummary } from "./walkthrough.js";
 import { parseCommand, formatHelpMessage, formatConfigMessage, formatUnknownCommandMessage } from "./commands.js";
@@ -21,7 +22,8 @@ import {
 import { verifyFindings } from "./ai/verify.js";
 import { LearningsStore, synthesizeLearning, extractFindingMeta, formatFindingLocation, type FindingContext } from "./learnings.js";
 import { parseIssueReferences, fetchLinkedIssues, formatIssuesForWalkthrough } from "./issues.js";
-import { runPreMergeChecks, formatCheckResults, getOverallStatus, describePreMergeStatus, buildCheckPrompt, parseCheckResponse } from "./pre-merge.js";
+import { runPreMergeChecks, formatCheckResults, getOverallStatus, describePreMergeStatus, clampStatusDescription, buildCheckPrompt, parseCheckResponse } from "./pre-merge.js";
+import type { TouchKind } from "./stacked-pr.js";
 import { generateDocstrings, generateTests, simplifyCode, autofix, formatTouchReply } from "./finishing-touches.js";
 import { formatReviewBody, reconcileApproval, isVisiblyActionable, isQuietOverflow } from "./review-body.js";
 import { encodeState, encodeStateRef, extractState, replaceState, isTrivialPatch, WalkthroughState } from "./walkthrough-state.js";
@@ -42,6 +44,7 @@ import {
 import { recordRepo, recordPR, recordReview, recordFindings, recordPatternHits, recordIssue, recordIssueAction, getSuppressedFingerprints, listCustomRulesForRepo, deleteReviewJob, getWalkthroughState, saveWalkthroughState } from "./storage/dao.js";
 import { applyReactionFeedback } from "./feedback.js";
 import { runSafetyScanners } from "./safety-scanner.js";
+import { findingSource } from "./finding-source.js";
 import { runPatternChecks } from "./pattern-checks.js";
 import { runStaticAnalysis, resolveCheckoutDir, dedupeStaticFindings } from "./static-analysis.js";
 import { scanDependencyChanges, renderDepBlock } from "./dep-scanner.js";
@@ -225,16 +228,15 @@ export function dropContextOnlyFindings(
  * corpus (`tests/e2e/reference/2026-09/coderabbit/inline.md:982`;
  * `2026-09/drift.md:191` for the failure form).
  */
-export const THREAD_RESOLVED_NOTE = "✅ Review thread resolved.";
-export const THREAD_RESOLVE_FAILED_NOTE =
-  "I couldn't resolve this review thread on the repository platform, so it remains open. Please retry or resolve it manually.";
+const THREAD_RESOLVED_KEY = "replies.threadResolved";
+const THREAD_RESOLVE_FAILED_KEY = "replies.threadNotResolved";
 
 const WALKTHROUGH_START = "<!-- walkthrough_start -->";
 const WALKTHROUGH_END = "<!-- walkthrough_end -->";
 const STATUS_MARKER = "<!-- DiffSentry Status -->";
 
-function tipsFooter(botName: string): string {
-  return `\n\n---\n\n<sub>Comment \`@${botName} help\` to get the list of available commands and usage tips.</sub>`;
+function tipsFooter(botName: string, t: Translator): string {
+  return `\n\n---\n\n${t("walkthrough.tips", { botName })}`;
 }
 
 /**
@@ -269,8 +271,7 @@ function tipsFooter(botName: string): string {
  * nothing, would be one more affordance declared with nothing behind it —
  * which is the defect this change exists to close.
  */
-export function finishingTouchesBlock(headBranch: string): string {
-  const branchLabel = headBranch ? `\`${headBranch}\`` : "this branch";
+export function finishingTouchesBlock(headBranch: string, t: Translator = en): string {
   const box = (action: string, delivery: "branch" | "stacked", label: string) =>
     `- [ ] <!-- ${JSON.stringify({ checkboxId: randomUUID(), action, delivery })} -->   ${label}`;
 
@@ -287,31 +288,35 @@ export function finishingTouchesBlock(headBranch: string): string {
 
   return [
     "<details>",
-    "<summary>✨ Finishing Touches</summary>",
+    `<summary>${t("walkthrough.finishingTouches.summary")}</summary>`,
     "",
     ...touch(
-      "🧪 Generate unit tests (beta)",
+      t("walkthrough.finishingTouches.tests"),
       "generate_tests",
-      "Create PR with unit tests",
-      `Commit unit tests in branch ${branchLabel}`,
+      t("walkthrough.finishingTouches.testsStacked"),
+      headBranch
+        ? t("walkthrough.finishingTouches.testsBranch", { branch: headBranch })
+        : t("walkthrough.finishingTouches.testsThisBranch"),
     ),
     ...touch(
-      "📝 Generate docstrings (beta)",
+      t("walkthrough.finishingTouches.docstrings"),
       "generate_docstrings",
-      "Create stacked PR",
-      "Commit on current branch",
+      t("walkthrough.finishingTouches.stacked"),
+      t("walkthrough.finishingTouches.currentBranch"),
     ),
     ...touch(
-      "🧹 Simplify (beta)",
+      t("walkthrough.finishingTouches.simplify"),
       "simplify",
-      "Create PR with simplified code",
-      `Commit simplified code in branch ${branchLabel}`,
+      t("walkthrough.finishingTouches.simplifyStacked"),
+      headBranch
+        ? t("walkthrough.finishingTouches.simplifyBranch", { branch: headBranch })
+        : t("walkthrough.finishingTouches.simplifyThisBranch"),
     ),
     ...touch(
-      "🪄 Autofix unresolved comments (beta)",
+      t("walkthrough.finishingTouches.autofix"),
       "autofix",
-      "Create stacked PR",
-      "Commit on current branch",
+      t("walkthrough.finishingTouches.stacked"),
+      t("walkthrough.finishingTouches.currentBranch"),
     ),
     "</details>",
   ].join("\n");
@@ -323,49 +328,20 @@ export function finishingTouchesBlock(headBranch: string): string {
  * branch and the user should not have to wait for the receipt to find out
  * which one they picked.
  */
-function deliveryAck(what: string, delivery: CodegenDelivery | undefined): string {
-  return delivery === "stacked"
-    ? `${what}, to deliver as a stacked PR...`
-    : `${what}...`;
+function deliveryAck(kind: TouchKind, delivery: CodegenDelivery | undefined, t: Translator): string {
+  return delivery === "stacked" ? t(`touch.startedStacked.${kind}`) : t(`touch.started.${kind}`);
 }
 
-function actionsPerformed(action: string, note?: string): string {
-  const inner = note ? `${action}\n\n> ${note}` : action;
+function actionsPerformed(action: string, t: Translator): string {
   return [
     "<details>",
-    "<summary>✅ Actions performed</summary>",
+    `<summary>${t("replies.actionsPerformed")}</summary>`,
     "",
-    inner,
+    action,
     "",
     "</details>",
     "",
     "<!-- This is an auto-generated reply by DiffSentry -->",
-  ].join("\n");
-}
-
-function pauseNotice(botName: string, reason: "manual" | "auto", threshold?: number): string {
-  const heading = "## Reviews paused";
-  const body = reason === "auto" && threshold
-    ? `It looks like this branch is under active development. To avoid overwhelming you with review comments, DiffSentry has automatically paused after ${threshold} reviewed commits. You can configure this behavior by changing the \`reviews.auto_review.auto_pause_after_reviewed_commits\` setting.`
-    : `Automatic reviews are paused for this PR.`;
-  return [
-    "> [!NOTE]",
-    `> ${heading}`,
-    "> ",
-    `> ${body}`,
-    "> ",
-    "> Use the following commands to manage reviews:",
-    `> - \`@${botName} resume\` to resume automatic reviews.`,
-    `> - \`@${botName} review\` to trigger a single review.`,
-  ].join("\n");
-}
-
-function resumeNotice(): string {
-  return [
-    "> [!NOTE]",
-    "> ## Reviews resumed",
-    "> ",
-    "> Automatic reviews have been re-enabled for this PR.",
   ].join("\n");
 }
 
@@ -398,8 +374,8 @@ function issueKey(owner: string, repo: string, issueNumber: number): string {
   return `issue:${owner}/${repo}#${issueNumber}`;
 }
 
-function issueTipsFooter(botName: string): string {
-  return `\n\n---\n\n<sub>Comment \`@${botName} help\` for issue commands. Mention me with a question to get a grounded answer.</sub>`;
+function issueTipsFooter(botName: string, t: Translator): string {
+  return `\n\n---\n\n${t("issueCommands.tips", { botName })}`;
 }
 
 export class Reviewer {
@@ -619,9 +595,11 @@ export class Reviewer {
       logger.child({ owner, repo, pr: pullNumber }).warn({ err }, "Could not list PR commits for the addressed note");
       return undefined;
     }
+    // The push path has no repo config; the review pass left the language in state.
+    const t = translatorFor(state.language);
     return (fingerprint: string) => {
       const range = addressedCommitRange(findingShas[fingerprint], shas);
-      return range ? renderAddressedNote(range) : null;
+      return range ? renderAddressedNote(range, t) : null;
     };
   }
 
@@ -711,8 +689,8 @@ export class Reviewer {
 
   // ─── Stale review-status refresh ─────────────────────────────
   /**
-   * `reviews.thread_gate` for a repo, read from the default branch like every
-   * other config read. Best-effort by design: this only ever chooses between
+   * `reviews.thread_gate` and `language` for a repo, read from the default branch
+   * like every other config read. Best-effort by design: this only ever chooses between
    * gating and not gating, so an unreadable config falls back to the documented
    * default rather than aborting the status sync.
    */
@@ -720,7 +698,7 @@ export class Reviewer {
     installationId: number,
     owner: string,
     repo: string,
-  ): Promise<ThreadGate | undefined> {
+  ): Promise<{ gate?: ThreadGate; language?: unknown }> {
     try {
       const octokit = await this.github.getInstallationOctokit(installationId);
       const cfg = mergeWithDefaults(await loadRepoConfig(octokit, owner, repo, "HEAD"));
@@ -730,12 +708,12 @@ export class Reviewer {
       // `resolveReviewStatus` asks `=== "blocking"` — so a typo like `blockign`
       // arriving raw would silently disable the gate on the webhook path, the
       // most frequent trigger of all.
-      return cfg.reviews?.thread_gate === "off" ? "off" : "blocking";
+      return { gate: cfg.reviews?.thread_gate === "off" ? "off" : "blocking", language: cfg.language };
     } catch (err) {
       // Silent fallback would make a mis-set gate indistinguishable from an
       // unreachable config, so leave a trace even though the fallback is safe.
       logger.warn({ err, owner, repo }, "Could not read reviews.thread_gate — using the default gate");
-      return undefined;
+      return {};
     }
   }
 
@@ -772,7 +750,7 @@ export class Reviewer {
     owner: string,
     repo: string,
     pullNumber: number,
-    opts: { headSha?: string; threads?: ReviewThreadSummary; gate?: ThreadGate } = {},
+    opts: { headSha?: string; threads?: ReviewThreadSummary; gate?: ThreadGate; t?: Translator } = {},
   ): Promise<boolean> {
     const log = logger.child({ owner, repo, pr: pullNumber });
     try {
@@ -794,15 +772,21 @@ export class Reviewer {
       // without this load, `reviews.thread_gate: off` would be silently ignored
       // on every trigger but `ship`. Fully guarded: a config we can't read falls
       // through to the default rather than failing the whole sync.
-      const gate = opts.gate ?? (await this.loadThreadGate(installationId, owner, repo));
+      // A caller that passes the gate has the config, and passes its language too.
+      const loaded: { gate?: ThreadGate; language?: unknown } = opts.gate
+        ? { gate: opts.gate }
+        : await this.loadThreadGate(installationId, owner, repo);
+      const gate = loaded.gate;
+      const t = opts.t ?? translatorFor(loaded.language);
 
       // No approval: this path has no verdict of its own, and re-deriving one
       // from the last review would resurrect a REQUEST_CHANGES whose threads are
       // now resolved — the exact staleness this is here to clear.
       const target = resolveReviewStatus({
         threads,
-        successDescription: "All review threads resolved",
+        successDescription: t("reviewStatus.threadsResolved"),
         gate,
+        t,
       });
       if (target.state === current) return false;
 
@@ -1078,7 +1062,12 @@ export class Reviewer {
       const response = await this.ai.chat(context, RELEASE_NOTES_PROMPT, repoConfig);
       await this.github.upsertComment(
         installationId, owner, repo, pullNumber,
-        renderAutoReleaseNotes({ notes: response, headSha, botName: this.config.botName }),
+        renderAutoReleaseNotes({
+          notes: response,
+          headSha,
+          botName: this.config.botName,
+          t: translatorFor(repoConfig.language),
+        }),
         AUTO_RELEASE_NOTES_MARKER,
       );
       log.info("Posted automatic release notes");
@@ -1127,6 +1116,7 @@ export class Reviewer {
       approval?: "APPROVE" | "COMMENT" | "REQUEST_CHANGES";
       successDescription: string;
       gate?: ThreadGate;
+      t: Translator;
     },
     signal: AbortSignal | undefined,
     onStatusError: (err: unknown) => void,
@@ -1152,6 +1142,7 @@ export class Reviewer {
       threads: liveThreads,
       successDescription: opts.successDescription,
       gate: opts.gate,
+      t: opts.t,
     });
     await this.github.setCommitStatus(
       installationId, owner, repo, headSha,
@@ -1308,6 +1299,8 @@ export class Reviewer {
     bus.publish("review.started", { owner, repo, number: pullNumber, mode });
     let reviewOutcome: "finished" | "failed" = "finished";
     let reviewError: string | undefined;
+    // English until the config is loaded; the failure comment below needs it too.
+    let t: Translator = en;
 
     try {
       // Operator max-files override (repo > global > env default). Resolved
@@ -1328,6 +1321,7 @@ export class Reviewer {
       log.info("Loading repo configuration");
       const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
       const repoConfig = mergeWithDefaults(rawConfig);
+      t = translatorFor(repoConfig.language);
 
       // Operator profile override (repo > global default) wins over the
       // .diffsentry.yaml profile. Applied onto repoConfig so it flows through
@@ -1358,7 +1352,7 @@ export class Reviewer {
           pausedPRs.add(key);
           await this.github.postComment(
             installationId, owner, repo, pullNumber,
-            pauseNotice(this.config.botName, "auto", pauseThreshold), signal,
+            t("replies.autoPaused", { count: pauseThreshold, botName: this.config.botName }), signal,
           );
           return;
         }
@@ -1370,7 +1364,7 @@ export class Reviewer {
 
       // Post initial "in review" status comment
       const statusBody = STATUS_MARKER + "\n" +
-        `> :eyes: **DiffSentry** is reviewing this ${mode === "full" ? "pull request" : "update"}... hang tight.`;
+        t(mode === "full" ? "reviewProgress.reviewingPullRequest" : "reviewProgress.reviewingUpdate");
       try {
         await this.github.upsertComment(
           installationId, owner, repo, pullNumber,
@@ -1385,7 +1379,7 @@ export class Reviewer {
       if (repoConfig.reviews?.commit_status !== false) {
         await this.github.setCommitStatus(
           installationId, owner, repo, context.headSha,
-          "pending", "Review in progress...", REVIEW_STATUS_CONTEXT, signal
+          "pending", clampStatusDescription(t("reviewStatus.inProgress")), REVIEW_STATUS_CONTEXT, signal
         ).catch((err) => log.warn({ err }, "Failed to set pending commit status"));
       }
 
@@ -1454,11 +1448,11 @@ export class Reviewer {
         // "…reviewing… hang tight" status comment gets resolved rather than
         // left hanging forever. `filesSkippedSimilar` is excluded on purpose:
         // in incremental mode it means nothing new changed (a true no-op).
-        const skippedGroups: Array<{ label: string; files: string[] }> = [
-          { label: "Ignored (minified, generated, or lockfile)", files: context.ignoredFiles ?? [] },
-          { label: "Excluded by path filters", files: filesIgnoredByPathFilter.map((f) => f.path) },
-          { label: "Beyond the max-files-per-review cap", files: context.cappedFiles ?? [] },
-          { label: "No reviewable changes", files: filesSkippedTrivial },
+        const skippedGroups = [
+          { label: "ignored" as const, files: context.ignoredFiles ?? [] },
+          { label: "filtered" as const, files: filesIgnoredByPathFilter.map((f) => f.path) },
+          { label: "capped" as const, files: context.cappedFiles ?? [] },
+          { label: "trivial" as const, files: filesSkippedTrivial },
         ].filter((g) => g.files.length > 0);
 
         if (skippedGroups.length > 0) {
@@ -1471,18 +1465,16 @@ export class Reviewer {
           const MAX_FILES_PER_GROUP = 50;
           const body =
             STATUS_MARKER + "\n" +
-            `> ⏭️ **DiffSentry** — no reviewable changes. ` +
-            `This ${mode === "full" ? "pull request" : "update"} only contains ` +
-            `${totalSkipped} file${totalSkipped === 1 ? "" : "s"} DiffSentry skips, ` +
-            `so there's nothing to review.\n\n` +
+            t(mode === "full" ? "reviewProgress.skippedPullRequest" : "reviewProgress.skippedUpdate", { count: totalSkipped }) +
+            "\n\n" +
             skippedGroups
               .map((g) => {
                 const shown = g.files.slice(0, MAX_FILES_PER_GROUP);
                 const overflow = g.files.length - shown.length;
                 return (
-                  `<details><summary>${g.label} (${g.files.length})</summary>\n\n` +
+                  `<details><summary>${t(`reviewProgress.skippedGroups.${g.label}`, { count: g.files.length })}</summary>\n\n` +
                   shown.map((f) => `- \`${f}\``).join("\n") +
-                  (overflow > 0 ? `\n- …and ${overflow} more` : "") +
+                  (overflow > 0 ? "\n" + t("reviewProgress.moreFiles", { count: overflow }) : "") +
                   `\n</details>`
                 );
               })
@@ -1505,7 +1497,7 @@ export class Reviewer {
           // instead of assumed green.
           await this.writeReviewStatus(
             installationId, owner, repo, context.headSha, pullNumber,
-            { successDescription: "No reviewable files", gate: repoConfig.reviews?.thread_gate },
+            { successDescription: t("reviewStatus.noFiles"), gate: repoConfig.reviews?.thread_gate, t },
             signal,
             () => {},
           );
@@ -1621,11 +1613,12 @@ export class Reviewer {
       const knowledgeLearnings = [...relevantLearnings];
 
       // Inject language preference
-      if (repoConfig.language) {
+      const instruction = languageInstruction(repoConfig.language);
+      if (instruction) {
         knowledgeLearnings.unshift({
-          id: "__lang__",
+          id: LANGUAGE_LEARNING_ID,
           repo: repoFullName,
-          content: `Respond in ${repoConfig.language} language.`,
+          content: instruction,
           createdAt: "",
         });
       }
@@ -1660,6 +1653,7 @@ export class Reviewer {
         config: repoConfig.reviews?.static_analysis,
         signal,
         logger: log,
+        t,
       }).catch((err) => {
         // runStaticAnalysis is already non-throwing; this is belt-and-suspenders
         // so a static-analysis failure can never fail the whole review.
@@ -1794,7 +1788,7 @@ export class Reviewer {
             const bullets = relatedPRs
               .map((pr) => `- [${owner}/${repo}#${pr.number}](${pr.url}) — ${pr.title}`)
               .join("\n");
-            relatedPRsSection = `\n\n**Possibly related PRs**\n\n${bullets}`;
+            relatedPRsSection = "\n\n" + t("relatedPrs", { bullets });
           }
         } catch {
           // Best effort
@@ -1826,13 +1820,13 @@ export class Reviewer {
             repoConfig.reviews.pre_merge_checks,
             async (name, instruction) =>
               parseCheckResponse(
-                await this.ai.chat(checksContext, buildCheckPrompt(name, instruction, unavailableFiles)),
+                await this.ai.chat(checksContext, buildCheckPrompt(name, instruction, unavailableFiles), repoConfig),
               ),
           );
           if (checkResults.length > 0) {
-            preMergeBlock = formatCheckResults(checkResults);
+            preMergeBlock = formatCheckResults(checkResults, t);
             preMergeStatus = getOverallStatus(checkResults);
-            preMergeDescription = describePreMergeStatus(checkResults);
+            preMergeDescription = describePreMergeStatus(checkResults, t);
           }
         } catch (err) {
           log.warn({ err }, "Pre-merge checks failed");
@@ -1841,7 +1835,7 @@ export class Reviewer {
 
       // Run safety scanners (secrets, merge markers) on the diff and merge
       // findings into the review BEFORE risk assessment so they count.
-      const safetyFindings = runSafetyScanners(context.files);
+      const safetyFindings = runSafetyScanners(context.files, t);
       if (safetyFindings.length > 0) {
         log.info({ count: safetyFindings.length }, "Safety scanner produced findings");
         reviewResult.comments = [...safetyFindings, ...reviewResult.comments];
@@ -1854,7 +1848,7 @@ export class Reviewer {
       // Run anti-pattern + built-in heuristic checks. Admin-authored custom
       // rules (global + this repo's scope) compile in alongside the built-ins
       // and the .diffsentry.yaml anti_patterns.
-      const patternFindings = runPatternChecks(context.files, repoConfig, listCustomRulesForRepo(owner, repo));
+      const patternFindings = runPatternChecks(context.files, repoConfig, listCustomRulesForRepo(owner, repo), t);
       if (patternFindings.length > 0) {
         log.info({ count: patternFindings.length }, "Pattern checks produced findings");
         reviewResult.comments = [...patternFindings, ...reviewResult.comments];
@@ -1952,7 +1946,7 @@ export class Reviewer {
       let commitFindings: ReturnType<typeof reviewCommitMessages> = [];
       try {
         const commits = await this.github.listPRCommits(installationId, owner, repo, pullNumber, signal);
-        commitFindings = reviewCommitMessages(commits);
+        commitFindings = reviewCommitMessages(commits, t);
       } catch (err) {
         log.debug({ err }, "listPRCommits failed");
       }
@@ -1992,6 +1986,7 @@ export class Reviewer {
             ...(context.cappedFiles ?? []),
             ...driftBudget.filesOmitted,
           ],
+          repoConfig,
         });
       } catch (err) {
         log.debug({ err }, "Drift detection failed");
@@ -2036,6 +2031,9 @@ export class Reviewer {
                 confidence: f.confidence,
               },
               { path: f.path ?? "", line: 0, prLevel: true },
+              undefined,
+              undefined,
+              t,
             ),
           );
         }
@@ -2115,7 +2113,7 @@ export class Reviewer {
       // Append prior-discussions footer to each AI/safety/pattern finding
       if (priorByPath instanceof Map && priorByPath.size > 0) {
         for (const c of reviewResult.comments) {
-          const tail = renderPriorDiscussionsBlock(c.path, c.line, priorByPath as Map<string, any>);
+          const tail = renderPriorDiscussionsBlock(c.path, c.line, priorByPath as Map<string, any>, undefined, t);
           if (tail) c.body = c.body + tail;
         }
       }
@@ -2154,33 +2152,34 @@ export class Reviewer {
       // Post walkthrough comment
       if (walkthroughResult && walkthroughEnabled) {
         const walkthroughConfig = repoConfig.reviews?.walkthrough || {};
-        let inner = formatWalkthroughInner(walkthroughResult, walkthroughConfig);
+        let inner = formatWalkthroughInner(walkthroughResult, walkthroughConfig, t);
 
         // Insight blocks inside the walkthrough collapse. The risk *verdict*
         // is not one of them — it is rendered at top level below, outside the
         // collapse; only the factor table that justifies it belongs in here.
-        const riskFactors = renderRiskFactors(risk);
+        const riskFactors = renderRiskFactors(risk, t);
         if (riskFactors) inner += "\n\n" + riskFactors;
-        const covBlock = renderCoverageBlock(coverage);
+        const covBlock = renderCoverageBlock(coverage, t);
         if (covBlock) inner += "\n\n" + covBlock;
-        const calBlock = renderSeverityCalibrationBlock(calibration);
+        const calBlock = renderSeverityCalibrationBlock(calibration, t);
         if (calBlock) inner += "\n\n" + calBlock;
-        const depBlock = renderDepBlock(depDeltas);
+        const depBlock = renderDepBlock(depDeltas, t);
         if (depBlock) inner += "\n\n" + depBlock;
         // Warning-level drift is now surfaced as PR-level findings on the review
         // (see the fold above); render only the remaining info-level drift here
         // so it isn't reported twice.
-        const driftBlock = renderDriftBlock(driftFindings.filter((f) => f.level !== "warning"));
+        const driftBlock = renderDriftBlock(driftFindings.filter((f) => f.level !== "warning"), t);
         if (driftBlock) inner += "\n\n" + driftBlock;
-        const coachBlock = renderCommitCoachBlock(commitFindings);
+        const coachBlock = renderCommitCoachBlock(commitFindings, t);
         if (coachBlock) inner += "\n\n" + coachBlock;
-        const titleFinding = reviewPRTitle(context.title);
-        const titleBlock = renderTitleCoachBlock(context.title, titleFinding);
+        const titleFinding = reviewPRTitle(context.title, t);
+        const titleBlock = renderTitleCoachBlock(context.title, titleFinding, t);
         if (titleBlock) inner += "\n\n" + titleBlock;
         const licenseOffenders = scanLicenseHeaders(context.files, repoConfig.reviews?.license_header);
         const licenseBlock = renderLicenseHeaderBlock(
           licenseOffenders,
           repoConfig.reviews?.license_header?.required ?? "",
+          t,
         );
         if (licenseBlock) inner += "\n\n" + licenseBlock;
         // Single ranked Suggested Reviewers block: blame weight + CODEOWNERS,
@@ -2188,12 +2187,12 @@ export class Reviewer {
         // renderer when CODEOWNERS isn't present.
         const combined = combineReviewers(blameReviewers, codeownersOwners, 5);
         const reviewersBlock = combined.length > 0
-          ? renderCombinedReviewers(combined)
-          : renderSuggestedReviewers(blameReviewers);
+          ? renderCombinedReviewers(combined, t)
+          : renderSuggestedReviewers(blameReviewers, t);
         if (reviewersBlock) inner += "\n\n" + reviewersBlock;
-        const deltaBlock = renderReviewerDeltaBlock(reviewerDeltas);
+        const deltaBlock = renderReviewerDeltaBlock(reviewerDeltas, t);
         if (deltaBlock) inner += "\n\n" + deltaBlock;
-        const confBlock = renderConfidenceAggregate(reviewResult);
+        const confBlock = renderConfidenceAggregate(reviewResult, t);
         if (confBlock) inner += "\n\n" + confBlock;
 
         // PR splitting heuristic
@@ -2210,16 +2209,16 @@ export class Reviewer {
             totalChangedLines: totalLines,
           })
         ) {
-          inner += "\n\n" + renderSplitSuggestion(cohorts);
+          inner += "\n\n" + renderSplitSuggestion(cohorts, t);
         }
 
         // Append related PRs and linked issues inside the walkthrough collapse
         if (relatedPRsSection) inner += relatedPRsSection;
         if (linkedIssues.length > 0) {
-          inner += "\n\n" + formatIssuesForWalkthrough(linkedIssues);
+          inner += "\n\n" + formatIssuesForWalkthrough(linkedIssues, t);
         }
 
-        const wrapped = wrapWalkthroughCollapse(inner, walkthroughConfig.collapse !== false);
+        const wrapped = wrapWalkthroughCollapse(inner, walkthroughConfig.collapse !== false, t);
 
         let walkthroughBody =
           WALKTHROUGH_MARKER + "\n" + WALKTHROUGH_START + "\n\n" + wrapped + "\n\n" + WALKTHROUGH_END;
@@ -2227,7 +2226,7 @@ export class Reviewer {
         // The merge-risk verdict, at top level and outside every <details>, so
         // the one judgement DiffSentry has about the whole PR is readable at
         // zero clicks. See renderRiskVerdict.
-        walkthroughBody += "\n\n" + renderRiskVerdict(risk, context.headSha);
+        walkthroughBody += "\n\n" + renderRiskVerdict(risk, context.headSha, t);
 
         // Pre-merge checks block as sibling <details>
         if (preMergeBlock) {
@@ -2240,12 +2239,12 @@ export class Reviewer {
         // Finishing touches checkboxes
         walkthroughBody +=
           "\n\n<!-- finishing_touch_checkbox_start -->\n\n" +
-          finishingTouchesBlock(context.headBranch) +
+          finishingTouchesBlock(context.headBranch, t) +
           "\n\n<!-- finishing_touch_checkbox_end -->";
 
         // Tips footer
         walkthroughBody +=
-          "\n\n<!-- tips_start -->" + tipsFooter(this.config.botName) + "\n\n<!-- tips_end -->";
+          "\n\n<!-- tips_start -->" + tipsFooter(this.config.botName, t) + "\n\n<!-- tips_end -->";
 
         // Internal state blob (base64(gzip(JSON))) for incremental review.
         const riskHistory = (priorState?.riskHistory ?? []).slice(-19);
@@ -2258,6 +2257,7 @@ export class Reviewer {
         );
         const newState: WalkthroughState = {
           v: 1,
+          language: repoConfig.language,
           lastReviewedSha: context.headSha,
           fileShas: { ...(priorState?.fileShas ?? {}), ...currentFileShas },
           postedFingerprints,
@@ -2334,7 +2334,7 @@ export class Reviewer {
       // Inject summary into PR description
       if (walkthroughResult && summaryEnabled) {
         try {
-          const prSummary = formatPRSummary(walkthroughResult);
+          const prSummary = formatPRSummary(walkthroughResult, t);
           const written = await this.github.upsertSummaryInPRDescription(
             installationId, owner, repo, pullNumber, prSummary, signal,
           );
@@ -2491,7 +2491,7 @@ export class Reviewer {
       // longer hand-prepend it here, so the flag is the single source of truth
       // and the two can't drift out of sync.
       if (reviewResult.summaryIsFallback) {
-        reviewResult.summary = synthesizeReviewSummary(reviewResult, context);
+        reviewResult.summary = synthesizeReviewSummary(reviewResult, context, t);
       }
 
       // Compose CodeRabbit-style review body before submission
@@ -2515,15 +2515,14 @@ export class Reviewer {
           mode === "incremental" && priorState?.lastReviewedSha
             ? priorState.lastReviewedSha
             : undefined,
-        configUsed: hasYaml ? "`.diffsentry.yaml`" : "defaults",
+        configUsed: hasYaml ? "`.diffsentry.yaml`" : undefined,
         plan: undefined,
         botName: this.config.botName,
         walkthroughPosted: walkthroughEnabled,
-      });
+      }, t);
 
       if (reviewResult.servedBy === "backup") {
-        reviewResult.summary +=
-          "\n\n<sub>ℹ️ The primary review model was unavailable; this review was generated by the configured backup provider.</sub>";
+        reviewResult.summary += "\n\n" + t("reviewBody.backupProvider");
       }
 
       // Persist this review to SQLite (best-effort; no-op if DB disabled).
@@ -2543,24 +2542,7 @@ export class Reviewer {
       // above (the review row didn't exist when they were made) and flush them.
       setCostReviewId(reviewId);
       if (reviewId !== null) {
-        recordFindings(reviewId, reviewResult.comments, (c) => {
-          // Tag source by which producer emitted the finding. Safety-scanner
-          // findings carry "security"/"issue" + "critical" for secrets/markers,
-          // and have a fingerprint shape we already use; pattern-checks produce
-          // anti-pattern findings. Map heuristically — close enough for the
-          // dashboard's source filter.
-          // Static-analysis findings carry an explicit analyzer tag — record the
-          // producing tool ("eslint" / "tsc" / "semgrep") verbatim.
-          if (c.staticSource) return c.staticSource;
-          if (c.fingerprint && c.body?.includes("DiffSentry's safety scanner")) return "safety";
-          // Pattern-engine findings carry an explicit origin tag; fall back to
-          // body-sniffing only for anything that predates it.
-          if (c.patternSource === "builtin") return "builtin";
-          if (c.patternSource === "custom") return "custom";
-          if (c.body?.includes("DiffSentry built-in pattern check")) return "builtin";
-          if (c.body?.includes("Project anti-pattern")) return "custom";
-          return "ai";
-        });
+        recordFindings(reviewId, reviewResult.comments, findingSource);
         recordPatternHits({
           owner,
           repo,
@@ -2569,7 +2551,7 @@ export class Reviewer {
             ...safetyFindings.map((f) => ({ ruleName: f.title ?? "safety", source: "safety" as const, fingerprint: f.fingerprint })),
             ...patternFindings.map((f) => ({
               ruleName: f.title ?? "pattern",
-              source: (f.patternSource ?? (f.body?.includes("Project anti-pattern") ? "custom" : "builtin")) as "builtin" | "custom",
+              source: f.patternSource ?? "builtin",
               fingerprint: f.fingerprint,
               customRuleId: f.customRuleId,
             })),
@@ -2604,7 +2586,7 @@ export class Reviewer {
         "Review complete, submitting to GitHub"
       );
       review.phase("posting review");
-      await this.github.submitReview(installationId, context, reviewResult, signal);
+      await this.github.submitReview(installationId, context, reviewResult, signal, t);
 
       // Upsert the sticky pinned status comment (separate from the
       // walkthrough — short, scannable snapshot of current PR state).
@@ -2655,6 +2637,7 @@ export class Reviewer {
           approval: reviewResult.approval,
           threads: liveThreads ?? EMPTY_THREAD_SUMMARY,
           gate: repoConfig.reviews?.thread_gate,
+          t,
         });
         const stickyBody = renderStickyStatus({
           reviewState: displayVerdict.state,
@@ -2672,6 +2655,7 @@ export class Reviewer {
           repo,
           botName: this.config.botName,
           riskHistory: (priorState?.riskHistory ?? []).concat(risk.score).slice(-20),
+          t,
         });
         await this.github.upsertComment(installationId, owner, repo, pullNumber, stickyBody, STICKY_MARKER, signal);
       } catch (err) {
@@ -2679,13 +2663,12 @@ export class Reviewer {
       }
 
       // Update status comment to show completion
-      const approvalEmoji = reviewResult.approval === "APPROVE" ? ":white_check_mark:"
-        : reviewResult.approval === "REQUEST_CHANGES" ? ":x:" : ":speech_balloon:";
-      const approvalText = reviewResult.approval === "APPROVE" ? "Looks good!"
-        : reviewResult.approval === "REQUEST_CHANGES" ? "Changes requested"
-        : "Review complete with comments";
       const finalStatusBody = STATUS_MARKER + "\n" +
-        `> ${approvalEmoji} **DiffSentry** has completed the review — ${approvalText}`;
+        t(
+          reviewResult.approval === "APPROVE" ? "reviewProgress.approved"
+            : reviewResult.approval === "REQUEST_CHANGES" ? "reviewProgress.changesRequested"
+            : "reviewProgress.commented",
+        );
       try {
         await this.github.upsertComment(
           installationId, owner, repo, pullNumber,
@@ -2708,8 +2691,9 @@ export class Reviewer {
           {
             approval: reviewResult.approval,
             successDescription:
-              reviewResult.approval === "APPROVE" ? "Looks good!" : "Review complete with comments",
+              t(reviewResult.approval === "APPROVE" ? "reviewStatus.approved" : "reviewStatus.commented"),
             gate: repoConfig.reviews?.thread_gate,
+            t,
           },
           signal,
           (err) => log.warn({ err }, "Failed to set commit status"),
@@ -2731,11 +2715,10 @@ export class Reviewer {
       // Replace the "is reviewing..." status comment with a visible failure so a
       // hung/timed-out AI call doesn't leave the PR looking like it's still in
       // progress (or, worse, silently succeed with no findings). Best-effort.
-      const failedReason = isAiTimeoutError(err)
-        ? "the AI request timed out"
-        : reviewError;
       const failedStatusBody = STATUS_MARKER + "\n" +
-        `> :warning: **DiffSentry** couldn't finish this review — ${failedReason}. Please re-trigger with \`@${this.config.botName} review\`.`;
+        (isAiTimeoutError(err)
+          ? t("reviewProgress.timedOut", { botName: this.config.botName })
+          : t("reviewProgress.failed", { reason: reviewError, botName: this.config.botName }));
       await this.github
         .upsertComment(installationId, owner, repo, pullNumber, failedStatusBody, STATUS_MARKER)
         .catch((postErr) => log.warn({ err: postErr }, "Failed to post review-failed status comment"));
@@ -2804,11 +2787,21 @@ export class Reviewer {
       return;
     }
 
+    // Before the config read, so a slow one can't delay them.
+    if (command.type === "pause") pausedPRs.add(key);
+    if (command.type === "resume") {
+      pausedPRs.delete(key);
+      reviewCountByPR.delete(key); // Reset count on resume
+    }
+
+    const repoConfig = await this.loadCommandConfig(installationId, owner, repo);
+    const t = translatorFor(repoConfig.language);
+
     if (command.type === "unknown_command") {
       log.info({ name: command.name }, "Unknown slash command");
       await this.github.replyToComment(
         installationId, owner, repo, pullNumber, commentId,
-        formatUnknownCommandMessage(this.config.botName, command.name, command.syntax), commentKind,
+        formatUnknownCommandMessage(this.config.botName, command.name, command.syntax, t), commentKind, t,
       );
       return;
     }
@@ -2825,19 +2818,19 @@ export class Reviewer {
     // (inside the review thread when the trigger came from one, otherwise
     // as a top-level issue comment).
     const reply = (body: string): Promise<void> =>
-      this.github.replyToComment(installationId, owner, repo, pullNumber, commentId, body, commentKind);
+      this.github.replyToComment(installationId, owner, repo, pullNumber, commentId, body, commentKind, t);
 
     try {
       switch (command.type) {
         case "help": {
-          const helpText = formatHelpMessage(this.config.botName);
+          const helpText = formatHelpMessage(this.config.botName, t);
           await reply( helpText);
           break;
         }
 
         case "review": {
           await reply(
-            actionsPerformed("Review triggered.", "DiffSentry is an incremental review system and does not re-review already reviewed commits."),
+            actionsPerformed(t("replies.reviewTriggered"), t),
           );
           await this.handlePullRequest(installationId, owner, repo, pullNumber, "incremental");
           break;
@@ -2845,67 +2838,53 @@ export class Reviewer {
 
         case "full_review": {
           await reply(
-            actionsPerformed("Full review triggered."),
+            actionsPerformed(t("replies.fullReviewTriggered"), t),
           );
           await this.handlePullRequest(installationId, owner, repo, pullNumber, "full");
           break;
         }
 
         case "pause": {
-          pausedPRs.add(key);
-          await reply(
-            pauseNotice(this.config.botName, "manual"),
-          );
+          await reply(t("replies.paused", { botName: this.config.botName }));
           break;
         }
 
         case "resume": {
-          pausedPRs.delete(key);
-          reviewCountByPR.delete(key); // Reset count on resume
-          await reply(
-            resumeNotice(),
-          );
+          await reply(t("replies.resumed"));
           break;
         }
 
         case "resolve": {
           await this.github.resolveAllComments(installationId, owner, repo, pullNumber);
           await reply(
-            actionsPerformed("All review comment threads marked as resolved."),
+            actionsPerformed(t("replies.threadsResolved"), t),
           );
           break;
         }
 
         case "summary": {
           await reply(
-            "Regenerating summary..."
+            t("replies.regeneratingSummary")
           );
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
 
           const walkthroughResult = await this.ai.generateWalkthrough(context, repoConfig);
           const walkthroughConfig = repoConfig.reviews?.walkthrough || {};
           const walkthroughBody =
-            WALKTHROUGH_MARKER + "\n" + formatWalkthrough(walkthroughResult, walkthroughConfig);
+            WALKTHROUGH_MARKER + "\n" + formatWalkthrough(walkthroughResult, walkthroughConfig, t);
           await this.github.upsertComment(installationId, owner, repo, pullNumber, walkthroughBody, WALKTHROUGH_MARKER);
 
-          const prSummary = formatPRSummary(walkthroughResult);
+          const prSummary = formatPRSummary(walkthroughResult, t);
           await this.github.upsertSummaryInPRDescription(installationId, owner, repo, pullNumber, prSummary);
           break;
         }
 
         case "configuration": {
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const ctxForCfg = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, ctxForCfg.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
           const configMsg = formatConfigMessage(repoConfig, {
             aiProvider: this.config.aiProvider,
             maxFilesPerReview: this.config.maxFilesPerReview,
             botName: this.config.botName,
-          });
+          }, t);
           await reply( configMsg);
           break;
         }
@@ -2914,7 +2893,7 @@ export class Reviewer {
           const repoFullName = `${owner}/${repo}`;
           const rawNote = command.content?.trim() ?? "";
           if (!rawNote) {
-            await reply(`Please provide content to remember: \`@${this.config.botName} learn <text>\`.`);
+            await reply(t("replies.learnUsage", { botName: this.config.botName }));
             break;
           }
 
@@ -2942,26 +2921,24 @@ export class Reviewer {
             prNumber: pullNumber,
             sourceFile: findingCtx?.findingLocation ?? findingCtx?.file,
           });
-          const scopeLine = stored.path
-            ? `Scope: \`${stored.path}\``
-            : "Scope: repo-wide";
-          const synthNote = findingCtx
-            ? `_Rephrased from your note using the finding context. Edit or remove on the [dashboard](/dashboard/repo/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}#learnings)._`
-            : "";
-
           await reply(
             actionsPerformed(
               [
-                `Learning saved. I'll apply this in future reviews of **${owner}/${repo}**.`,
+                t("replies.learnSaved", { repo: repoFullName }),
                 "",
                 `> ${stored.content}`,
                 "",
-                scopeLine,
-                synthNote ? "" : null,
-                synthNote || null,
-              ]
-                .filter((l) => l !== null)
-                .join("\n"),
+                stored.path ? t("replies.learnScope", { scope: stored.path }) : t("replies.learnScopeRepo"),
+                ...(findingCtx
+                  ? [
+                      "",
+                      t("replies.learnRephrased", {
+                        url: `/dashboard/repo/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}#learnings`,
+                      }),
+                    ]
+                  : []),
+              ].join("\n"),
+              t,
             ),
           );
           break;
@@ -2973,46 +2950,43 @@ export class Reviewer {
         // refused pulls.create and a refused file write each produce a message
         // on the PR; the delivery itself never throws.
         case "generate_docstrings": {
-          await reply(deliveryAck("Generating docstrings for changed files", command.delivery));
+          await reply(deliveryAck("docstrings", command.delivery, t));
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
           const octokit = await this.github.getInstallationOctokit(installationId);
-          const result = await generateDocstrings(octokit, context, this.ai, undefined, command.delivery);
-          await reply(formatTouchReply("docstrings", result));
+          const result = await generateDocstrings(octokit, context, this.ai, undefined, command.delivery, t);
+          await reply(formatTouchReply("docstrings", result, t));
           break;
         }
 
         case "generate_tests": {
-          await reply(deliveryAck("Generating unit tests for changed files", command.delivery));
+          await reply(deliveryAck("tests", command.delivery, t));
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
           const octokit = await this.github.getInstallationOctokit(installationId);
-          const result = await generateTests(octokit, context, this.ai, undefined, command.delivery);
-          await reply(formatTouchReply("tests", result));
+          const result = await generateTests(octokit, context, this.ai, undefined, command.delivery, t);
+          await reply(formatTouchReply("tests", result, t));
           break;
         }
 
         case "simplify": {
-          await reply(deliveryAck("Analyzing changed code for simplification opportunities", command.delivery));
+          await reply(deliveryAck("simplify", command.delivery, t));
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
           const octokit = await this.github.getInstallationOctokit(installationId);
-          const result = await simplifyCode(octokit, context, this.ai, undefined, command.delivery);
-          await reply(formatTouchReply("simplify", result));
+          const result = await simplifyCode(octokit, context, this.ai, undefined, command.delivery, t);
+          await reply(formatTouchReply("simplify", result, t));
           break;
         }
 
         case "autofix": {
-          await reply(deliveryAck("Applying fixes from review comments", command.delivery));
+          await reply(deliveryAck("autofix", command.delivery, t));
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
           const octokit = await this.github.getInstallationOctokit(installationId);
-          const result = await autofix(octokit, context, this.ai, undefined, command.delivery);
-          await reply(formatTouchReply("autofix", result));
+          const result = await autofix(octokit, context, this.ai, undefined, command.delivery, t);
+          await reply(formatTouchReply("autofix", result, t));
           break;
         }
 
         case "bench": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
           const ask = `Identify the single most performance-sensitive function added or modified in this PR. Then write a self-contained micro-benchmark for it.
 
 Output exactly:
@@ -3022,17 +2996,12 @@ Output exactly:
 
 Skip the benchmark code if no changed function is plausibly perf-sensitive — say so instead.`;
           const response = await this.ai.chat(context, ask, repoConfig);
-          await reply(
-            `# 🧪 Bench\n\n${response.trim()}\n\n<sub>Generated by DiffSentry on demand. Re-run with \`@${this.config.botName} bench\`.</sub>`,
-          );
+          await reply(t("replies.bench", { answer: response.trim(), botName: this.config.botName }));
           break;
         }
 
         case "changelog": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
           const ask = `Write a CHANGELOG.md entry for this PR in the Keep-a-Changelog format. Output a single Markdown code block:
 
 \`\`\`markdown
@@ -3048,20 +3017,19 @@ Skip the benchmark code if no changed function is plausibly perf-sensitive — s
 
 Only include sections that have entries. Each bullet is one short past-tense sentence describing user-visible impact (not internal refactors). End with the PR number on the last bullet of each section as \`(#${pullNumber})\` if relevant.`;
           const response = await this.ai.chat(context, ask, repoConfig);
-          await reply(
-            `# 📓 Changelog Entry\n\n${response.trim()}\n\n<sub>Drop into your CHANGELOG.md. Re-run with \`@${this.config.botName} changelog\`.</sub>`,
-          );
+          await reply(t("replies.changelog", { answer: response.trim(), botName: this.config.botName }));
           break;
         }
 
         case "release_notes": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
           const response = await this.ai.chat(context, RELEASE_NOTES_PROMPT, repoConfig);
           await reply(
-            `# Release Notes\n\n${sanitiseReleaseNotes(response)}\n\n<sub>Drafted from the diff on this PR. Re-run with \`@${this.config.botName} release-notes\`.</sub>`,
+            [
+              t("releaseNotes.heading"),
+              sanitiseReleaseNotes(response),
+              t("releaseNotes.commandFooter", { botName: this.config.botName }),
+            ].join("\n\n"),
           );
           break;
         }
@@ -3070,7 +3038,7 @@ Only include sections that have entries. Each bullet is one short past-tense sen
           const targetNum = parseInt(command.target.replace(/^#/, "").trim(), 10);
           if (!Number.isFinite(targetNum) || targetNum <= 0) {
             await reply(
-              `Couldn't parse a PR number from \`${command.target}\`. Try \`@${this.config.botName} diff 42\`.`,
+              t("replies.diffUsage", { target: command.target, botName: this.config.botName }),
             );
             break;
           }
@@ -3080,11 +3048,11 @@ Only include sections that have entries. Each bullet is one short past-tense sen
               octokit, owner, repo, thisPrNumber: pullNumber, otherPrNumber: targetNum,
             });
             await reply(
-              renderDiffPRReply(pullNumber, result, this.config.botName),
+              renderDiffPRReply(pullNumber, result, this.config.botName, t),
             );
           } catch (err: any) {
             await reply(
-              `Couldn't compare with #${targetNum}: ${err?.message ?? "unknown error"}.`,
+              t("replies.diffFailed", { number: targetNum, reason: err?.message ?? t("replies.unknownError") }),
             );
           }
           break;
@@ -3093,8 +3061,6 @@ Only include sections that have entries. Each bullet is one short past-tense sen
         case "rewrite_description": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
           const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
           const ask = `Propose a clearer replacement for this PR's title and description.
 
 Output ONLY valid JSON (no fences, no prose):
@@ -3109,7 +3075,7 @@ Output ONLY valid JSON (no fences, no prose):
             proposal = JSON.parse(cleaned);
           } catch {
             await reply(
-              `Couldn't parse a rewrite from the AI response. Try again, or paste the desired text yourself.`,
+              t("replies.rewriteUnreadable"),
             );
             break;
           }
@@ -3117,18 +3083,18 @@ Output ONLY valid JSON (no fences, no prose):
           const newBody = (proposal.body ?? "").trim();
           if (!newTitle || !newBody) {
             await reply(
-              `AI returned an empty title or body — declining to apply.`,
+              t("replies.rewriteEmpty"),
             );
             break;
           }
           try {
             await octokit.pulls.update({ owner, repo, pull_number: pullNumber, title: newTitle, body: newBody });
             await reply(
-              `<details>\n<summary>✅ Actions performed</summary>\n\nApplied AI-rewritten title + description.\n\n**New title:** ${newTitle}\n\n</details>\n\n<!-- This is an auto-generated reply by DiffSentry -->`,
+              actionsPerformed(t("replies.rewriteApplied", { title: newTitle }), t),
             );
           } catch (err: any) {
             await reply(
-              `Couldn't apply the rewrite: ${err?.message ?? "unknown error"}.`,
+              t("replies.rewriteFailed", { reason: err?.message ?? t("replies.unknownError") }),
             );
           }
           break;
@@ -3136,9 +3102,6 @@ Output ONLY valid JSON (no fences, no prose):
 
         case "chat": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
           const response = await this.ai.chat(context, command.message, repoConfig);
 
           // The outcome note is appended to the reply rather than posted after
@@ -3175,12 +3138,13 @@ Output ONLY valid JSON (no fences, no prose):
                   "## Bot reply",
                   response,
                 ].join("\n");
-                const verdict = (await this.ai.chat(context, judgePrompt, repoConfig)).trim().toUpperCase();
+                // No repo config: the verdict is matched as YES/NO, so `language` must not touch it.
+                const verdict = (await this.ai.chat(context, judgePrompt)).trim().toUpperCase();
                 if (verdict.startsWith("YES")) {
                   const ok = await this.github.resolveThreadById(
                     installationId, owner, repo, pullNumber, thread.threadId
                   );
-                  outcomeNote = ok ? THREAD_RESOLVED_NOTE : THREAD_RESOLVE_FAILED_NOTE;
+                  outcomeNote = t(ok ? THREAD_RESOLVED_KEY : THREAD_RESOLVE_FAILED_KEY);
                   if (ok) {
                     log.info({ threadId: thread.threadId }, "Auto-resolved thread after acknowledged reply");
                     // That may have been the last open thread — if so the
@@ -3188,6 +3152,8 @@ Output ONLY valid JSON (no fences, no prose):
                     // rather than making the author run `ship` to notice.
                     await this.syncReviewCommitStatus(installationId, owner, repo, pullNumber, {
                       headSha: context.headSha,
+                      gate: repoConfig.reviews?.thread_gate === "off" ? "off" : "blocking",
+                      t,
                     });
                   }
                 } else {
@@ -3205,25 +3171,17 @@ Output ONLY valid JSON (no fences, no prose):
 
         case "tldr": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
           const ask =
             "Write a single plain-English paragraph (3-5 sentences max) describing this PR. " +
             "Lead with WHAT it does, then WHY, then any one notable caveat. " +
             "No headings, no bullet lists, no code blocks. Conversational tone for a busy reviewer.";
           const response = await this.ai.chat(context, ask, repoConfig);
-          await reply(
-            `## TL;DR\n\n${response.trim()}\n\n<sub>Generated by DiffSentry on demand. Re-run with \`@${this.config.botName} tldr\`.</sub>`,
-          );
+          await reply(t("replies.tldr", { answer: response.trim(), botName: this.config.botName }));
           break;
         }
 
         case "tour": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
           const ask = `You are guiding a reviewer through this PR file by file in the order they should read.
 
 For each changed file (most important first), output one Markdown section:
@@ -3236,17 +3194,13 @@ After the per-file sections, end with a **"## Final Check"** section: 1-3 cross-
 
 Order by priority for review (highest-risk / load-bearing first), not alphabetically.`;
           const response = await this.ai.chat(context, ask, repoConfig);
-          await reply(
-            `# 🗺️ Code Tour\n\n${response.trim()}\n\n<sub>Suggested reading order from DiffSentry. Re-run with \`@${this.config.botName} tour\`.</sub>`,
-          );
+          await reply(t("replies.tour", { answer: response.trim(), botName: this.config.botName }));
           break;
         }
 
         case "ship": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
           const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
 
           // Fetch live state across surfaces in parallel
           const [reviews, statusResp, ownerRules, threads] = await Promise.all([
@@ -3288,7 +3242,7 @@ Order by priority for review (highest-risk / load-bearing first), not alphabetic
           // status already matches.
           const statusRefreshed = await this.syncReviewCommitStatus(
             installationId, owner, repo, pullNumber,
-            { headSha: context.headSha, threads, gate },
+            { headSha: context.headSha, threads, gate, t },
           );
 
           const extraBlockers: string[] = [];
@@ -3310,10 +3264,12 @@ Order by priority for review (highest-risk / load-bearing first), not alphabetic
                 .filter((login) => ownerSet.has(login));
               if (ownerApprovals.length === 0) {
                 extraBlockers.push(
-                  `No CODEOWNERS approval yet — needs review from one of: ${owners
-                    .slice(0, 5)
-                    .map((o) => `@${o.login}`)
-                    .join(", ")}.`,
+                  t("ship.codeowners", {
+                    owners: owners
+                      .slice(0, 5)
+                      .map((o) => `@${o.login}`)
+                      .join(t("common.listSeparator")),
+                  }),
                 );
               }
             }
@@ -3328,6 +3284,7 @@ Order by priority for review (highest-risk / load-bearing first), not alphabetic
               statusRefreshed,
               extraBlockers,
               gate,
+              t,
             }),
           );
           break;
@@ -3335,9 +3292,6 @@ Order by priority for review (highest-risk / load-bearing first), not alphabetic
 
         case "rubber_duck": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
           const ask = `You are a Socratic rubber-duck reviewer. Pick the 3 most consequential design choices in this PR — one per section. For each, do NOT advocate or judge. Instead, ask 1-2 sharp questions that force the author to defend or reconsider the choice. End with one open-ended question about an aspect that wasn't addressed at all.
 
 Format:
@@ -3355,9 +3309,7 @@ Format:
 ### 🦆 The unasked question
 > <Open-ended question about something the PR doesn't address but should.>`;
           const response = await this.ai.chat(context, ask, repoConfig);
-          await reply(
-            `# 🦆 Rubber Duck\n\nPretend I'm a rubber duck. Walk me through your reasoning on these:\n\n${response.trim()}\n\n<sub>Socratic-mode review by DiffSentry. Re-run with \`@${this.config.botName} rubber-duck\`.</sub>`,
-          );
+          await reply(t("replies.rubberDuck", { answer: response.trim(), botName: this.config.botName }));
           break;
         }
 
@@ -3380,7 +3332,7 @@ Format:
           events.push({
             ts: prData.data.created_at,
             icon: "🟦",
-            line: `PR opened by **${prData.data.user?.login ?? "unknown"}**: _${prData.data.title}_`,
+            line: t("timeline.opened", { author: prData.data.user?.login ?? t("timeline.unknownAuthor"), title: prData.data.title }),
           });
 
           for (const c of commits) {
@@ -3389,7 +3341,7 @@ Format:
             events.push({
               ts: ts || prData.data.created_at,
               icon: "🟢",
-              line: `Commit \`${c.sha.slice(0, 7)}\` by **${c.commit?.author?.name ?? "?"}**: ${subject}`,
+              line: t("timeline.commit", { sha: c.sha.slice(0, 7), author: c.commit?.author?.name ?? "?", subject }),
             });
           }
 
@@ -3397,14 +3349,14 @@ Format:
             const ts = r.submitted_at ?? "";
             const who = r.user?.login ?? "?";
             const stateIcon = r.state === "APPROVED" ? "✅" : r.state === "CHANGES_REQUESTED" ? "❌" : "💬";
-            events.push({ ts, icon: stateIcon, line: `Review **${r.state}** by @${who}` });
+            events.push({ ts, icon: stateIcon, line: t("timeline.review", { state: r.state, author: who }) });
           }
 
           for (const c of issueComments) {
             if (!c.user) continue;
             if (c.user.login?.toLowerCase().includes(this.config.botName.toLowerCase())) continue;
             const summary = (c.body ?? "").split("\n")[0].slice(0, 80);
-            events.push({ ts: c.created_at, icon: "💬", line: `Comment by @${c.user.login}: _${summary}_` });
+            events.push({ ts: c.created_at, icon: "💬", line: t("timeline.comment", { author: c.user.login, summary }) });
           }
 
           for (const c of prComments) {
@@ -3413,14 +3365,14 @@ Format:
             events.push({
               ts: c.created_at,
               icon: "🔍",
-              line: `Inline comment by @${c.user.login} on \`${c.path}:${c.line ?? c.original_line ?? "?"}\``,
+              line: t("timeline.inlineComment", { author: c.user.login, location: `${c.path}:${c.line ?? c.original_line ?? "?"}` }),
             });
           }
 
           if (prData.data.merged_at) {
-            events.push({ ts: prData.data.merged_at, icon: "🟣", line: `Merged by **${prData.data.merged_by?.login ?? "?"}**` });
+            events.push({ ts: prData.data.merged_at, icon: "🟣", line: t("timeline.merged", { author: prData.data.merged_by?.login ?? "?" }) });
           } else if (prData.data.closed_at) {
-            events.push({ ts: prData.data.closed_at, icon: "⚫", line: `Closed without merge` });
+            events.push({ ts: prData.data.closed_at, icon: "⚫", line: t("timeline.closed") });
           }
 
           for (const s of statusResp?.data?.statuses ?? []) {
@@ -3428,21 +3380,23 @@ Format:
             events.push({
               ts: s.updated_at ?? "",
               icon: stateIcon,
-              line: `Status \`${s.context}\` → **${s.state}**${s.description ? ` — ${s.description}` : ""}`,
+              line: s.description
+                ? t("timeline.statusDescribed", { name: s.context, state: s.state, description: s.description })
+                : t("timeline.status", { name: s.context, state: s.state }),
             });
           }
 
           events.sort((a, b) => a.ts.localeCompare(b.ts));
 
           const lines: string[] = [];
-          lines.push(`# 🕒 PR Timeline`);
+          lines.push(t("timeline.heading"));
           lines.push("");
           for (const e of events) {
-            const t = e.ts ? new Date(e.ts).toISOString().replace("T", " ").slice(0, 16) + "Z" : "?";
-            lines.push(`- \`${t}\` ${e.icon} ${e.line}`);
+            const time = e.ts ? new Date(e.ts).toISOString().replace("T", " ").slice(0, 16) + "Z" : "?";
+            lines.push(`- \`${time}\` ${e.icon} ${e.line}`);
           }
           lines.push("");
-          lines.push(`<sub>${events.length} event(s) reconstructed from GitHub. Re-run with \`@${this.config.botName} timeline\`.</sub>`);
+          lines.push(t("timeline.footer", { count: events.length, botName: this.config.botName }));
 
           await reply( lines.join("\n"));
           break;
@@ -3450,9 +3404,6 @@ Format:
 
         case "eli5": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
           const ask = `Explain this PR as if the reader is intelligent but unfamiliar with the codebase, the language, and the domain. Audience: a stakeholder, designer, or cross-team engineer.
 
 Format:
@@ -3471,18 +3422,14 @@ Format:
 
 Hard rules: no code blocks, no acronyms without expansion, no "leverage"/"utilize"/"orchestrate" jargon. Short sentences.`;
           const response = await this.ai.chat(context, ask, repoConfig);
-          await reply(
-            `# 🧒 ELI5\n\n${response.trim()}\n\n<sub>Plain-English mode by DiffSentry. Re-run with \`@${this.config.botName} eli5\`.</sub>`,
-          );
+          await reply(t("replies.eli5", { answer: response.trim(), botName: this.config.botName }));
           break;
         }
 
         case "five_why": {
           const context = await this.github.getPRContext(installationId, owner, repo, pullNumber);
-          const octokit = await this.github.getInstallationOctokit(installationId);
-          const rawConfig = await loadRepoConfig(octokit, owner, repo, context.defaultBranch || "HEAD");
-          const repoConfig = mergeWithDefaults(rawConfig);
-          const target = command.target.trim() || "the most consequential change in this PR";
+          const namedTarget = command.target.trim();
+          const target = namedTarget || "the most consequential change in this PR";
           const ask = `Apply the Toyota 5-Whys technique to: **${target}**.
 
 Output exactly 5 levels, each one a "Why?" deeper than the last:
@@ -3500,7 +3447,9 @@ Output exactly 5 levels, each one a "Why?" deeper than the last:
 After Why 5, write a single paragraph **"## Root cause"** stating the structural issue or design pressure that shaped the change. Be specific to this PR and codebase, not generic advice.`;
           const response = await this.ai.chat(context, ask, repoConfig);
           await reply(
-            `# 🤔 Five Whys: ${target}\n\n${response.trim()}\n\n<sub>Re-run with \`@${this.config.botName} 5why <target>\`.</sub>`,
+            namedTarget
+              ? t("replies.fiveWhys", { target, answer: response.trim(), botName: this.config.botName })
+              : t("replies.fiveWhysDefault", { answer: response.trim(), botName: this.config.botName }),
           );
           break;
         }
@@ -3509,7 +3458,7 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
       log.error({ err, commandType: command.type }, "Command handling failed");
       try {
         await reply(
-          "Sorry, I encountered an error processing your request. Please try again."
+          t("replies.error")
         );
       } catch {
         // Give up on error reporting
@@ -3559,21 +3508,17 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
         return;
       }
 
+      // Load .diffsentry.yaml from the default branch (issues have no head ref).
+      const repoConfig = await this.loadIssueRepoConfig(octokit, owner, repo, issueContext.defaultBranch);
+      const t = translatorFor(repoConfig.language);
+
       // Empty/near-empty issues aren't worth the AI hop. Post a softer prompt
       // asking for more detail instead.
       const trimmed = (issueContext.body || "").trim();
       if (trimmed.length < 20) {
         log.info({ length: trimmed.length }, "Issue body too short; posting prompt for detail");
         const tip = [
-          "> [!NOTE]",
-          "> ## DiffSentry — needs more detail",
-          "> ",
-          "> This issue's description is short, so I'll skip auto-summary for now. If you can add:",
-          "> - **What you expected to happen**",
-          "> - **What actually happened**",
-          "> - **Steps to reproduce** (or a link to where the bug shows up)",
-          "> ",
-          `> …mention \`@${this.config.botName} summary\` and I'll generate a triage summary, or \`@${this.config.botName} plan\` for an implementation plan.`,
+          t("issueCommands.needsDetail", { botName: this.config.botName }),
           "",
           ISSUE_TIPS_MARKER,
         ].join("\n");
@@ -3583,9 +3528,6 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
         recordIssueAction({ owner, repo, number: issueNumber, action: "needs_detail" });
         return;
       }
-
-      // Load .diffsentry.yaml from the default branch (issues have no head ref).
-      const repoConfig = await this.loadIssueRepoConfig(octokit, owner, repo, issueContext.defaultBranch);
 
       // Respect explicit opt-out without burning the AI call.
       if (repoConfig.issues?.auto_summary?.enabled === false) {
@@ -3601,16 +3543,16 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
         ISSUE_SUMMARY_MARKER,
         "<!-- This is an auto-generated issue triage summary by DiffSentry -->",
         "",
-        `> :eyes: **DiffSentry** triaged this issue. The breakdown below is regenerable with \`@${this.config.botName} summary\`.`,
+        t("issueCommands.triaged", { botName: this.config.botName }),
         "",
         "<details open>",
-        `<summary>📝 Issue triage</summary>`,
+        `<summary>${t("issueCommands.triageSummary")}</summary>`,
         "",
         summary.trim(),
         "",
         "</details>",
         "",
-        issueTipsFooter(this.config.botName),
+        issueTipsFooter(this.config.botName, t),
       ].join("\n");
 
       await this.github.upsertComment(
@@ -3658,47 +3600,38 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
     }
     log.info({ commandType: command.type }, "Processing issue command");
 
+    // Before the config read, so a slow one can't delay them.
+    if (command.type === "pause") pausedIssues.add(key);
+    if (command.type === "resume") pausedIssues.delete(key);
+
+    const repoConfig = await this.loadCommandConfig(installationId, owner, repo);
+    const t = translatorFor(repoConfig.language);
+
     const reply = (body: string): Promise<void> =>
       this.github.postComment(installationId, owner, repo, issueNumber, body);
 
     if (command.type === "unknown_command") {
       log.info({ name: command.name }, "Unknown slash command");
-      await reply(formatUnknownCommandMessage(this.config.botName, command.name, command.syntax));
+      await reply(formatUnknownCommandMessage(this.config.botName, command.name, command.syntax, t));
       return;
     }
 
     try {
-      const octokit = await this.github.getInstallationOctokit(installationId);
-
       switch (command.type) {
         case "help": {
-          await reply(formatIssueHelpMessage(this.config.botName));
+          await reply(formatIssueHelpMessage(this.config.botName, t));
           recordIssueAction({ owner, repo, number: issueNumber, action: "help" });
           return;
         }
 
         case "pause": {
-          pausedIssues.add(key);
-          await reply([
-            "> [!NOTE]",
-            "> ## DiffSentry paused on this issue",
-            "> ",
-            "> I won't auto-respond to comments here until you resume.",
-            "> ",
-            `> Use \`@${this.config.botName} resume\` to re-enable.`,
-          ].join("\n"));
+          await reply(t("issueCommands.paused", { botName: this.config.botName }));
           recordIssueAction({ owner, repo, number: issueNumber, action: "paused" });
           return;
         }
 
         case "resume": {
-          pausedIssues.delete(key);
-          await reply([
-            "> [!NOTE]",
-            "> ## DiffSentry resumed",
-            "> ",
-            "> I'll respond to mentions on this issue again.",
-          ].join("\n"));
+          await reply(t("issueCommands.resumed"));
           recordIssueAction({ owner, repo, number: issueNumber, action: "resumed" });
           return;
         }
@@ -3708,7 +3641,7 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
       // briefly so the user knows their mention landed but explain why we
       // aren't doing the heavy work.
       if (pausedIssues.has(key)) {
-        await reply(`> [!NOTE]\n> DiffSentry is paused on this issue. \`@${this.config.botName} resume\` to re-enable.`);
+        await reply(t("issueCommands.stillPaused", { botName: this.config.botName }));
         return;
       }
 
@@ -3718,8 +3651,6 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
       // with existing issues).
       recordRepo({ owner, repo, installationId });
       recordIssue(issueContext);
-
-      const repoConfig = await this.loadIssueRepoConfig(octokit, owner, repo, issueContext.defaultBranch);
 
       // Respect chat opt-out for free-form questions, summary, and plan.
       if (repoConfig.issues?.chat?.auto_reply === false && command.type === "chat") {
@@ -3733,22 +3664,22 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
             aiProvider: this.config.aiProvider,
             maxFilesPerReview: this.config.maxFilesPerReview,
             botName: this.config.botName,
-          }));
+          }, t));
           recordIssueAction({ owner, repo, number: issueNumber, action: "config" });
           return;
         }
 
         case "learn": {
           if (!command.content || command.content.trim().length === 0) {
-            await reply(`Please provide content to remember: \`@${this.config.botName} learn <text>\`.`);
+            await reply(t("replies.learnUsage", { botName: this.config.botName }));
             return;
           }
           await this.learnings.addLearning(`${owner}/${repo}`, command.content);
           await reply([
             "<details>",
-            "<summary>✅ Actions performed</summary>",
+            `<summary>${t("replies.actionsPerformed")}</summary>`,
             "",
-            `Learning saved. I'll apply this in future reviews of **${owner}/${repo}**.`,
+            t("replies.learnSaved", { repo: `${owner}/${repo}` }),
             "",
             `> ${command.content}`,
             "",
@@ -3765,20 +3696,20 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
             ISSUE_SUMMARY_MARKER,
             "<!-- This is an auto-generated issue triage summary by DiffSentry -->",
             "",
-            `> :eyes: **DiffSentry** regenerated the issue triage. Updated below.`,
+            t("issueCommands.retriaged"),
             "",
             "<details open>",
-            "<summary>📝 Issue triage</summary>",
+            `<summary>${t("issueCommands.triageSummary")}</summary>`,
             "",
             summary.trim(),
             "",
             "</details>",
             "",
-            issueTipsFooter(this.config.botName),
+            issueTipsFooter(this.config.botName, t),
           ].join("\n");
           await this.github.upsertComment(installationId, owner, repo, issueNumber, body, ISSUE_SUMMARY_MARKER);
           // Drop a small ack so the user knows their command was processed.
-          await reply(`> [!NOTE]\n> Issue summary regenerated — see the pinned triage comment.`);
+          await reply(t("issueCommands.summaryRegenerated"));
           recordIssueAction({ owner, repo, number: issueNumber, action: "summary_regen", summary });
           return;
         }
@@ -3786,15 +3717,16 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
         case "plan": {
           const instruction = buildIssuePlanInstruction(command.target);
           const plan = await this.ai.chatIssue(issueContext, instruction, repoConfig);
-          const focus = command.target ? ` (focus: ${command.target})` : "";
           const body = [
             "<!-- This is an auto-generated implementation plan by DiffSentry -->",
             "",
-            `## 🗺️ Implementation plan${focus}`,
+            command.target
+              ? t("issueCommands.planHeadingFocus", { focus: command.target })
+              : t("issueCommands.planHeading"),
             "",
             plan.trim(),
             "",
-            issueTipsFooter(this.config.botName),
+            issueTipsFooter(this.config.botName, t),
           ].join("\n");
           await reply(body);
           recordIssueAction({ owner, repo, number: issueNumber, action: "plan", plan, payload: command.target ? { focus: command.target } : undefined });
@@ -3804,7 +3736,7 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
         case "chat": {
           const message = command.message.trim();
           if (!message) {
-            await reply(`Mention me followed by a question, or use \`@${this.config.botName} help\` for issue commands.`);
+            await reply(t("issueCommands.chatUsage", { botName: this.config.botName }));
             return;
           }
           const response = await this.ai.chatIssue(issueContext, message, repoConfig);
@@ -3820,7 +3752,7 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
     } catch (err) {
       log.error({ err, commandType: command.type }, "Issue command handling failed");
       try {
-        await reply("Sorry, I encountered an error processing your request. Please try again.");
+        await reply(t("replies.error"));
       } catch {
         // give up
       }
@@ -3869,6 +3801,17 @@ After Why 5, write a single paragraph **"## Root cause"** stating the structural
     // Couldn't find a bot ancestor — at least surface the file path so the
     // synthesizer can scope by directory.
     return lastSeen?.path ? { file: lastSeen.path, noteAuthor } : null;
+  }
+
+  /** The config a command replies with. Never throws: a failed read must not block the command. */
+  private async loadCommandConfig(installationId: number, owner: string, repo: string): Promise<RepoConfig> {
+    try {
+      const octokit = await this.github.getInstallationOctokit(installationId);
+      return mergeWithDefaults(await loadRepoConfig(octokit, owner, repo, "HEAD"));
+    } catch (err) {
+      logger.error({ err, owner, repo }, "Failed to load .diffsentry.yaml");
+      return mergeWithDefaults({});
+    }
   }
 
   // ─── Issue Helpers ───────────────────────────────────────────

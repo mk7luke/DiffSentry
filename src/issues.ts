@@ -1,5 +1,6 @@
 import { Octokit } from "@octokit/rest";
 import { logger } from "./logger.js";
+import { en, type Translator } from "./i18n.js";
 
 export interface LinkedIssue {
   number: number;
@@ -86,7 +87,7 @@ export async function fetchLinkedIssues(
  * Format issues as a CodeRabbit-style bullet list intended to be appended
  * inside the walkthrough collapse (sibling to "Possibly related PRs").
  */
-export function formatIssuesForWalkthrough(issues: LinkedIssue[]): string {
+export function formatIssuesForWalkthrough(issues: LinkedIssue[], t: Translator = en): string {
   if (issues.length === 0) return "";
 
   const bullets = issues
@@ -96,5 +97,5 @@ export function formatIssuesForWalkthrough(issues: LinkedIssue[]): string {
     })
     .join("\n");
 
-  return `**Linked issues**\n\n${bullets}`;
+  return t("linkedIssues", { bullets });
 }
