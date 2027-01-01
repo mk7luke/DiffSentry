@@ -5,6 +5,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useImpact } from "../api/hooks";
 import { useEventStream, type StreamEnvelope } from "../realtime/useEventStream";
 import { formatCompact, formatMinutesSaved } from "../lib/format";
+import { impactRangeLabel } from "../lib/labels";
 import { ClockIcon, ImpactIcon, ShieldIcon } from "./icons";
 
 // ── useCountUp ──────────────────────────────────────────────────────
@@ -167,7 +168,7 @@ export function OverviewHero() {
     <section className="ov-hero">
       <div className="ov-hero-main">
         <div className="ov-hero-eyebrow">
-          <ImpactIcon /> DiffSentry · {report.range.label.toLowerCase()}
+          <ImpactIcon /> DiffSentry · {impactRangeLabel(t, report.range, "rangeInline")}
         </div>
         <div className="ov-hero-headline">
           <span className="big" aria-label={t("hero.caughtLabel", { total: formatCompact(caught + bonus) })}>

@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TKey } from "../i18n";
-import { formatDate, formatMonthDay } from "../lib/format";
+import { formatDate, formatFixed, formatMonthDay } from "../lib/format";
 import type { DayBin } from "../lib/format";
 import type { Severity, SparklinePoint } from "../api/types";
 import { EmptyState } from "./states";
@@ -550,7 +550,7 @@ export function Donut({ slices, size = 120 }: { slices: DonutSlice[]; size?: num
         </div>
         <div className="tip-row">
           <span className="k">{t("chart.share")}</span>
-          <span className="v">{pct.toFixed(pct >= 10 ? 0 : 1)}%</span>
+          <span className="v">{formatFixed(pct, pct >= 10 ? 0 : 1)}%</span>
         </div>
       </>
     );
@@ -590,7 +590,7 @@ export function Donut({ slices, size = 120 }: { slices: DonutSlice[]; size?: num
                   tooltip.hide();
                 }}
               >
-                <title>{`${s.label}: ${s.value} (${pct.toFixed(pct >= 10 ? 0 : 1)}%)`}</title>
+                <title>{`${s.label}: ${s.value} (${formatFixed(pct, pct >= 10 ? 0 : 1)}%)`}</title>
               </circle>
             );
             offset += dash;
@@ -612,7 +612,7 @@ export function Donut({ slices, size = 120 }: { slices: DonutSlice[]; size?: num
               <div className="bar">
                 <div className="fill" style={{ width: `${pct.toFixed(1)}%`, background: s.color }} />
               </div>
-              <div className="pct">{pct.toFixed(pct >= 10 ? 0 : 1)}%</div>
+              <div className="pct">{formatFixed(pct, pct >= 10 ? 0 : 1)}%</div>
             </div>
           );
         })}

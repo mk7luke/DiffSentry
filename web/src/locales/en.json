@@ -67,7 +67,8 @@
     },
     "rolesNote": "Roles resolve from the roles table, then the <code>DASHBOARD_ADMIN_LOGINS</code> / <code>DASHBOARD_AUTHOR_LOGINS</code> env allowlists, then viewer.",
     "logs": "Recent warnings & errors",
-    "logsSubtitle": "{{count, number}} in the in-memory ring buffer",
+    "logsSubtitle_one": "{{count, number}} in the in-memory ring buffer",
+    "logsSubtitle_other": "{{count, number}} in the in-memory ring buffer",
     "logsEmpty": "No warnings or errors",
     "logsEmptyHint": "The warn/error log ring is empty — nothing to report."
   },
@@ -317,10 +318,14 @@
     "emptyHint": "This PR has no textual changes to display.",
     "changedFiles": "Changed files",
     "truncated": "Large diff — truncated. Some files may be partial.",
-    "findingCount": "{{count}} finding(s)",
-    "lineFindings": "{{count}} finding(s) on this line",
-    "clickToHide": "{{count}} finding(s) — click to hide",
-    "clickToView": "{{count}} finding(s) — click to view",
+    "findingCount_one": "{{count}} finding(s)",
+    "findingCount_other": "{{count}} finding(s)",
+    "lineFindings_one": "{{count}} finding(s) on this line",
+    "lineFindings_other": "{{count}} finding(s) on this line",
+    "clickToHide_one": "{{count}} finding(s) — click to hide",
+    "clickToHide_other": "{{count}} finding(s) — click to hide",
+    "clickToView_one": "{{count}} finding(s) — click to view",
+    "clickToView_other": "{{count}} finding(s) — click to view",
     "unanchored_one": "{{count}} finding not anchored to the current diff<muted> — the PR changed since they were recorded, or their lines fall outside the shown diff.</muted>",
     "unanchored_other": "{{count}} findings not anchored to the current diff<muted> — the PR changed since they were recorded, or their lines fall outside the shown diff.</muted>",
     "binary": "Binary file — not shown."
@@ -499,7 +504,8 @@
     "configUpdated": "{{who}} updated config · {{repo}}",
     "openedPr": "Opened PR #{{number}}",
     "committed": "Committed to {{branch}}",
-    "learningsDeleted": "{{who}} · deleted {{count}} learnings",
+    "learningsDeleted_one": "{{who}} · deleted {{count}} learnings",
+    "learningsDeleted_other": "{{who}} · deleted {{count}} learnings",
     "learningAction": "{{who}} · learning {{action}}",
     "learning": {
       "create": "{{who}} · learning create",
@@ -592,7 +598,8 @@
     "comments_other": "{{count}} comments",
     "days_one": "{{count}} days",
     "days_other": "{{count}} days",
-    "daysShort": "{{count}}d",
+    "daysShort_one": "{{count}}d",
+    "daysShort_other": "{{count}}d",
     "repos_one": "{{count}} repo",
     "repos_other": "{{count}} repos"
   },
@@ -811,7 +818,8 @@
   "repo": {
     "noReviews": "No reviews recorded yet",
     "noReviewsHint": "Open a PR to get one.",
-    "reviewTimes": "{{count}}× reviews",
+    "reviewTimes_one": "{{count}}× reviews",
+    "reviewTimes_other": "{{count}}× reviews",
     "iterations_one": "{{count}} review iterations",
     "iterations_other": "{{count}} review iterations",
     "noIssues": "No issue activity yet",
@@ -1016,6 +1024,18 @@
       "90d": "90D",
       "365d": "12M",
       "all": "All"
+    },
+    "rangeLabel": {
+      "days_one": "Last {{count}} days",
+      "days_other": "Last {{count}} days",
+      "year": "Last 12 months",
+      "all": "All time"
+    },
+    "rangeInline": {
+      "days_one": "last {{count}} days",
+      "days_other": "last {{count}} days",
+      "year": "last 12 months",
+      "all": "all time"
     },
     "deltaNew": "▲ new",
     "acceptanceAria": "Fix acceptance breakdown",

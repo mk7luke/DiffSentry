@@ -158,9 +158,9 @@ export function OverviewPage() {
                 </div>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "8px 2px 12px" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", margin: "8px 2px 12px" }}>
                 <h2 style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", letterSpacing: "-0.005em" }}>{t("overview.repositories")}</h2>
-                <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: "var(--text-3)" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4, fontSize: 11, color: "var(--text-3)" }}>
                   <span style={{ marginRight: 4 }}>{t("overview.sortLabel")}</span>
                   {SORTS.map((s) => (
                     <button

@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import type { ImpactReport } from "../api/types";
 import type { TKey } from "../i18n";
 
 const LABELS = {
@@ -32,4 +33,13 @@ const LABELS = {
 export function valueLabel(t: TFunction, kind: keyof typeof LABELS, value: string): string {
   const key = (LABELS[kind] as Record<string, TKey>)[value];
   return key ? t(key) : value;
+}
+
+/** The report's date range: "rangeLabel" stands alone, "rangeInline" goes inside a sentence. */
+export function impactRangeLabel(t: TFunction, range: ImpactReport["range"], form: "rangeLabel" | "rangeInline"): string {
+  const { days, label } = range;
+  if (label === "All time") return t(`impact.${form}.all`);
+  if (label === "Last 12 months") return t(`impact.${form}.year`);
+  if (days != null && label === `Last ${days} days`) return t(`impact.${form}.days`, { count: days });
+  return form === "rangeInline" ? label.toLowerCase() : label; // a range we don't know
 }

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { formatFixed } from "../lib/format";
 import {
   useEventStream,
   type ActionPayload,
@@ -186,7 +187,7 @@ function StreamToasts() {
           id: `budget-${p.scope}-${p.month}`,
           tone: "danger",
           title: t("toast.budgetExceeded", { scope: p.scope }),
-          body: t("toast.budgetBody", { spent: p.spentUsd.toFixed(2), budget: p.budgetUsd.toFixed(2), month: p.month }),
+          body: t("toast.budgetBody", { spent: formatFixed(p.spentUsd, 2), budget: formatFixed(p.budgetUsd, 2), month: p.month }),
           ttl: 0,
         });
         // Keep an open Cost screen (gauges, MTD, projection) in sync with the crossing.

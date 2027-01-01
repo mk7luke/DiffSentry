@@ -176,6 +176,7 @@ DiffSentry has two translation files for each language:
 
 They are separate. You can do either one first, or only one. In both folders,
 `en.json` is the source. The steps below use `zh-CN`; use your own language tag.
+Capital letters matter in the file name: `pt-BR.json` works, `pt-br.json` does not.
 
 ### Pull request and issue text
 

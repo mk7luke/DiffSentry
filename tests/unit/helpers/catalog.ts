@@ -35,6 +35,9 @@ function singleNumberForms(rules: Intl.PluralRules): Set<string> {
 }
 
 export function catalogProblems(en: Catalog, other: Catalog, locale: string): string[] {
+  // i18next looks a language up by its canonical tag, so pt-br.json would never be used.
+  const canonical = Intl.getCanonicalLocales(locale)[0];
+  const misnamed = locale === canonical ? [] : [`file name should be ${canonical}.json`];
   const english = new Map(flatten(en));
   const byBase = new Map<string, string>();
   for (const [key, value] of english) {
@@ -62,5 +65,5 @@ export function catalogProblems(en: Catalog, other: Catalog, locale: string): st
         .map(([what]) => `${what} differ in ${key}`),
     ];
   });
-  return [...missing, ...differing];
+  return [...misnamed, ...missing, ...differing];
 }

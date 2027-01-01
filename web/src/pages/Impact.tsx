@@ -10,6 +10,7 @@ import { EmptyState, QueryBoundary, SkeletonCard, SkeletonMetrics } from "../com
 import { CheckIcon, ClockIcon, ImpactIcon, RepeatIcon, ShieldIcon } from "../components/icons";
 import { buildDaySeries, formatCompact, formatMinutesSaved, percentDelta, relativeTime } from "../lib/format";
 import type { DayBin } from "../lib/format";
+import { impactRangeLabel } from "../lib/labels";
 import type { ImpactReport, ImpactWindow } from "../api/types";
 import type { TKey } from "../i18n";
 
@@ -201,7 +202,7 @@ export function ImpactReportBody({
                   <h1>{t("impact.title")}</h1>
                   <p className="subtitle">
                     {t(report.repo ? "impact.subtitleRepo" : "impact.subtitle", {
-                      range: report.range.label,
+                      range: impactRangeLabel(t, report.range, "rangeLabel"),
                       repo: report.repo,
                       when: relativeTime(report.generatedAt) || t("common.justNow"),
                     })}
@@ -217,7 +218,7 @@ export function ImpactReportBody({
               <section className="impact-hero">
                 <div className="impact-hero-main">
                   <div className="impact-hero-eyebrow">
-                    <ImpactIcon /> DiffSentry · {report.range.label}
+                    <ImpactIcon /> DiffSentry · {impactRangeLabel(t, report.range, "rangeLabel")}
                   </div>
                   <div className="impact-hero-headline">
                     <span className="big">{formatCompact(c.criticalMajorCaughtBeforeMerge)}</span>
@@ -296,7 +297,7 @@ export function ImpactReportBody({
                   subtitle={t("impact.trendSubtitle", {
                     count: totalFindings,
                     value: formatCompact(totalFindings),
-                    range: report.range.label.toLowerCase(),
+                    range: impactRangeLabel(t, report.range, "rangeInline"),
                   })}
                   bodyClass="chart"
                 >
@@ -440,7 +441,7 @@ export function ImpactReportBody({
               <p className="impact-foot">
                 <Trans
                   i18nKey={report.repo ? "impact.footnoteRepo" : "impact.footnote"}
-                  values={{ note: minutesNote, range: report.range.label.toLowerCase(), repo: report.repo }}
+                  values={{ note: minutesNote, range: impactRangeLabel(t, report.range, "rangeInline"), repo: report.repo }}
                   components={{ code: <code /> }}
                 />
               </p>
