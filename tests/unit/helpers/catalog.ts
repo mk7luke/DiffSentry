@@ -17,6 +17,7 @@ const withoutCount = (names: string) => names.split("\n").filter((n) => n.split(
 // Markup and code that is literal in every language.
 const LITERALS = {
   "code spans": /(`[^`\n]*`)/g,
+  "code tags": /(<(code|kbd|mono)>[^<]*<\/\2>)/g,
   "alert markers": /(\[!\w+\])/g,
   // Includes the dashboard's <Trans> tags, which may be numbered.
   "HTML tags": /(<\/?[a-z\d][^<>]*>)/gi,

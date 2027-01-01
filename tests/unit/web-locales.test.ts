@@ -17,11 +17,11 @@ describe("dashboard locale catalogs", () => {
 });
 
 // <Trans> closes a void element at once, so a tag named like one loses its text and link.
-const VOID_TAG = /<\/?(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)\b[^>]*>/gi;
+const VOID_TAG = /<\/?(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)\b[^>]*>/gi;
 
-describe("dashboard English catalog", () => {
-  it("names no <Trans> tag after a void element", () => {
-    const tags = JSON.stringify(load("en.json")).match(VOID_TAG) ?? [];
+describe("dashboard <Trans> tags", () => {
+  it.each(readdirSync(dir).filter((f) => f.endsWith(".json")))("are not named after a void element in %s", (file) => {
+    const tags = JSON.stringify(load(file)).match(VOID_TAG) ?? [];
     expect(tags.filter((tag) => tag !== "<br/>")).toEqual([]);
   });
 });
@@ -32,6 +32,14 @@ describe("catalogProblems on formatted counts", () => {
     const en = { a: { n_one: n, n_other: n } };
     expect(catalogProblems(en, { a: { n_one: "one match", n_other: n } }, "en")).toEqual([]);
     expect(catalogProblems(en, { a: { n_one: n, n_other: "matches" } }, "en")).toEqual(["placeholders differ in a.n_other"]);
+  });
+});
+
+describe("catalogProblems on code tags", () => {
+  it.each(["code", "kbd", "mono"])("rejects translated text inside <%s>", (tag) => {
+    const a = `Set <${tag}>admin</${tag}>.`;
+    expect(catalogProblems({ a }, { a: a.replace("Set", "Usa") }, "es")).toEqual([]);
+    expect(catalogProblems({ a }, { a: a.replace("admin", "jefe") }, "es")).toEqual(["code tags differ in a"]);
   });
 });
 

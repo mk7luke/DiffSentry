@@ -332,7 +332,7 @@ function RulesCard({ rules, channels }: { rules: AlertRule[]; channels: Notifica
   return (
     <Card
       title={t("notifications.alertRules")}
-      subtitle={t("notifications.alertSubtitle")}
+      subtitle={t("notifications.alertSubtitle", { event: "digest" })}
     >
       {channels.length === 0 ? (
         <p className="muted" style={{ fontSize: 12 }}>

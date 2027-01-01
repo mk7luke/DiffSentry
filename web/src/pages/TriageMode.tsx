@@ -313,15 +313,15 @@ function TriageDeck({ rows, total, sort, backTo }: TriageDeckProps) {
         </p>
         <dl className="triage-tally">
           <div>
-            <dt>{t("triageMode.accepted")}</dt>
+            <dt>{t("columns.accepted")}</dt>
             <dd className="good">{tally.accepted}</dd>
           </div>
           <div>
-            <dt>{t("triageMode.dismissed")}</dt>
+            <dt>{t("columns.dismissed")}</dt>
             <dd>{tally.dismissed}</dd>
           </div>
           <div>
-            <dt>{t("triageMode.snoozed")}</dt>
+            <dt>{t("columns.snoozed")}</dt>
             <dd className="warn">{tally.snoozed}</dd>
           </div>
         </dl>

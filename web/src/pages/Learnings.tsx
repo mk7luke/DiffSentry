@@ -198,7 +198,7 @@ function LearningsContent({
           <EmptyState
             title={t(items.length === 0 ? "repo.noLearnings" : "learnings.noMatches")}
             hint={
-              t(items.length === 0 ? "learnings.emptyHint" : "learnings.noMatchesHint")
+              t(items.length === 0 ? "learnings.emptyHint" : "learnings.noMatchesHint", { command: "@bot learn" })
             }
           />
         ) : (
@@ -357,7 +357,7 @@ function LearningRow({
               type="text"
               value={path}
               onChange={(e) => setPath(e.target.value)}
-              placeholder={t("learnings.pathPlaceholder")}
+              placeholder={t("learnings.pathPlaceholder", { glob: "src/**/*.ts" })}
             />
             <div className="learn-edit-actions">
               <button className="btn btn-primary" onClick={save} disabled={pending || !content.trim()}>

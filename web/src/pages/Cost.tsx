@@ -321,7 +321,7 @@ function BudgetsCard({ data }: { data: CostResponse }) {
               <input
                 value={scope}
                 onChange={(e) => setScope(e.target.value)}
-                placeholder={t("common.globalOrRepo")}
+                placeholder={t("common.globalOrRepo", { scope: "global" })}
                 list="budget-scopes"
                 autoComplete="off"
               />

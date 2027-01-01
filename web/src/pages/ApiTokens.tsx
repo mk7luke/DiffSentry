@@ -137,7 +137,7 @@ function CreateTokenCard({ availableScopes }: { availableScopes: ApiScope[] }) {
         <fieldset className="scope-picker">
           <legend>{t("columns.scopes")}</legend>
           {availableScopes.map((s) => (
-            <label key={s} className="scope-opt" title={SCOPE_HELP[s] ? t(SCOPE_HELP[s]) : undefined}>
+            <label key={s} className="scope-opt" title={SCOPE_HELP[s] ? t(SCOPE_HELP[s], { scope: "read" }) : undefined}>
               <input type="checkbox" checked={scopes.includes(s)} onChange={() => toggle(s)} />
               <span className="mono">{s}</span>
             </label>

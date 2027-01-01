@@ -255,7 +255,8 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
                 <input
                   className="cfg-input"
                   value={message}
-                  placeholder={t("repoConfig.messagePlaceholder")}
+                  // The message the server commits when this is blank, so not translated.
+                  placeholder="Update .diffsentry.yaml via DiffSentry command center"
                   onChange={(e) => setMessage(e.target.value)}
                   disabled={editingDisabled}
                 />

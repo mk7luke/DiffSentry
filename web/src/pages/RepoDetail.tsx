@@ -271,9 +271,9 @@ export function RepoDetailPage() {
               </div>
 
               <div className="grid two" style={{ marginTop: 16 }}>
-                <Card title={t("repo.learnings", { total: a.learnings.length })} subtitle={t("repo.learningsSubtitle")} bodyClass="flush">
+                <Card title={t("repo.learnings", { total: a.learnings.length })} subtitle={t("repo.learningsSubtitle", { command: "@bot learn" })} bodyClass="flush">
                   {a.learnings.length === 0 ? (
-                    <EmptyState title={t("repo.noLearnings")} hint={t("repo.noLearningsHint")} />
+                    <EmptyState title={t("repo.noLearnings")} hint={t("repo.noLearningsHint", { command: "@bot learn" })} />
                   ) : (
                     <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: 420, overflow: "auto" }}>
                       {a.learnings.map((l) => (
@@ -318,7 +318,7 @@ export function RepoDetailPage() {
                   }
                 >
                   {a.config === null ? (
-                    <EmptyState title={t("repo.usingDefaults")} hint={t("repo.noConfig")} />
+                    <EmptyState title={t("repo.usingDefaults")} hint={t("repo.noConfig", { file: ".diffsentry.yaml" })} />
                   ) : (
                     <pre
                       className="mono"

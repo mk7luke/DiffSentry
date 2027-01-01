@@ -219,7 +219,7 @@ function RuleBuilder({ editing, onDone }: { editing: CustomRuleRow | null; onDon
             <input
               value={form.scope}
               onChange={(e) => set("scope", e.target.value)}
-              placeholder={t("common.globalOrRepo")}
+              placeholder={t("common.globalOrRepo", { scope: "global" })}
               autoComplete="off"
             />
           </label>
@@ -408,7 +408,7 @@ function LiveTester({ pattern, flags, pathGlob }: { pattern: string; flags: stri
               ? t("rules.matches", { count: result.matches.length, lines: result.matches.map((m) => m.line).join(", ") })
               : t("rules.noMatches")}
             {pathGlob.trim() && !filename.trim() ? (
-              <span className="hint">{t("rules.addFilename")}</span>
+              <span className="hint"> · {t("rules.addFilename")}</span>
             ) : null}
           </span>
         ) : null}

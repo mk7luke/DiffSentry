@@ -224,7 +224,7 @@ export function BrandingForm() {
     // accepts hashless / 3-digit input the user may have typed.
     const canonical = canonicalHex(accent);
     if (!canonical) {
-      push({ tone: "danger", title: t("branding.invalidAccent"), body: t("branding.invalidAccentBody") });
+      push({ tone: "danger", title: t("branding.invalidAccent"), body: t("branding.invalidAccentBody", { example: "#5a8dff" }) });
       return;
     }
     update({ instanceName: trimmed, accentColor: canonical }, t("branding.saved"));

@@ -150,7 +150,7 @@ export function FindingsPage() {
           </label>
           <label className="field wide">
             {t("findings.searchLabel")}
-            <input value={form.q} onChange={(e) => setForm({ ...form, q: e.target.value })} placeholder={t("findings.searchPlaceholder")} />
+            <input value={form.q} onChange={(e) => setForm({ ...form, q: e.target.value })} placeholder={t("findings.searchPlaceholder", { path: "src/server" })} />
           </label>
           <label className="field">
             {t("columns.triage")}

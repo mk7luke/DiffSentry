@@ -124,7 +124,7 @@ function GlobalSettingsForm({ settings }: { settings: GlobalSettings }) {
 
             <Row
               title={t("controls.defaultProfile")}
-              desc={t("controls.defaultProfileDesc")}
+              desc={t("controls.defaultProfileDesc", { chill: "chill", assertive: "assertive", quiet: "quiet" })}
             >
               <select
                 value={settings.defaultProfile}
