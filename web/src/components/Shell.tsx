@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode, type SVGProps } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { TKey } from "../i18n";
 import { useAuth } from "../auth/useAuth";
 import { usePWA } from "../pwa/usePWA";
 import { purgePersistedCache } from "../lib/persist";
 import { useInstanceBranding } from "../theme/useBranding";
 import { SidebarThemeToggle } from "./appearance";
+import { RoleBadge } from "./badges";
 import type { Capabilities } from "../api/types";
 import {
   AlertIcon,
@@ -44,7 +47,7 @@ import { DemoBanner } from "../demo/DemoBanner";
 
 interface NavItem {
   to: string;
-  label: string;
+  labelKey: TKey;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
   end: boolean;
   /** When set, the link is shown only if the capability is granted. */
@@ -52,40 +55,42 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { to: "/ops", label: "Ops Console", Icon: OpsIcon, end: false },
-  { to: "/overview", label: "Overview", Icon: OverviewIcon, end: false },
-  { to: "/impact", label: "Impact", Icon: ImpactIcon, end: false },
-  { to: "/queue", label: "Queue", Icon: QueueIcon, end: false },
-  { to: "/feed", label: "Feed", Icon: FeedIcon, end: false, cap: "viewDashboard" },
-  { to: "/findings", label: "Findings", Icon: FindingsIcon, end: true },
-  { to: "/findings/recurring", label: "Recurring", Icon: RecurringIcon, end: false },
-  { to: "/patterns", label: "Patterns", Icon: PatternsIcon, end: false },
-  { to: "/scorecard", label: "Scorecard", Icon: ShieldIcon, end: false },
-  { to: "/cost", label: "Cost", Icon: CostIcon, end: false },
-  { to: "/rules", label: "Custom rules", Icon: RulesIcon, end: false, cap: "manageConfig" },
-  { to: "/leaderboard", label: "Leaderboard", Icon: LeaderboardIcon, end: false },
-  { to: "/trends", label: "Trends", Icon: TrendsIcon, end: false },
-  { to: "/learnings", label: "Learnings", Icon: LearningsIcon, end: false },
-  { to: "/audit", label: "Audit log", Icon: AuditIcon, end: false, cap: "viewAudit" },
-  { to: "/webhooks", label: "Webhooks", Icon: WebhooksIcon, end: false, cap: "viewAudit" },
-  { to: "/tokens", label: "API tokens", Icon: KeyIcon, end: false, cap: "manageTokens" },
-  { to: "/notifications", label: "Notifications", Icon: AlertIcon, end: false, cap: "manageNotifications" },
-  { to: "/settings", label: "Settings", Icon: SettingsIcon, end: false },
+  { to: "/ops", labelKey: "nav.ops", Icon: OpsIcon, end: false },
+  { to: "/overview", labelKey: "nav.overview", Icon: OverviewIcon, end: false },
+  { to: "/impact", labelKey: "nav.impact", Icon: ImpactIcon, end: false },
+  { to: "/queue", labelKey: "nav.queue", Icon: QueueIcon, end: false },
+  { to: "/feed", labelKey: "nav.feed", Icon: FeedIcon, end: false, cap: "viewDashboard" },
+  { to: "/findings", labelKey: "nav.findings", Icon: FindingsIcon, end: true },
+  { to: "/findings/recurring", labelKey: "nav.recurring", Icon: RecurringIcon, end: false },
+  { to: "/patterns", labelKey: "nav.patterns", Icon: PatternsIcon, end: false },
+  { to: "/scorecard", labelKey: "nav.scorecard", Icon: ShieldIcon, end: false },
+  { to: "/cost", labelKey: "nav.cost", Icon: CostIcon, end: false },
+  { to: "/rules", labelKey: "nav.rules", Icon: RulesIcon, end: false, cap: "manageConfig" },
+  { to: "/leaderboard", labelKey: "nav.leaderboard", Icon: LeaderboardIcon, end: false },
+  { to: "/trends", labelKey: "nav.trends", Icon: TrendsIcon, end: false },
+  { to: "/learnings", labelKey: "nav.learnings", Icon: LearningsIcon, end: false },
+  { to: "/audit", labelKey: "nav.audit", Icon: AuditIcon, end: false, cap: "viewAudit" },
+  { to: "/webhooks", labelKey: "nav.webhooks", Icon: WebhooksIcon, end: false, cap: "viewAudit" },
+  { to: "/tokens", labelKey: "nav.tokens", Icon: KeyIcon, end: false, cap: "manageTokens" },
+  { to: "/notifications", labelKey: "nav.notifications", Icon: AlertIcon, end: false, cap: "manageNotifications" },
+  { to: "/settings", labelKey: "nav.settings", Icon: SettingsIcon, end: false },
 ];
 
 /** Small "offline" pill, shown in the sidebar foot and the mobile top bar. */
 function OfflinePill() {
+  const { t } = useTranslation();
   const { offline } = usePWA();
   if (!offline) return null;
   return (
-    <span className="offline-pill" title="You're offline — showing last-viewed data.">
+    <span className="offline-pill" title={t("shell.offlineTitle")}>
       <OfflineIcon />
-      Offline
+      {t("shell.offline")}
     </span>
   );
 }
 
 function Sidebar({ onNavigate }: { onNavigate: () => void }) {
+  const { t } = useTranslation();
   const { login, role, capabilities, authEnabled } = useAuth();
   const queryClient = useQueryClient();
   const { instanceName } = useInstanceBranding();
@@ -104,21 +109,21 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
   };
 
   return (
-    <aside id="app-sidebar" className="sidebar" aria-label="Sidebar">
+    <aside id="app-sidebar" className="sidebar" aria-label={t("shell.sidebar")}>
       <NavLink to="/" className="sidebar-head" onClick={onNavigate}>
         <LogoIcon />
         <div>
           <div className="wordmark">{instanceName}</div>
-          <div className="wordmark-sub">REVIEW OPS</div>
+          <div className="wordmark-sub">{t("shell.slogan")}</div>
         </div>
       </NavLink>
       <button type="button" className="cmdk-trigger" onClick={openCommandPalette}>
         <SearchIcon />
-        <span>Search…</span>
+        <span>{t("shell.search")}</span>
         <kbd className="cmdk-kbd">⌘K</kbd>
       </button>
-      <nav className="sidebar-nav" aria-label="Primary">
-        {items.map(({ to, label, Icon, end }) => (
+      <nav className="sidebar-nav" aria-label={t("shell.primaryNav")}>
+        {items.map(({ to, labelKey, Icon, end }) => (
           <NavLink
             key={to}
             to={to}
@@ -127,7 +132,7 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
             className={({ isActive }) => `snav${isActive ? " active" : ""}`}
           >
             <Icon />
-            <span>{label}</span>
+            <span>{t(labelKey)}</span>
           </NavLink>
         ))}
       </nav>
@@ -137,17 +142,17 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
             <span className="avatar">{initial}</span>
             <span className="login" title={`@${login}`}>
               @{login}
-              {role ? <span className={`rolechip role-${role}`}>{role}</span> : null}
+              {role ? <RoleBadge role={role} /> : null}
             </span>
           </>
         ) : (
-          <span className="login muted">Appearance</span>
+          <span className="login muted">{t("appearance.title")}</span>
         )}
         <OfflinePill />
         <SidebarThemeToggle />
         {showUser && authEnabled ? (
           <a className="signout" href="/dashboard/auth/logout" onClick={signOut}>
-            Sign out
+            {t("shell.signOut")}
           </a>
         ) : null}
       </div>
@@ -169,6 +174,7 @@ function getFocusable(el: HTMLElement | null): HTMLElement[] {
 }
 
 export function Shell() {
+  const { t } = useTranslation();
   const [navOpen, setNavOpen] = useState(false);
   const location = useLocation();
   const { instanceName } = useInstanceBranding();
@@ -292,7 +298,7 @@ export function Shell() {
         <button
           ref={menuButtonRef}
           className="topbar-menu"
-          aria-label={drawerModalOpen ? "Close navigation" : "Open navigation"}
+          aria-label={drawerModalOpen ? t("shell.closeNav") : t("shell.openNav")}
           aria-expanded={drawerModalOpen}
           aria-controls="app-sidebar"
           onClick={() => {
@@ -314,13 +320,13 @@ export function Shell() {
         className="sidebar-wrap"
         role={drawerModalOpen ? "dialog" : undefined}
         aria-modal={drawerModalOpen || undefined}
-        aria-label={drawerModalOpen ? "Navigation menu" : undefined}
+        aria-label={drawerModalOpen ? t("shell.navMenu") : undefined}
       >
         <Sidebar onNavigate={() => setNavOpen(false)} />
         {/* Close button lives inside the drawer on mobile (hidden on desktop). */}
         <button
           className="drawer-close"
-          aria-label="Close navigation"
+          aria-label={t("shell.closeNav")}
           onClick={closeDrawerAndRestoreFocus}
         >
           <CloseIcon />
@@ -354,9 +360,10 @@ export interface Crumb {
 }
 
 export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
+  const { t } = useTranslation();
   if (crumbs.length === 0) return null;
   return (
-    <nav className="crumbs" aria-label="Breadcrumb">
+    <nav className="crumbs" aria-label={t("shell.breadcrumb")}>
       {crumbs.map((c, i) => {
         const node: ReactNode = c.to ? (
           <NavLink to={c.to}>{c.label}</NavLink>

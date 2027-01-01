@@ -6,8 +6,9 @@ import { Card, Metric, PageHeader } from "../components/primitives";
 import { ApprovalBadge, RiskBadge } from "../components/badges";
 import { Donut, Hbar, LineSpark } from "../components/charts";
 import { EmptyChartArt, EmptyState, QueryBoundary } from "../components/states";
-import { buildDaySeries, relativeTime, type DayBin } from "../lib/format";
+import { buildDaySeries, formatFixed, formatNumber, relativeTime, type DayBin } from "../lib/format";
 import type { AuthorDayRow, AuthorStatRow } from "../api/types";
+import { useTranslation } from "react-i18next";
 
 const DAYS_OPTIONS = [7, 30, 90] as const;
 export type DaysOption = (typeof DAYS_OPTIONS)[number];
@@ -27,8 +28,9 @@ export function DaysPicker({
   days: number;
   onChange: (d: number) => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <div className="seg-toggle" role="group" aria-label="Time window">
+    <div className="seg-toggle" role="group" aria-label={t("leaderboard.window")}>
       {DAYS_OPTIONS.map((d) => (
         <button
           key={d}
@@ -37,7 +39,7 @@ export function DaysPicker({
           aria-pressed={d === days}
           onClick={() => onChange(d)}
         >
-          {d}d
+          {t("counts.daysShort", { count: d })}
         </button>
       ))}
     </div>
@@ -75,6 +77,7 @@ function compare(a: Derived, b: Derived, key: SortKey): number {
 }
 
 export function LeaderboardPage() {
+  const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const days = normalizeDays(params.get("days"));
   const selected = params.get("author");
@@ -99,14 +102,14 @@ export function LeaderboardPage() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Leaderboard" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.leaderboard") }]} />
       <PageHeader
-        title="Author leaderboard"
-        subtitle="Review activity by PR author — a view of where review effort lands across the team, not a scoreboard."
+        title={t("leaderboard.title")}
+        subtitle={t("leaderboard.subtitle")}
         right={<DaysPicker days={days} onChange={setDays} />}
       />
 
-      <QueryBoundary query={query} loadingLabel="Loading leaderboard…">
+      <QueryBoundary query={query} loadingLabel={t("leaderboard.loading")}>
         {(data) => {
           const sorted = data.authors.map(derive).sort((a, b) => compare(a, b, sort.key));
           if (sort.dir === "desc") sorted.reverse();
@@ -135,8 +138,8 @@ export function LeaderboardPage() {
                 onClick={() => toggleSort(k)}
                 aria-label={
                   sort.key === k
-                    ? `${label}, sorted ${sort.dir === "asc" ? "ascending" : "descending"}. Activate to sort ${sort.dir === "asc" ? "descending" : "ascending"}.`
-                    : `${label}, not sorted. Activate to sort ascending.`
+                    ? t(sort.dir === "asc" ? "leaderboard.sortedAsc" : "leaderboard.sortedDesc", { label })
+                    : t("leaderboard.unsorted", { label })
                 }
               >
                 {label}
@@ -148,28 +151,32 @@ export function LeaderboardPage() {
           return (
             <>
               <div className="grid three" style={{ marginBottom: 16 }}>
-                <Metric label={`PRs reviewed · ${days}d`} value={totalPRs.toLocaleString()} />
-                <Metric label={`Findings raised · ${days}d`} value={totalFindings.toLocaleString()} />
+                <Metric label={t("leaderboard.prsDays", { days })} value={formatNumber(totalPRs)} />
+                <Metric label={t("leaderboard.findingsDays", { days })} value={formatNumber(totalFindings)} />
                 <Metric
-                  label="Acceptance rate"
+                  label={t("leaderboard.acceptanceRate")}
                   value={acceptancePct == null ? "—" : `${acceptancePct}%`}
-                  foot={acceptancePct == null ? "no findings triaged yet" : `${totalAccepted} of ${totalTriaged} triaged kept`}
+                  foot={
+                    acceptancePct == null
+                      ? t("leaderboard.noneTriaged")
+                      : t("leaderboard.kept", { accepted: totalAccepted, total: totalTriaged })
+                  }
                 />
               </div>
 
               <Card
-                title="By author"
-                subtitle={`${data.authors.length} author${data.authors.length === 1 ? "" : "s"} · click an author to drill in · click a column to sort`}
+                title={t("leaderboard.byAuthor")}
+                subtitle={t("leaderboard.authors", { count: data.authors.length })}
                 bodyClass="flush"
               >
                 {data.authors.length === 0 ? (
                   <EmptyState
                     illustration={<EmptyChartArt />}
-                    title="No review activity yet"
-                    hint="Author stats appear once DiffSentry reviews PRs in this window. Try a wider window, or open a PR to kick off the first review."
+                    title={t("leaderboard.empty")}
+                    hint={t("leaderboard.emptyHint")}
                     action={
                       <Link className="btn btn-primary" to="/overview">
-                        View repositories
+                        {t("leaderboard.viewRepos")}
                       </Link>
                     }
                   />
@@ -177,15 +184,15 @@ export function LeaderboardPage() {
                   <table className="tbl">
                     <thead>
                       <tr>
-                        <Th k="author" label="Author" />
-                        <Th k="prs_reviewed" label="PRs" cls="num" />
-                        <Th k="reviews" label="Reviews" cls="num" />
-                        <Th k="avg_risk" label="Avg risk" cls="num" />
-                        <Th k="findings" label="Findings" cls="num" />
-                        <Th k="findings_per_pr" label="Per PR" cls="num" />
-                        <Th k="critical" label="Critical" cls="num" />
-                        <Th k="acceptance" label="Accepted" cls="num" />
-                        <th className="right">Trend</th>
+                        <Th k="author" label={t("columns.author")} />
+                        <Th k="prs_reviewed" label={t("columns.prs")} cls="num" />
+                        <Th k="reviews" label={t("columns.reviews")} cls="num" />
+                        <Th k="avg_risk" label={t("leaderboard.avgRisk")} cls="num" />
+                        <Th k="findings" label={t("columns.findings")} cls="num" />
+                        <Th k="findings_per_pr" label={t("leaderboard.perPr")} cls="num" />
+                        <Th k="critical" label={t("columns.critical")} cls="num" />
+                        <Th k="acceptance" label={t("columns.accepted")} cls="num" />
+                        <th className="right">{t("leaderboard.trend")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -193,30 +200,30 @@ export function LeaderboardPage() {
                         const isSel = a.author === selected;
                         return (
                         <tr key={a.author} className={isSel ? "row-selected" : undefined}>
-                          <td className="strong cell-primary" data-label="Author">
+                          <td className="strong cell-primary" data-label={t("columns.author")}>
                             {/* Selection rides on a real button (keyboard/focus +
                                 aria-pressed) rather than a faux-button row. */}
                             <button
                               type="button"
                               className="row-link"
                               aria-pressed={isSel}
-                              aria-label={`${isSel ? "Hide" : "Show"} details for ${a.author}`}
+                              aria-label={t(isSel ? "leaderboard.hideDetails" : "leaderboard.showDetails", { author: a.author })}
                               onClick={() => selectAuthor(isSel ? null : a.author)}
                             >
                               {a.author}
                             </button>
                           </td>
-                          <td className="num" data-label="PRs">{a.prs_reviewed}</td>
-                          <td className="num muted" data-label="Reviews">{a.reviews}</td>
-                          <td className="num" data-label="Avg risk">{a.avg_risk == null ? "—" : Math.round(a.avg_risk)}</td>
-                          <td className="num" data-label="Findings">{a.findings}</td>
-                          <td className="num muted" data-label="Per PR">{a.findings_per_pr.toFixed(1)}</td>
-                          <td className={`num ${a.critical > 0 ? "crit" : "zero"}`} data-label="Critical">{a.critical}</td>
-                          <td className="num" data-label="Accepted">{a.acceptance == null ? "—" : `${Math.round(a.acceptance * 100)}%`}</td>
-                          <td className="right trend-col" data-label="Trend">
+                          <td className="num" data-label={t("columns.prs")}>{a.prs_reviewed}</td>
+                          <td className="num muted" data-label={t("columns.reviews")}>{a.reviews}</td>
+                          <td className="num" data-label={t("leaderboard.avgRisk")}>{a.avg_risk == null ? "—" : Math.round(a.avg_risk)}</td>
+                          <td className="num" data-label={t("columns.findings")}>{a.findings}</td>
+                          <td className="num muted" data-label={t("leaderboard.perPr")}>{formatFixed(a.findings_per_pr, 1)}</td>
+                          <td className={`num ${a.critical > 0 ? "crit" : "zero"}`} data-label={t("columns.critical")}>{a.critical}</td>
+                          <td className="num" data-label={t("columns.accepted")}>{a.acceptance == null ? "—" : `${Math.round(a.acceptance * 100)}%`}</td>
+                          <td className="right trend-col" data-label={t("leaderboard.trend")}>
                             <LineSpark
                               values={authorVolume(data.series, a.author, days)}
-                              title={`${a.author} · reviews/day`}
+                              title={t("leaderboard.volume", { author: a.author })}
                               width={120}
                               height={26}
                             />
@@ -239,19 +246,20 @@ export function LeaderboardPage() {
 }
 
 function AuthorDrilldown({ author, days, onClose }: { author: string; days: number; onClose: () => void }) {
+  const { t } = useTranslation();
   const query = useAuthorDetail(author, days);
   return (
     <div style={{ marginTop: 18 }}>
       <Card
         title={`@${author}`}
-        subtitle={`Last ${days} days`}
+        subtitle={t("leaderboard.lastDays", { count: days })}
         right={
           <button type="button" className="btn btn-link" onClick={onClose}>
-            close
+            {t("leaderboard.close")}
           </button>
         }
       >
-        <QueryBoundary query={query} loadingLabel="Loading author…">
+        <QueryBoundary query={query} loadingLabel={t("leaderboard.loadingAuthor")}>
           {(data) => {
             const stat = data.stat;
             const volume = buildDaySeries(
@@ -263,10 +271,10 @@ function AuthorDrilldown({ author, days, onClose }: { author: string; days: numb
             const pathMax = Math.max(1, ...data.hotPaths.map((p) => p.total));
             const slices = stat
               ? [
-                  { label: "Critical", value: stat.critical, color: "var(--sev-crit)" },
-                  { label: "Major", value: stat.major, color: "var(--sev-major)" },
-                  { label: "Minor", value: stat.minor, color: "var(--sev-minor)" },
-                  { label: "Nit", value: stat.nit, color: "var(--sev-nit)" },
+                  { label: t("severityName.critical"), value: stat.critical, color: "var(--sev-crit)" },
+                  { label: t("severityName.major"), value: stat.major, color: "var(--sev-major)" },
+                  { label: t("severityName.minor"), value: stat.minor, color: "var(--sev-minor)" },
+                  { label: t("severityName.nit"), value: stat.nit, color: "var(--sev-nit)" },
                 ]
               : [];
             const acc = stat && stat.triaged > 0 ? Math.round((stat.accepted / stat.triaged) * 100) : null;
@@ -274,34 +282,34 @@ function AuthorDrilldown({ author, days, onClose }: { author: string; days: numb
               <div className="drill-grid">
                 <div className="drill-spark">
                   <div className="drill-stat-row">
-                    <Metric label="PRs reviewed" value={stat?.prs_reviewed ?? 0} />
-                    <Metric label="Avg risk" value={stat?.avg_risk == null ? "—" : Math.round(stat.avg_risk)} />
-                    <Metric label="Findings / PR" value={stat && stat.prs_reviewed > 0 ? (stat.findings / stat.prs_reviewed).toFixed(1) : "0.0"} />
-                    <Metric label="Acceptance" value={acc == null ? "—" : `${acc}%`} />
+                    <Metric label={t("columns.prsReviewed")} value={stat?.prs_reviewed ?? 0} />
+                    <Metric label={t("leaderboard.avgRisk")} value={stat?.avg_risk == null ? "—" : Math.round(stat.avg_risk)} />
+                    <Metric label={t("leaderboard.findingsPerPr")} value={stat && stat.prs_reviewed > 0 ? formatFixed(stat.findings / stat.prs_reviewed, 1) : formatFixed(0, 1)} />
+                    <Metric label={t("leaderboard.acceptance")} value={acc == null ? "—" : `${acc}%`} />
                   </div>
                   <div className="drill-trends">
                     <div>
-                      <div className="drill-trend-label">Reviews / day</div>
+                      <div className="drill-trend-label">{t("leaderboard.reviewsPerDay")}</div>
                       <LineSpark values={reviewsByDay} width={320} height={44} color="var(--accent)" />
                     </div>
                     <div>
-                      <div className="drill-trend-label">Findings / day</div>
+                      <div className="drill-trend-label">{t("leaderboard.findingsPerDay")}</div>
                       <LineSpark values={findingsByDay} width={320} height={44} color="var(--sev-major)" />
                     </div>
                   </div>
                 </div>
                 <div className="drill-donut">
-                  <div className="drill-trend-label">Severity mix</div>
+                  <div className="drill-trend-label">{t("leaderboard.severityMix")}</div>
                   {stat && stat.findings > 0 ? (
                     <Donut slices={slices} size={110} />
                   ) : (
-                    <EmptyState title="No findings" hint="Clean reviews in this window." />
+                    <EmptyState title={t("leaderboard.noFindings")} hint={t("leaderboard.noFindingsHint")} />
                   )}
                 </div>
                 <div className="drill-paths">
-                  <div className="drill-trend-label">Hottest paths</div>
+                  <div className="drill-trend-label">{t("leaderboard.hottest")}</div>
                   {data.hotPaths.length === 0 ? (
-                    <EmptyState title="No hot paths" hint="No critical/major findings landed on a single path." />
+                    <EmptyState title={t("common.noHotPaths")} hint={t("leaderboard.noHotPathsHint")} />
                   ) : (
                     <div>
                       {data.hotPaths.map((p) => (
@@ -311,42 +319,42 @@ function AuthorDrilldown({ author, days, onClose }: { author: string; days: numb
                   )}
                 </div>
                 <div className="drill-prs">
-                  <div className="drill-trend-label">Recent PRs</div>
+                  <div className="drill-trend-label">{t("common.recentPrs")}</div>
                   {data.prs.length === 0 ? (
-                    <EmptyState title="No PRs" hint="No reviewed PRs for this author in the window." />
+                    <EmptyState title={t("leaderboard.noPrs")} hint={t("leaderboard.noPrsHint")} />
                   ) : (
                     <table className="tbl">
                       <thead>
                         <tr>
-                          <th>PR</th>
-                          <th>Repo</th>
-                          <th>Risk</th>
-                          <th>Outcome</th>
-                          <th className="num">Findings</th>
-                          <th className="right">Latest</th>
+                          <th>{t("columns.pr")}</th>
+                          <th>{t("columns.repo")}</th>
+                          <th>{t("columns.risk")}</th>
+                          <th>{t("leaderboard.outcome")}</th>
+                          <th className="num">{t("columns.findings")}</th>
+                          <th className="right">{t("leaderboard.latest")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {data.prs.map((pr) => (
                           <tr key={`${pr.owner}/${pr.repo}#${pr.number}`}>
-                            <td className="mono cell-primary" data-label="PR">
+                            <td className="mono cell-primary" data-label={t("columns.pr")}>
                               <Link className="link" to={`/repos/${encodeURIComponent(pr.owner)}/${encodeURIComponent(pr.repo)}/pr/${pr.number}`}>
                                 #{pr.number}
                               </Link>
                             </td>
-                            <td className="mono muted" data-label="Repo">
+                            <td className="mono muted" data-label={t("columns.repo")}>
                               <Link className="link" to={`/repos/${encodeURIComponent(pr.owner)}/${encodeURIComponent(pr.repo)}`}>
                                 {pr.owner}/{pr.repo}
                               </Link>
                             </td>
-                            <td data-label="Risk">
+                            <td data-label={t("columns.risk")}>
                               <RiskBadge level={pr.latest_risk_level} score={pr.latest_risk_score} />
                             </td>
-                            <td data-label="Outcome">
+                            <td data-label={t("leaderboard.outcome")}>
                               <ApprovalBadge approval={pr.latest_approval} />
                             </td>
-                            <td className="num" data-label="Findings">{pr.total_findings}</td>
-                            <td className="right muted" data-label="Latest">{relativeTime(pr.latest_at)}</td>
+                            <td className="num" data-label={t("columns.findings")}>{pr.total_findings}</td>
+                            <td className="right muted" data-label={t("leaderboard.latest")}>{relativeTime(pr.latest_at)}</td>
                           </tr>
                         ))}
                       </tbody>

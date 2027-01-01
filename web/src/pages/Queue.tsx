@@ -6,8 +6,11 @@ import { ActionButton } from "../components/ActionButton";
 import { EmptyState, ErrorState, LiveCount, Skeleton, SkeletonBlock } from "../components/states";
 import { useQueue } from "../api/hooks";
 import { useEventStream, type StreamEnvelope } from "../realtime/useEventStream";
-import { pluralize } from "../lib/format";
 import type { ReviewQueueEntry, ReviewQueueState } from "../api/types";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import type { TKey } from "../i18n";
+import { valueLabel } from "../lib/labels";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Queue — the live review-pipeline board: Queued → Running → Done / Failed.
@@ -58,14 +61,14 @@ function isTerminal(state: ReviewQueueState): boolean {
   return state === "done" || state === "failed" || state === "canceled" || state === "dead_letter";
 }
 
-function fmtElapsed(ms: number): string {
+function fmtElapsed(t: TFunction, ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) ms = 0;
   const totalSec = Math.floor(ms / 1000);
   const sec = totalSec % 60;
   const min = Math.floor(totalSec / 60);
   if (min >= 60) {
     const hr = Math.floor(min / 60);
-    return `${hr}h ${min % 60}m`;
+    return t("queue.hoursMinutes", { hours: hr, minutes: min % 60 });
   }
   return `${min}:${String(sec).padStart(2, "0")}`;
 }
@@ -79,18 +82,9 @@ function durationFor(entry: ReviewQueueEntry, now: number): number {
   return end - start;
 }
 
-const STATE_LABEL: Record<ReviewQueueState, string> = {
-  queued: "Queued",
-  running: "Running",
-  done: "Done",
-  failed: "Failed",
-  canceled: "Canceled",
-  dead_letter: "Dead-letter",
-};
-
 interface LaneDef {
   key: string;
-  title: string;
+  titleKey: TKey;
   match: (s: ReviewQueueState) => boolean;
   tone: "neutral" | "accent" | "good" | "danger";
   /** Terminal lanes sort newest-finished first; active lanes oldest-queued
@@ -100,17 +94,18 @@ interface LaneDef {
 }
 
 const LANES: LaneDef[] = [
-  { key: "queued", title: "Queued", match: (s) => s === "queued", tone: "neutral", terminal: false },
-  { key: "running", title: "Running", match: (s) => s === "running", tone: "accent", terminal: false },
-  { key: "done", title: "Done", match: (s) => s === "done" || s === "canceled", tone: "good", terminal: true },
-  { key: "failed", title: "Failed", match: (s) => s === "failed" || s === "dead_letter", tone: "danger", terminal: true },
+  { key: "queued", titleKey: "queue.states.queued", match: (s) => s === "queued", tone: "neutral", terminal: false },
+  { key: "running", titleKey: "queue.states.running", match: (s) => s === "running", tone: "accent", terminal: false },
+  { key: "done", titleKey: "queue.states.done", match: (s) => s === "done" || s === "canceled", tone: "good", terminal: true },
+  { key: "failed", titleKey: "queue.states.failed", match: (s) => s === "failed" || s === "dead_letter", tone: "danger", terminal: true },
 ];
 
 function QueueCard({ entry, now }: { entry: ReviewQueueEntry; now: number }) {
+  const { t } = useTranslation();
   const enc = `/repos/${encodeURIComponent(entry.owner)}/${encodeURIComponent(entry.repo)}/prs/${entry.number}`;
   const detailHref = `/repos/${encodeURIComponent(entry.owner)}/${encodeURIComponent(entry.repo)}/pr/${entry.number}`;
   const terminal = isTerminal(entry.state);
-  const elapsed = fmtElapsed(durationFor(entry, now));
+  const elapsed = fmtElapsed(t, durationFor(entry, now));
 
   return (
     <article className={`qcard state-${entry.state}`}>
@@ -119,25 +114,25 @@ function QueueCard({ entry, now }: { entry: ReviewQueueEntry; now: number }) {
           <span className="qcard-repo">{entry.owner}/{entry.repo}</span>
           <span className="qcard-num">#{entry.number}</span>
         </Link>
-        <span className={`chip ${entry.mode === "full" ? "accent" : "muted"} uppercase`}>{entry.mode}</span>
+        <span className={`chip ${entry.mode === "full" ? "accent" : "muted"} uppercase`}>{valueLabel(t, "reviewMode", entry.mode)}</span>
       </div>
 
       <div className="qcard-meta">
         <span className={`qdot state-${entry.state}`} aria-hidden="true" />
         <span className="qstate">
-          {entry.state === "running" && entry.phase ? entry.phase : STATE_LABEL[entry.state]}
+          {entry.state === "running" && entry.phase ? entry.phase : t(`queue.states.${entry.state}`)}
         </span>
-        <span className={`qtimer mono${terminal ? " muted" : ""}`} title={terminal ? "Run duration" : "Elapsed"}>
+        <span className={`qtimer mono${terminal ? " muted" : ""}`} title={terminal ? t("queue.runDuration") : t("queue.elapsed")}>
           {elapsed}
         </span>
         {entry.attempt > 1 ? (
-          <span className="chip muted" title="Re-review attempts">×{entry.attempt}</span>
+          <span className="chip muted" title={t("queue.attempts")}>×{entry.attempt}</span>
         ) : null}
       </div>
 
       {(entry.state === "failed" || entry.state === "dead_letter") && entry.error ? (
         <div className="qcard-error mono" title={entry.error}>
-          {entry.state === "dead_letter" ? `Gave up after retries — ${entry.error}` : entry.error}
+          {entry.state === "dead_letter" ? t("queue.gaveUp", { error: entry.error }) : entry.error}
         </div>
       ) : null}
 
@@ -147,12 +142,12 @@ function QueueCard({ entry, now }: { entry: ReviewQueueEntry; now: number }) {
             path={`${enc}/cancel`}
             capability="triggerReview"
             variant="danger"
-            successTitle="Cancel requested"
-            pendingLabel="Canceling…"
-            confirm="Abort this in-flight review?"
+            successTitle={t("queue.cancelRequested")}
+            pendingLabel={t("queue.canceling")}
+            confirm={t("queue.cancelConfirm")}
             invalidateKeys={[["queue"]]}
           >
-            Cancel
+            {t("common.cancel")}
           </ActionButton>
         ) : null}
         {entry.state === "failed" || entry.state === "canceled" || entry.state === "dead_letter" ? (
@@ -161,11 +156,11 @@ function QueueCard({ entry, now }: { entry: ReviewQueueEntry; now: number }) {
             body={{ mode: entry.mode }}
             capability="triggerReview"
             variant="primary"
-            successTitle="Re-review queued"
-            pendingLabel="Retrying…"
+            successTitle={t("actions.reReviewQueued")}
+            pendingLabel={t("queue.retrying")}
             invalidateKeys={[["queue"]]}
           >
-            Retry
+            {t("queue.retry")}
           </ActionButton>
         ) : null}
       </div>
@@ -174,6 +169,7 @@ function QueueCard({ entry, now }: { entry: ReviewQueueEntry; now: number }) {
 }
 
 export function QueuePage() {
+  const { t } = useTranslation();
   const query = useQueue();
   const [entries, setEntries] = useState<Record<string, ReviewQueueEntry>>({});
   const seeded = useRef(false);
@@ -225,18 +221,18 @@ export function QueuePage() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Queue" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.queue") }]} />
       <PageHeader
-        title="Review queue"
+        title={t("queue.title")}
         subtitle={
           activeCount > 0
-            ? `${activeCount} active ${pluralize(activeCount, "review")} · live`
-            : "Review pipeline — updates live as PRs are reviewed"
+            ? t("queue.active", { count: activeCount })
+            : t("queue.subtitle")
         }
       />
 
       {query.isPending && !seeded.current ? (
-        <SkeletonBlock label="Loading queue…">
+        <SkeletonBlock label={t("queue.loading")}>
           <div className="board">
             {["accent", "good", "danger", "neutral"].map((tone, li) => (
               <section key={tone} className={`lane tone-${tone}`}>
@@ -258,8 +254,8 @@ export function QueuePage() {
       ) : all.length === 0 ? (
         <section className="card">
           <EmptyState
-            title="Nothing in the pipeline"
-            hint="Open or push to a PR in an installed repo, or trigger a re-review, and it'll appear here live."
+            title={t("queue.empty")}
+            hint={t("queue.emptyHint")}
           />
         </section>
       ) : (
@@ -267,7 +263,7 @@ export function QueuePage() {
           {lanes.map((lane) => (
             <section key={lane.key} className={`lane tone-${lane.tone}`}>
               <header className="lane-head">
-                <span className="lane-title">{lane.title}</span>
+                <span className="lane-title">{t(lane.titleKey)}</span>
                 <LiveCount className="lane-count mono" value={lane.items.length} />
               </header>
               <div className="lane-body">

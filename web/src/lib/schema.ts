@@ -3,6 +3,7 @@
 // The schema itself is delivered by the API (GET .../config), so this walks
 // whatever the server sent rather than embedding its own copy.
 
+import i18n from "i18next";
 import type { ConfigValidationError, JsonSchema } from "../api/types";
 
 function typeOf(value: unknown): string {
@@ -32,17 +33,17 @@ function walk(value: unknown, schema: JsonSchema, path: string, errors: ConfigVa
   if (value === undefined || value === null) return;
 
   if (schema.type && !matchesType(value, schema.type)) {
-    errors.push({ path: path || "(root)", message: `expected ${schema.type}, got ${typeOf(value)}` });
+    errors.push({ path: path || i18n.t("validation.root"), message: i18n.t("validation.type", { expected: schema.type, actual: typeOf(value) }) });
     return;
   }
 
   if (schema.enum && !schema.enum.includes(value as string | number)) {
-    errors.push({ path: path || "(root)", message: `must be one of: ${schema.enum.join(", ")}` });
+    errors.push({ path: path || i18n.t("validation.root"), message: i18n.t("validation.enum", { values: schema.enum.join(", ") }) });
   }
 
   if ((schema.type === "integer" || schema.type === "number") && typeof schema.minimum === "number") {
     if (typeof value === "number" && value < schema.minimum) {
-      errors.push({ path: path || "(root)", message: `must be >= ${schema.minimum}` });
+      errors.push({ path: path || i18n.t("validation.root"), message: i18n.t("validation.minimum", { minimum: schema.minimum }) });
     }
   }
 
@@ -51,7 +52,7 @@ function walk(value: unknown, schema: JsonSchema, path: string, errors: ConfigVa
     const props = schema.properties ?? {};
     for (const req of schema.required ?? []) {
       if (obj[req] === undefined || obj[req] === null) {
-        errors.push({ path: path ? `${path}.${req}` : req, message: "is required" });
+        errors.push({ path: path ? `${path}.${req}` : req, message: i18n.t("validation.required") });
       }
     }
     for (const [key, child] of Object.entries(obj)) {
@@ -59,7 +60,7 @@ function walk(value: unknown, schema: JsonSchema, path: string, errors: ConfigVa
       const childSchema = props[key];
       if (!childSchema) {
         if (schema.additionalProperties === false) {
-          errors.push({ path: childPath, message: "unknown option" });
+          errors.push({ path: childPath, message: i18n.t("validation.unknown") });
         }
         continue;
       }
@@ -75,7 +76,7 @@ function walk(value: unknown, schema: JsonSchema, path: string, errors: ConfigVa
 export function validateAgainstSchema(value: unknown, schema: JsonSchema): ConfigValidationError[] {
   const errors: ConfigValidationError[] = [];
   if (typeOf(value) !== "object") {
-    return [{ path: "(root)", message: `expected a YAML mapping, got ${typeOf(value)}` }];
+    return [{ path: i18n.t("validation.root"), message: i18n.t("validation.mapping", { actual: typeOf(value) }) }];
   }
   walk(value, schema, "", errors);
   return errors;

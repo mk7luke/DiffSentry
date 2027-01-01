@@ -7,12 +7,15 @@ import { SeverityBadge, TriageBadge } from "../components/badges";
 import { TriageMenu } from "../components/TriageControls";
 import { useAuth } from "../auth/useAuth";
 import { EmptySearchArt, EmptyState, QueryBoundary, SkeletonTable } from "../components/states";
-import { pluralize, relativeTime } from "../lib/format";
+import { relativeTime } from "../lib/format";
 import type { FindingExplorerRow } from "../api/types";
+import { useTranslation } from "react-i18next";
+import { valueLabel } from "../lib/labels";
 
 const PAGE = 100;
 
 export function FindingsPage() {
+  const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const { capabilities } = useAuth();
   const offset = Math.max(Number.parseInt(params.get("offset") ?? "0", 10) || 0, 0);
@@ -89,23 +92,23 @@ export function FindingsPage() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Findings" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.findings") }]} />
       <PageHeader
-        title="Findings"
-        subtitle="Every finding across all reviewed PRs — filter, search, and trace recurring issues."
+        title={t("nav.findings")}
+        subtitle={t("findings.subtitle")}
         right={
           <Link
             className="btn btn-primary"
             to={params.toString() ? `/findings/triage?${params.toString()}` : "/findings/triage"}
           >
-            Triage mode →
+            {t("findings.triageMode")}
           </Link>
         }
       />
 
       {fingerprint ? (
         <div style={{ marginBottom: 14 }}>
-          <span className="chip accent">fingerprint: {fingerprint.slice(0, 12)}…</span>{" "}
+          <span className="chip accent">{t("findings.fingerprint", { id: fingerprint.slice(0, 12) })}</span>{" "}
           <button
             className="btn btn-link"
             onClick={() => {
@@ -114,7 +117,7 @@ export function FindingsPage() {
               setParams(next);
             }}
           >
-            clear
+            {t("findings.clear")}
           </button>
         </div>
       ) : null}
@@ -122,76 +125,76 @@ export function FindingsPage() {
       <form onSubmit={apply} className="card" style={{ marginBottom: 16 }}>
         <div className="filterbar">
           <label className="field">
-            Severity
+            {t("columns.severity")}
             <select value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}>
-              <option value="">any</option>
-              <option value="critical">critical</option>
-              <option value="major">major</option>
-              <option value="minor">minor</option>
-              <option value="nit">nit</option>
+              <option value="">{t("findings.any")}</option>
+              <option value="critical">{t("severity.critical")}</option>
+              <option value="major">{t("severity.major")}</option>
+              <option value="minor">{t("severity.minor")}</option>
+              <option value="nit">{t("severity.nit")}</option>
             </select>
           </label>
           <label className="field">
-            Source
+            {t("columns.source")}
             <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })}>
-              <option value="">any</option>
-              <option value="ai">ai</option>
-              <option value="safety">safety</option>
-              <option value="builtin">builtin</option>
-              <option value="custom">custom</option>
+              <option value="">{t("findings.any")}</option>
+              <option value="ai">{t("source.ai")}</option>
+              <option value="safety">{t("source.safety")}</option>
+              <option value="builtin">{t("source.builtin")}</option>
+              <option value="custom">{t("source.custom")}</option>
             </select>
           </label>
           <label className="field">
-            Repo
-            <input value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} placeholder="owner/repo" />
+            {t("columns.repo")}
+            <input value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} placeholder={t("common.ownerRepo")} />
           </label>
           <label className="field wide">
-            Search path / title
-            <input value={form.q} onChange={(e) => setForm({ ...form, q: e.target.value })} placeholder="e.g. src/server" />
+            {t("findings.searchLabel")}
+            <input value={form.q} onChange={(e) => setForm({ ...form, q: e.target.value })} placeholder={t("findings.searchPlaceholder", { path: "src/server" })} />
           </label>
           <label className="field">
-            Triage
+            {t("columns.triage")}
             <select value={form.triage} onChange={(e) => setForm({ ...form, triage: e.target.value })}>
-              <option value="">any</option>
-              <option value="untriaged">untriaged</option>
-              <option value="accepted">accepted</option>
-              <option value="dismissed">dismissed</option>
-              <option value="snoozed">snoozed</option>
+              <option value="">{t("findings.any")}</option>
+              <option value="untriaged">{t("triage.untriaged")}</option>
+              <option value="accepted">{t("triage.accepted")}</option>
+              <option value="dismissed">{t("triage.dismissed")}</option>
+              <option value="snoozed">{t("triage.snoozed")}</option>
             </select>
           </label>
           <label className="field">
-            Age
+            {t("findings.age")}
             <select value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })}>
-              <option value="">any</option>
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-              <option value="90">90 days</option>
+              <option value="">{t("findings.any")}</option>
+              <option value="7">{t("counts.days", { count: 7 })}</option>
+              <option value="30">{t("counts.days", { count: 30 })}</option>
+              <option value="90">{t("counts.days", { count: 90 })}</option>
             </select>
           </label>
         </div>
         <div className="filter-foot">
-          <span className="hint">Filters apply on submit.</span>
+          <span className="hint">{t("findings.applyHint")}</span>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" className="btn btn-link" onClick={reset}>
-              Reset
+              {t("common.reset")}
             </button>
             <button type="submit" className="btn btn-primary">
-              Apply filters
+              {t("findings.apply")}
             </button>
           </div>
         </div>
       </form>
 
-      <QueryBoundary query={query} loadingLabel="Loading findings…" skeleton={<SkeletonTable rows={8} cols={4} />}>
+      <QueryBoundary query={query} loadingLabel={t("common.loadingFindings")} skeleton={<SkeletonTable rows={8} cols={4} />}>
         {(data) => (
           <>
             {data.groups.length > 0 ? (
               <Card
-                title="Recurring findings"
-                subtitle={`${data.groups.length} fingerprint groups · seen 2+ times`}
+                title={t("findings.recurring")}
+                subtitle={t("findings.groups", { count: data.groups.length })}
                 right={
                   <Link className="link" to="/findings/recurring">
-                    Full recurring view →
+                    {t("findings.recurringLink")}
                   </Link>
                 }
                 bodyClass="flush"
@@ -199,20 +202,20 @@ export function FindingsPage() {
                 <table className="tbl">
                   <thead>
                     <tr>
-                      <th>Severity</th>
-                      <th>Title</th>
-                      <th className="num">Occurrences</th>
-                      <th className="num">Repos</th>
-                      <th className="right">Last seen</th>
+                      <th>{t("columns.severity")}</th>
+                      <th>{t("columns.title")}</th>
+                      <th className="num">{t("columns.occurrences")}</th>
+                      <th className="num">{t("columns.repos")}</th>
+                      <th className="right">{t("columns.lastSeen")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.groups.map((g) => (
                       <tr key={g.fingerprint}>
-                        <td data-label="Severity">
+                        <td data-label={t("columns.severity")}>
                           <SeverityBadge severity={g.severity} />
                         </td>
-                        <td className="cell-primary" data-label="Title">
+                        <td className="cell-primary" data-label={t("columns.title")}>
                           <button
                             className="btn btn-link"
                             style={{ padding: 0, color: "var(--accent-bright)" }}
@@ -223,12 +226,12 @@ export function FindingsPage() {
                               setParams(next);
                             }}
                           >
-                            {g.title ?? "(untitled)"}
+                            {g.title ?? t("findings.untitled")}
                           </button>
                         </td>
-                        <td className="num strong" data-label="Occurrences">{g.occurrences}</td>
-                        <td className="num" data-label="Repos">{g.repos}</td>
-                        <td className="right muted" data-label="Last seen">{relativeTime(g.last_seen)}</td>
+                        <td className="num strong" data-label={t("columns.occurrences")}>{g.occurrences}</td>
+                        <td className="num" data-label={t("columns.repos")}>{g.repos}</td>
+                        <td className="right muted" data-label={t("columns.lastSeen")}>{relativeTime(g.last_seen)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -238,20 +241,20 @@ export function FindingsPage() {
 
             <div style={{ marginTop: data.groups.length > 0 ? 16 : 0 }}>
               <Card
-                title="All findings"
-                subtitle={`${data.total.toLocaleString()} ${pluralize(data.total, "match", "matches")}`}
+                title={t("findings.all")}
+                subtitle={t("findings.matches", { count: data.total })}
                 right={
                   capabilities.triageFindings && selected.size > 0 ? (
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                      <span className="chip accent">{selected.size} selected</span>
+                      <span className="chip accent">{t("findings.selected", { count: selected.size })}</span>
                       <TriageMenu
                         target={{ kind: "bulk", ids: [...selected] }}
-                        label="Triage selected"
+                        label={t("findings.triageSelected")}
                         variant="primary"
                         onDone={clearSelection}
                       />
                       <button className="btn btn-link" onClick={clearSelection}>
-                        clear
+                        {t("findings.clear")}
                       </button>
                     </span>
                   ) : undefined
@@ -261,11 +264,11 @@ export function FindingsPage() {
                 {data.rows.length === 0 ? (
                   <EmptyState
                     illustration={<EmptySearchArt />}
-                    title="No findings match"
-                    hint="No findings line up with these filters. Try widening the severity, source, or age, or clear everything to start fresh."
+                    title={t("findings.empty")}
+                    hint={t("findings.emptyHint")}
                     action={
                       <button type="button" className="btn btn-primary" onClick={reset}>
-                        Clear filters
+                        {t("findings.clearFilters")}
                       </button>
                     }
                   />
@@ -279,47 +282,47 @@ export function FindingsPage() {
                               <label className="check-tap">
                                 <input
                                   type="checkbox"
-                                  aria-label="Select all on this page"
+                                  aria-label={t("findings.selectAll")}
                                   checked={data.rows.length > 0 && data.rows.every((r) => selected.has(r.id))}
                                   onChange={() => toggleAll(data.rows)}
                                 />
                               </label>
                             </th>
                           ) : null}
-                          <th>Severity</th>
-                          <th>Repo</th>
-                          <th>PR</th>
-                          <th>Location</th>
-                          <th>Title</th>
-                          <th>Source</th>
-                          <th>Triage</th>
-                          <th className="right">When</th>
+                          <th>{t("columns.severity")}</th>
+                          <th>{t("columns.repo")}</th>
+                          <th>{t("columns.pr")}</th>
+                          <th>{t("columns.location")}</th>
+                          <th>{t("columns.title")}</th>
+                          <th>{t("columns.source")}</th>
+                          <th>{t("columns.triage")}</th>
+                          <th className="right">{t("columns.when")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {data.rows.map((f) => (
                           <tr key={f.id} data-sev={(f.severity ?? "").toLowerCase()}>
                             {capabilities.triageFindings ? (
-                              <td data-label="Select">
+                              <td className="cell-select" data-label={t("findings.select")}>
                                 <label className="check-tap">
                                   <input
                                     type="checkbox"
-                                    aria-label={`Select finding ${f.id}`}
+                                    aria-label={t("findings.selectOne", { id: f.id })}
                                     checked={selected.has(f.id)}
                                     onChange={() => toggleOne(f.id)}
                                   />
                                 </label>
                               </td>
                             ) : null}
-                            <td data-label="Severity">
+                            <td data-label={t("columns.severity")}>
                               <SeverityBadge severity={f.severity} />
                             </td>
-                            <td className="mono" data-label="Repo">
+                            <td className="mono" data-label={t("columns.repo")}>
                               <Link className="link" to={`/repos/${encodeURIComponent(f.owner)}/${encodeURIComponent(f.repo)}`}>
                                 {f.owner}/{f.repo}
                               </Link>
                             </td>
-                            <td className="mono" data-label="PR">
+                            <td className="mono" data-label={t("columns.pr")}>
                               <Link
                                 className="link"
                                 to={`/repos/${encodeURIComponent(f.owner)}/${encodeURIComponent(f.repo)}/pr/${f.number}`}
@@ -327,26 +330,26 @@ export function FindingsPage() {
                                 #{f.number}
                               </Link>
                             </td>
-                            <td className="mono" data-label="Location">
+                            <td className="mono" data-label={t("columns.location")}>
                               {f.path ?? ""}
                               {f.line ? <span className="line-num">:{f.line}</span> : null}
                             </td>
-                            <td className="strong cell-primary" data-label="Title">{f.title ?? "—"}</td>
-                            <td className="muted" data-label="Source">{f.source ?? "—"}</td>
-                            <td data-label="Triage">
+                            <td className="strong cell-primary" data-label={t("columns.title")}>{f.title ?? "—"}</td>
+                            <td className="muted" data-label={t("columns.source")}>{f.source ? valueLabel(t, "source", f.source) : "—"}</td>
+                            <td data-label={t("columns.triage")}>
                               <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                                 <TriageBadge row={f} />
                                 <TriageMenu target={{ kind: "single", id: f.id }} compact />
                               </div>
                             </td>
-                            <td className="right muted" data-label="When">{relativeTime(f.created_at)}</td>
+                            <td className="right muted" data-label={t("columns.when")}>{relativeTime(f.created_at)}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                     <div className="filter-foot">
                       <span className="hint">
-                        Showing {offset + 1}–{offset + data.rows.length} of {data.total.toLocaleString()}
+                        {t("common.showing", { from: offset + 1, to: offset + data.rows.length, total: data.total })}
                       </span>
                       <div style={{ display: "flex", gap: 8 }}>
                         <button
@@ -355,7 +358,7 @@ export function FindingsPage() {
                           aria-disabled={offset <= 0}
                           onClick={() => setOffset(Math.max(0, offset - PAGE))}
                         >
-                          ← Prev
+                          {t("common.prev")}
                         </button>
                         <button
                           className="btn btn-ghost"
@@ -363,7 +366,7 @@ export function FindingsPage() {
                           aria-disabled={offset + data.rows.length >= data.total}
                           onClick={() => setOffset(offset + PAGE)}
                         >
-                          Next →
+                          {t("common.next")}
                         </button>
                       </div>
                     </div>

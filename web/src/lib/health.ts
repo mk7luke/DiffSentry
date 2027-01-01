@@ -43,8 +43,8 @@ export interface HealthScore {
   grade: string;
   /** Color tier for badges / accents. */
   tone: HealthTone;
-  /** Short human verdict ("Healthy", "Watch", "At risk", "No data"). */
-  label: string;
+  /** Catalog key of the short human verdict ("Healthy", "Watch", …). */
+  labelKey: "health.healthy" | "health.watch" | "health.atRisk" | "health.noData";
   /** False when the repo has no reviews yet — render a neutral placeholder. */
   hasData: boolean;
   /** Approval split for the hover breakdown. */
@@ -71,10 +71,10 @@ function gradeFor(score: number): string {
 }
 
 /** Color tier + verdict from the final score. */
-function toneFor(score: number): { tone: HealthTone; label: string } {
-  if (score >= 85) return { tone: "good", label: "Healthy" };
-  if (score >= 70) return { tone: "warn", label: "Watch" };
-  return { tone: "danger", label: "At risk" };
+function toneFor(score: number): { tone: HealthTone; labelKey: HealthScore["labelKey"] } {
+  if (score >= 85) return { tone: "good", labelKey: "health.healthy" };
+  if (score >= 70) return { tone: "warn", labelKey: "health.watch" };
+  return { tone: "danger", labelKey: "health.atRisk" };
 }
 
 /**
@@ -101,7 +101,7 @@ export function computeHealth(input: HealthInput): HealthScore {
       score: 0,
       grade: "—",
       tone: "muted",
-      label: "No data",
+      labelKey: "health.noData",
       hasData: false,
       breakdown,
       factors: { critical: input.critical, findings: input.findings, prsReviewed: input.prsReviewed, riskTrend },
@@ -120,12 +120,12 @@ export function computeHealth(input: HealthInput): HealthScore {
   if (riskTrend != null) score -= clamp(riskTrend * 0.3, -8, 8); // trend nudge
 
   score = Math.round(clamp(score, 0, 100));
-  const { tone, label } = toneFor(score);
+  const { tone, labelKey } = toneFor(score);
   return {
     score,
     grade: gradeFor(score),
     tone,
-    label,
+    labelKey,
     hasData: true,
     breakdown,
     factors: { critical: input.critical, findings: input.findings, prsReviewed: input.prsReviewed, riskTrend },

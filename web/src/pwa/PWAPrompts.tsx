@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { usePWA } from "./usePWA";
 
 // Bottom-left prompts driven by the service-worker lifecycle:
@@ -6,6 +7,7 @@ import { usePWA } from "./usePWA";
 //   • "ready to work offline" — transient confirmation, auto-dismisses.
 // Sits opposite the action toasts (bottom-right) so the two never overlap.
 export function PWAPrompts() {
+  const { t } = useTranslation();
   const { needRefresh, offlineReady, applyUpdate, dismissUpdate, dismissOfflineReady } = usePWA();
 
   useEffect(() => {
@@ -21,25 +23,25 @@ export function PWAPrompts() {
       {needRefresh ? (
         <div className="pwa-prompt" role="alert">
           <div className="pwa-prompt-text">
-            <div className="pwa-prompt-title">Update available</div>
-            <div className="pwa-prompt-body">A new version of the command center is ready.</div>
+            <div className="pwa-prompt-title">{t("pwa.updateTitle")}</div>
+            <div className="pwa-prompt-body">{t("pwa.updateBody")}</div>
           </div>
           <div className="pwa-prompt-actions">
             <button className="btn btn-link" onClick={dismissUpdate}>
-              Later
+              {t("pwa.later")}
             </button>
             <button className="btn btn-primary" onClick={applyUpdate}>
-              Reload
+              {t("common.reload")}
             </button>
           </div>
         </div>
       ) : offlineReady ? (
         <div className="pwa-prompt" role="status">
           <div className="pwa-prompt-text">
-            <div className="pwa-prompt-title">Ready to work offline</div>
-            <div className="pwa-prompt-body">The app shell is cached on this device.</div>
+            <div className="pwa-prompt-title">{t("pwa.offlineTitle")}</div>
+            <div className="pwa-prompt-body">{t("pwa.offlineBody")}</div>
           </div>
-          <button className="toast-close" aria-label="Dismiss" onClick={dismissOfflineReady}>
+          <button className="toast-close" aria-label={t("common.dismiss")} onClick={dismissOfflineReady}>
             ×
           </button>
         </div>

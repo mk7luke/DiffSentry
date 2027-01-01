@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { usePRDiff } from "../api/hooks";
 import { QueryBoundary, EmptyState } from "./states";
 import { Markdown } from "./Markdown";
@@ -58,9 +59,10 @@ interface NavEntry {
 }
 
 export function DiffViewer({ owner, repo, number }: { owner: string; repo: string; number: number }) {
+  const { t } = useTranslation();
   const query = usePRDiff(owner, repo, number);
   return (
-    <QueryBoundary query={query} loadingLabel="Loading diff…">
+    <QueryBoundary query={query} loadingLabel={t("diff.loading")}>
       {(data) => (
         <DiffViewerBody
           diff={data.diff}
@@ -84,6 +86,7 @@ function DiffViewerBody({
   diffError: string | null;
   findings: PRFindingRow[];
 }) {
+  const { t } = useTranslation();
   const files = useMemo(() => (diff ? parseUnifiedDiff(diff) : []), [diff]);
 
   // Group findings by { path, line }. First drop exact repeats across reviews
@@ -269,8 +272,8 @@ function DiffViewerBody({
       // (every other keypress while the diff view is mounted) costs nothing.
       if (e.key !== "j" && e.key !== "k" && e.key !== "t") return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) {
         return;
       }
       // Suppress shortcuts only while an actually-visible dialog is open (the
@@ -317,8 +320,8 @@ function DiffViewerBody({
     return (
       <div>
         <EmptyState
-          title="Diff unavailable"
-          hint={diffError ?? "The unified diff could not be loaded for this PR."}
+          title={t("diff.unavailable")}
+          hint={diffError ?? t("diff.unavailableHint")}
         />
         {findings.length > 0 ? (
           <FindingFallbackList
@@ -332,16 +335,16 @@ function DiffViewerBody({
   }
 
   if (files.length === 0) {
-    return <EmptyState title="Empty diff" hint="This PR has no textual changes to display." />;
+    return <EmptyState title={t("diff.empty")} hint={t("diff.emptyHint")} />;
   }
 
   return (
     <>
     <div className="diffv">
-      <nav className="diffv-files" aria-label="Changed files">
+      <nav className="diffv-files" aria-label={t("diff.changedFiles")}>
         {truncated ? (
           <div className="diffv-truncated" role="note">
-            Large diff — truncated. Some files may be partial.
+            {t("diff.truncated")}
           </div>
         ) : null}
         {files.map((file) => {
@@ -364,7 +367,7 @@ function DiffViewerBody({
               </span>
               <span className="diffv-file-meta">
                 {ff.length > 0 ? (
-                  <span className={`diffv-dot ${sevClass(worstSev(ff))}`} title={`${ff.length} finding(s)`} />
+                  <span className={`diffv-dot ${sevClass(worstSev(ff))}`} title={t("diff.findingCount", { count: ff.length })} />
                 ) : null}
                 <span className="diffv-adds">+{file.additions}</span>
                 <span className="diffv-dels">−{file.deletions}</span>
@@ -394,9 +397,7 @@ function DiffViewerBody({
     {unmatchedFindings.length > 0 ? (
       <section className="diffv-unmatched">
         <header className="diffv-unmatched-head">
-          {unmatchedFindings.length} finding{unmatchedFindings.length === 1 ? "" : "s"} not anchored to the
-          current diff
-          <span className="muted"> — the PR changed since they were recorded, or their lines fall outside the shown diff.</span>
+          <Trans i18nKey="diff.unanchored" count={unmatchedFindings.length} components={{ muted: <span className="muted" /> }} />
         </header>
         <FindingFallbackList findings={unmatchedFindings} activeId={activeId} setActiveId={setActiveId} />
       </section>
@@ -422,6 +423,7 @@ function DiffFileView({
   rowRefs: Map<number, HTMLTableRowElement>;
   panelRefs: Map<number, HTMLTableCellElement>;
 }) {
+  const { t } = useTranslation();
   const lang = langFromPath(file.path);
 
   return (
@@ -434,7 +436,7 @@ function DiffFileView({
         </span>
       </header>
       {file.binary ? (
-        <div className="diffv-binary muted">Binary file — not shown.</div>
+        <div className="diffv-binary muted">{t("diff.binary")}</div>
       ) : (
         <table className="diffv-code">
           <tbody>
@@ -534,6 +536,7 @@ function Row({
   rowRefs: Map<number, HTMLTableRowElement>;
   panelRefs: Map<number, HTMLTableCellElement>;
 }) {
+  const { t } = useTranslation();
   const hasFindings = !!findings && findings.length > 0;
   const isOpen = hasFindings && findings!.some((f) => openPanels.has(f.id));
   const isActive = anchorId != null && anchorId === activeId;
@@ -561,8 +564,8 @@ function Row({
               onClick={() => onToggle(findings![0].id)}
               aria-expanded={isOpen}
               aria-controls={isOpen ? panelId : undefined}
-              aria-label={`${findings!.length} finding(s) on this line`}
-              title={`${findings!.length} finding(s) — click to ${isOpen ? "hide" : "view"}`}
+              aria-label={t("diff.lineFindings", { count: findings!.length })}
+              title={t(isOpen ? "diff.clickToHide" : "diff.clickToView", { count: findings!.length })}
             />
           ) : null}
         </td>

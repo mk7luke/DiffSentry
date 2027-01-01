@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { useCreateImpactShare, useImpact } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
@@ -9,14 +10,16 @@ import { EmptyState, QueryBoundary, SkeletonCard, SkeletonMetrics } from "../com
 import { CheckIcon, ClockIcon, ImpactIcon, RepeatIcon, ShieldIcon } from "../components/icons";
 import { buildDaySeries, formatCompact, formatMinutesSaved, percentDelta, relativeTime } from "../lib/format";
 import type { DayBin } from "../lib/format";
+import { impactRangeLabel } from "../lib/labels";
 import type { ImpactReport, ImpactWindow } from "../api/types";
+import type { TKey } from "../i18n";
 
-export const IMPACT_RANGES: { key: string; label: string }[] = [
-  { key: "7d", label: "7D" },
-  { key: "30d", label: "30D" },
-  { key: "90d", label: "90D" },
-  { key: "365d", label: "12M" },
-  { key: "all", label: "All" },
+export const IMPACT_RANGES: { key: string; labelKey: TKey }[] = [
+  { key: "7d", labelKey: "impact.ranges.7d" },
+  { key: "30d", labelKey: "impact.ranges.30d" },
+  { key: "90d", labelKey: "impact.ranges.90d" },
+  { key: "365d", labelKey: "impact.ranges.365d" },
+  { key: "all", labelKey: "impact.ranges.all" },
 ];
 
 // ── Period-over-period delta chip ──────────────────────────────────
@@ -29,10 +32,11 @@ function Delta({
   prev: number | null | undefined;
   goodWhenUp?: boolean;
 }) {
+  const { t } = useTranslation();
   if (prev == null) return null;
   const d = percentDelta(current, prev);
   if (d == null) {
-    return current > 0 ? <span className="impact-delta new">▲ new</span> : null;
+    return current > 0 ? <span className="impact-delta new">{t("impact.deltaNew")}</span> : null;
   }
   const rounded = Math.round(d);
   if (rounded === 0) return <span className="impact-delta flat">± 0%</span>;
@@ -109,24 +113,25 @@ function buildTrendSeries(report: ImpactReport): DayBin[] {
 }
 
 function AcceptanceBar({ w }: { w: ImpactWindow }) {
+  const { t } = useTranslation();
   const total = w.accepted + w.dismissed + w.pending;
   const pct = (n: number) => (total === 0 ? 0 : (n / total) * 100);
   return (
     <div className="impact-accept">
-      <div className="impact-accept-track" role="img" aria-label="Fix acceptance breakdown">
+      <div className="impact-accept-track" role="img" aria-label={t("impact.acceptanceAria")}>
         {w.accepted > 0 && <div className="seg accepted" style={{ width: `${pct(w.accepted).toFixed(1)}%` }} />}
         {w.dismissed > 0 && <div className="seg dismissed" style={{ width: `${pct(w.dismissed).toFixed(1)}%` }} />}
         {w.pending > 0 && <div className="seg pending" style={{ width: `${pct(w.pending).toFixed(1)}%` }} />}
       </div>
       <div className="impact-accept-legend">
         <span className="it accepted">
-          <span className="sw" /> Accepted <b>{formatCompact(w.accepted)}</b>
+          <span className="sw" /> {t("columns.accepted")} <b>{formatCompact(w.accepted)}</b>
         </span>
         <span className="it dismissed">
-          <span className="sw" /> Dismissed <b>{formatCompact(w.dismissed)}</b>
+          <span className="sw" /> {t("columns.dismissed")} <b>{formatCompact(w.dismissed)}</b>
         </span>
         <span className="it pending">
-          <span className="sw" /> Open <b>{formatCompact(w.pending)}</b>
+          <span className="sw" /> {t("impact.open")} <b>{formatCompact(w.pending)}</b>
         </span>
       </div>
     </div>
@@ -140,8 +145,9 @@ function AcceptanceBar({ w }: { w: ImpactWindow }) {
 // via aria-pressed, rather than a role="tablist" (which would promise arrow-key
 // navigation + tabpanel association it doesn't implement).
 function RangeToggle({ range, onRange }: { range: string; onRange: (r: string) => void }) {
+  const { t } = useTranslation();
   return (
-    <div className="seg-toggle" role="group" aria-label="Time range">
+    <div className="seg-toggle" role="group" aria-label={t("impact.rangeAria")}>
       {IMPACT_RANGES.map((r) => (
         <button
           key={r.key}
@@ -150,7 +156,7 @@ function RangeToggle({ range, onRange }: { range: string; onRange: (r: string) =
           className={`seg-btn${r.key === range ? " active" : ""}`}
           onClick={() => onRange(r.key)}
         >
-          {r.label}
+          {t(r.labelKey)}
         </button>
       ))}
     </div>
@@ -175,6 +181,7 @@ export function ImpactReportBody({
   onRange: (r: string) => void;
   extraActions?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const c = report.current;
           const p = report.previous;
           const saved = formatMinutesSaved(c.timeSavedMinutes);
@@ -186,17 +193,19 @@ export function ImpactReportBody({
           const rec = report.recurring;
           const recurDown = rec.secondHalf < rec.firstHalf;
           const hasData = c.reviews > 0 || totalFindings > 0;
-          const minutesNote = `${report.minutesPerFinding} min/finding`;
+          const minutesNote = t("impact.minPerFinding", { minutes: report.minutesPerFinding });
 
           return (
             <div className="impact-report">
               <header className="page-head">
                 <div className="title-block">
-                  <h1>Impact report</h1>
+                  <h1>{t("impact.title")}</h1>
                   <p className="subtitle">
-                    {report.range.label}
-                    {report.repo ? ` · ${report.repo}` : " · all repositories"} · generated{" "}
-                    {relativeTime(report.generatedAt) || "just now"}
+                    {t(report.repo ? "impact.subtitleRepo" : "impact.subtitle", {
+                      range: impactRangeLabel(t, report.range, "rangeLabel"),
+                      repo: report.repo,
+                      when: relativeTime(report.generatedAt) || t("common.justNow"),
+                    })}
                   </p>
                 </div>
                 <div className="actions">
@@ -209,21 +218,38 @@ export function ImpactReportBody({
               <section className="impact-hero">
                 <div className="impact-hero-main">
                   <div className="impact-hero-eyebrow">
-                    <ImpactIcon /> DiffSentry · {report.range.label}
+                    <ImpactIcon /> DiffSentry · {impactRangeLabel(t, report.range, "rangeLabel")}
                   </div>
                   <div className="impact-hero-headline">
                     <span className="big">{formatCompact(c.criticalMajorCaughtBeforeMerge)}</span>
                     <span className="rest">
-                      critical &amp; major {c.criticalMajorCaughtBeforeMerge === 1 ? "issue" : "issues"} caught
-                      <br />
-                      before merge
+                      <Trans i18nKey="hero.headline" count={c.criticalMajorCaughtBeforeMerge} />
                     </span>
                   </div>
                   <div className="impact-hero-sub">
-                    across <b>{formatCompact(c.mergedPrsCovered)}</b> merged{" "}
-                    {c.mergedPrsCovered === 1 ? "PR" : "PRs"} · <b>{formatCompact(c.reviews)}</b> automated{" "}
-                    {c.reviews === 1 ? "review" : "reviews"} on <b>{formatCompact(c.repos)}</b>{" "}
-                    {c.repos === 1 ? "repo" : "repos"}
+                    <Trans
+                      i18nKey="impact.heroSub"
+                      components={{
+                        prs: <Trans
+                          i18nKey="impact.heroPrs"
+                          count={c.mergedPrsCovered}
+                          values={{ value: formatCompact(c.mergedPrsCovered) }}
+                          components={{ b: <b /> }}
+                        />,
+                        reviews: <Trans
+                          i18nKey="impact.heroReviews"
+                          count={c.reviews}
+                          values={{ value: formatCompact(c.reviews) }}
+                          components={{ b: <b /> }}
+                        />,
+                        repos: <Trans
+                          i18nKey="impact.heroRepos"
+                          count={c.repos}
+                          values={{ value: formatCompact(c.repos) }}
+                          components={{ b: <b /> }}
+                        />,
+                      }}
+                    />
                   </div>
                 </div>
                 <div className="impact-hero-aside">
@@ -231,34 +257,34 @@ export function ImpactReportBody({
                     <ClockIcon />
                   </div>
                   <div className="impact-hero-aside-value">{saved.value}</div>
-                  <div className="impact-hero-aside-unit">{saved.unit} of reviewer time saved</div>
-                  <div className="impact-hero-aside-note">≈ {minutesNote}</div>
+                  <div className="impact-hero-aside-unit">{t(`impact.timeSaved.${saved.unit}`, { count: saved.count })}</div>
+                  <div className="impact-hero-aside-note">{t("hero.perFinding", { minutes: report.minutesPerFinding })}</div>
                 </div>
               </section>
 
               {/* ── Headline metric strip ─────────────────────────── */}
               <div className="grid four impact-stats">
                 <StatCard
-                  label="Reviews run"
+                  label={t("impact.reviewsRun")}
                   value={formatCompact(c.reviews)}
-                  sub={`${formatCompact(c.prsCovered)} PRs covered`}
+                  sub={t("impact.prsCoveredSub", { count: c.prsCovered, value: formatCompact(c.prsCovered) })}
                   delta={<Delta current={c.reviews} prev={p?.reviews} />}
                 />
                 <StatCard
-                  label="Findings surfaced"
+                  label={t("impact.findingsSurfaced")}
                   value={formatCompact(totalFindings)}
-                  sub={`${formatCompact(c.bySeverity.critical + c.bySeverity.major)} crit + major`}
+                  sub={t("impact.critMajor", { value: formatCompact(c.bySeverity.critical + c.bySeverity.major) })}
                   delta={<Delta current={totalFindings} prev={p?.findings} />}
                 />
                 <StatCard
-                  label="Caught before merge"
+                  label={t("impact.caught")}
                   value={formatCompact(c.criticalMajorCaughtBeforeMerge)}
-                  sub="crit + major on merged PRs"
+                  sub={t("impact.caughtSub")}
                   delta={<Delta current={c.criticalMajorCaughtBeforeMerge} prev={p?.criticalMajorCaughtBeforeMerge} />}
                 />
                 <StatCard
-                  label="Reviewer time saved"
-                  value={`${saved.value} ${saved.unit}`}
+                  label={t("impact.saved")}
+                  value={t(`hero.saved.${saved.unit}`, { count: saved.count, value: saved.value })}
                   sub={minutesNote}
                   delta={<Delta current={c.timeSavedMinutes} prev={p?.timeSavedMinutes} />}
                 />
@@ -267,8 +293,12 @@ export function ImpactReportBody({
               {/* ── Severity trend ────────────────────────────────── */}
               <div style={{ marginTop: 16 }}>
                 <Card
-                  title="Findings by severity over time"
-                  subtitle={`${formatCompact(totalFindings)} findings · ${report.range.label.toLowerCase()}`}
+                  title={t("impact.trendTitle")}
+                  subtitle={t("impact.trendSubtitle", {
+                    count: totalFindings,
+                    value: formatCompact(totalFindings),
+                    range: impactRangeLabel(t, report.range, "rangeInline"),
+                  })}
                   bodyClass="chart"
                 >
                   {hasData ? (
@@ -280,8 +310,8 @@ export function ImpactReportBody({
                     />
                   ) : (
                     <EmptyState
-                      title="No reviews in this range"
-                      hint="Once DiffSentry reviews a PR, its findings will trend here."
+                      title={t("impact.noReviews")}
+                      hint={t("impact.noReviewsHint")}
                     />
                   )}
                 </Card>
@@ -292,20 +322,20 @@ export function ImpactReportBody({
                 <Card
                   title={
                     <span className="impact-card-title">
-                      <ShieldIcon /> Caught before merge
+                      <ShieldIcon /> {t("impact.caught")}
                     </span>
                   }
-                  subtitle="Severity of findings on PRs that merged"
+                  subtitle={t("impact.caughtSubtitle")}
                 >
                   {mergedFindings === 0 ? (
-                    <EmptyState title="Nothing caught yet" hint="No findings on merged PRs in this range." />
+                    <EmptyState title={t("impact.nothingCaught")} hint={t("impact.nothingCaughtHint")} />
                   ) : (
                     <Donut
                       slices={[
-                        { label: "Critical", value: c.mergedBySeverity.critical, color: "#fb6d82" },
-                        { label: "Major", value: c.mergedBySeverity.major, color: "#fb923c" },
-                        { label: "Minor", value: c.mergedBySeverity.minor, color: "#fbbf24" },
-                        { label: "Nit", value: c.mergedBySeverity.nit, color: "#64748b" },
+                        { label: t("severityName.critical"), value: c.mergedBySeverity.critical, color: "#fb6d82" },
+                        { label: t("severityName.major"), value: c.mergedBySeverity.major, color: "#fb923c" },
+                        { label: t("severityName.minor"), value: c.mergedBySeverity.minor, color: "#fbbf24" },
+                        { label: t("severityName.nit"), value: c.mergedBySeverity.nit, color: "#64748b" },
                       ]}
                     />
                   )}
@@ -314,10 +344,10 @@ export function ImpactReportBody({
                 <Card
                   title={
                     <span className="impact-card-title">
-                      <CheckIcon /> Fix acceptance
+                      <CheckIcon /> {t("impact.acceptance")}
                     </span>
                   }
-                  subtitle="Findings resolved as accepted"
+                  subtitle={t("impact.acceptanceSubtitle")}
                 >
                   <div className="impact-rate">
                     <div className="impact-rate-num">
@@ -325,8 +355,11 @@ export function ImpactReportBody({
                     </div>
                     <div className="impact-rate-cap">
                       {acceptancePct == null
-                        ? "No findings triaged yet"
-                        : `accepted of ${formatCompact(c.accepted + c.dismissed)} triaged`}
+                        ? t("impact.noneTriaged")
+                        : t("impact.acceptedOf", {
+                            count: c.accepted + c.dismissed,
+                            value: formatCompact(c.accepted + c.dismissed),
+                          })}
                     </div>
                   </div>
                   <AcceptanceBar w={c} />
@@ -338,57 +371,67 @@ export function ImpactReportBody({
                 <Card
                   title={
                     <span className="impact-card-title">
-                      <RepeatIcon /> Recurring issues prevented
+                      <RepeatIcon /> {t("impact.recurring")}
                     </span>
                   }
-                  subtitle="Repeat bug patterns caught again"
+                  subtitle={t("impact.recurringSubtitle")}
                 >
                   <div className="impact-recur">
                     <div className="impact-recur-big">
                       <div className="n">{formatCompact(rec.repeatsPrevented)}</div>
                       <div className="cap">
-                        repeat {rec.repeatsPrevented === 1 ? "catch" : "catches"} across{" "}
-                        {formatCompact(rec.distinctFingerprints)} recurring{" "}
-                        {rec.distinctFingerprints === 1 ? "pattern" : "patterns"}
+                        <Trans
+                          i18nKey="impact.repeatSummary"
+                          components={{
+                            catches: <Trans i18nKey="impact.catches" count={rec.repeatsPrevented} />,
+                            patterns: (
+                              <Trans
+                                i18nKey="impact.patterns"
+                                count={rec.distinctFingerprints}
+                                values={{ value: formatCompact(rec.distinctFingerprints) }}
+                              />
+                            ),
+                          }}
+                        />
                       </div>
                     </div>
                     {rec.distinctFingerprints > 0 ? (
                       <div className={`impact-trend-chip ${recurDown ? "good" : "bad"}`}>
-                        {recurDown ? "▼ trending down" : rec.secondHalf > rec.firstHalf ? "▲ trending up" : "→ steady"}
+                        {t(recurDown ? "impact.trendingDown" : rec.secondHalf > rec.firstHalf ? "impact.trendingUp" : "impact.steady")}
                         <span className="sub">
-                          {formatCompact(rec.firstHalf)} → {formatCompact(rec.secondHalf)} this period
+                          {t("impact.thisPeriod", { first: formatCompact(rec.firstHalf), second: formatCompact(rec.secondHalf) })}
                         </span>
                       </div>
                     ) : (
-                      <div className="impact-trend-chip flat">no repeats yet</div>
+                      <div className="impact-trend-chip flat">{t("impact.noRepeats")}</div>
                     )}
                   </div>
                 </Card>
 
-                <Card title="Coverage summary" subtitle="What this report is built from">
+                <Card title={t("impact.coverage")} subtitle={t("impact.coverageSubtitle")}>
                   <dl className="kv">
                     <div>
-                      <dt>Repositories</dt>
+                      <dt>{t("overview.repositories")}</dt>
                       <dd>{formatCompact(c.repos)}</dd>
                     </div>
                     <div>
-                      <dt>PRs covered</dt>
+                      <dt>{t("impact.prsCovered")}</dt>
                       <dd>{formatCompact(c.prsCovered)}</dd>
                     </div>
                     <div>
-                      <dt>Merged PRs</dt>
+                      <dt>{t("impact.mergedPrs")}</dt>
                       <dd>{formatCompact(c.mergedPrsCovered)}</dd>
                     </div>
                     <div>
-                      <dt>Reviews run</dt>
+                      <dt>{t("impact.reviewsRun")}</dt>
                       <dd>{formatCompact(c.reviews)}</dd>
                     </div>
                     <div>
-                      <dt>Total findings</dt>
+                      <dt>{t("impact.totalFindings")}</dt>
                       <dd>{formatCompact(totalFindings)}</dd>
                     </div>
                     <div>
-                      <dt>Open / untriaged</dt>
+                      <dt>{t("impact.openUntriaged")}</dt>
                       <dd>{formatCompact(c.pending)}</dd>
                     </div>
                   </dl>
@@ -396,10 +439,11 @@ export function ImpactReportBody({
               </div>
 
               <p className="impact-foot">
-                Reviewer-time saved is an estimate ({minutesNote}, configurable via{" "}
-                <code>IMPACT_MINUTES_PER_FINDING</code>). All other numbers are counted directly from the
-                reviews, findings, and PR tables for {report.range.label.toLowerCase()}
-                {report.repo ? ` in ${report.repo}` : ""}.
+                <Trans
+                  i18nKey={report.repo ? "impact.footnoteRepo" : "impact.footnote"}
+                  values={{ note: minutesNote, range: impactRangeLabel(t, report.range, "rangeInline"), repo: report.repo }}
+                  components={{ code: <code /> }}
+                />
               </p>
     </div>
   );
@@ -411,6 +455,7 @@ export function ImpactReportBody({
  * once and reused on subsequent clicks, so repeated copies don't spawn shares.
  */
 function CopyShareLinkButton({ report }: { report: ImpactReport }) {
+  const { t } = useTranslation();
   const create = useCreateImpactShare();
   // Cache the minted link keyed to the report scope it was minted for, so the
   // copied link always matches the visible report. If the user re-windows the
@@ -449,7 +494,7 @@ function CopyShareLinkButton({ report }: { report: ImpactReport }) {
     } catch {
       // Clipboard blocked (e.g. insecure context) — fall back to a prompt so the
       // operator can still grab the link.
-      window.prompt("Copy this share link:", value);
+      window.prompt(t("impact.copyPrompt"), value);
     }
   }
 
@@ -483,14 +528,15 @@ function CopyShareLinkButton({ report }: { report: ImpactReport }) {
       className="btn btn-ghost"
       onClick={() => void onClick()}
       disabled={create.isPending}
-      title="Create a public, revocable link to this aggregate impact report"
+      title={t("impact.shareTitle")}
     >
-      {create.isPending ? "Creating link…" : copied ? "Link copied ✓" : "Copy share link"}
+      {t(create.isPending ? "impact.creatingLink" : copied ? "impact.linkCopied" : "impact.copyLink")}
     </button>
   );
 }
 
 export function ImpactPage() {
+  const { t } = useTranslation();
   const [range, setRange] = useState("30d");
   const query = useImpact(range);
   // Mirror the server contract directly: the share routes are requireRole('admin'),
@@ -500,10 +546,10 @@ export function ImpactPage() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Impact" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.impact") }]} />
       <QueryBoundary
         query={query}
-        loadingLabel="Computing impact…"
+        loadingLabel={t("impact.loading")}
         skeleton={
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
             <SkeletonMetrics count={4} />
@@ -523,7 +569,7 @@ export function ImpactPage() {
               <>
                 {role === "admin" && <CopyShareLinkButton report={report} />}
                 <button className="btn btn-ghost" onClick={() => window.print()}>
-                  Print
+                  {t("impact.print")}
                 </button>
               </>
             }

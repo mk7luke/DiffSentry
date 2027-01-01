@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
+import { useTranslation } from "react-i18next";
 import { useCost, useSetBudget } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
 import { Breadcrumbs } from "../components/Shell";
@@ -7,15 +8,10 @@ import { Card, Chip, Metric, PageHeader } from "../components/primitives";
 import { BudgetGauge, Donut, StackedBar, assignColors, type StackedDay } from "../components/charts";
 import { EmptyState, QueryBoundary } from "../components/states";
 import { ApiError } from "../api/client";
-import { formatTokens, formatUsd, relativeTime } from "../lib/format";
+import { formatNumber, formatTokens, formatUsd, relativeTime } from "../lib/format";
 import type { CostDailyModelRow, CostResponse } from "../api/types";
 
-const RANGES: { key: string; label: string }[] = [
-  { key: "7d", label: "7 days" },
-  { key: "30d", label: "30 days" },
-  { key: "90d", label: "90 days" },
-  { key: "mtd", label: "Month to date" },
-];
+const RANGES = ["7d", "30d", "90d", "mtd"];
 
 /** Number of day-columns a rolling range should span. */
 function rollingDays(range: string): number {
@@ -64,30 +60,31 @@ function buildStackedDays(daily: CostDailyModelRow[], opts: { days?: number; sta
 }
 
 export function CostPage() {
+  const { t } = useTranslation();
   const [range, setRange] = useState("30d");
   const query = useCost(range);
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Cost" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.cost") }]} />
       <PageHeader
-        title="AI spend"
-        subtitle="Token usage and cost per provider call — reviews, chat, finishing touches, and issue triage."
+        title={t("cost.title")}
+        subtitle={t("cost.subtitle")}
         right={
-          <div className="seg-toggle" role="group" aria-label="Range">
+          <div className="seg-toggle" role="group" aria-label={t("cost.rangeAria")}>
             {RANGES.map((r) => (
               <button
-                key={r.key}
-                className={`seg-btn${r.key === range ? " active" : ""}`}
-                onClick={() => setRange(r.key)}
+                key={r}
+                className={`seg-btn${r === range ? " active" : ""}`}
+                onClick={() => setRange(r)}
               >
-                {r.label}
+                {r === "mtd" ? t("cost.monthToDate") : t("counts.days", { count: rollingDays(r) })}
               </button>
             ))}
           </div>
         }
       />
-      <QueryBoundary query={query} loadingLabel="Loading cost data…">
+      <QueryBoundary query={query} loadingLabel={t("cost.loading")}>
         {(data) => <CostBody data={data} range={range} />}
       </QueryBoundary>
     </>
@@ -95,6 +92,7 @@ export function CostPage() {
 }
 
 function CostBody({ data, range }: { data: CostResponse; range: string }) {
+  const { t } = useTranslation();
   const colors = useMemo(() => assignColors(data.models), [data.models]);
   const days = useMemo(
     () =>
@@ -114,49 +112,49 @@ function CostBody({ data, range }: { data: CostResponse; range: string }) {
     <>
       <div className="grid hero" style={{ marginBottom: 20 }}>
         <Card
-          title="Spend over time"
-          subtitle={`${formatUsd(data.totals.cost_usd)} across ${data.totals.events.toLocaleString()} calls · stacked by model`}
+          title={t("cost.overTime")}
+          subtitle={t("cost.overTimeSubtitle", { usd: formatUsd(data.totals.cost_usd), count: data.totals.events })}
           bodyClass="chart"
         >
           <StackedBar days={days} order={data.models} colors={colors} formatValue={formatUsd} />
         </Card>
         <div className="grid stack">
           <Metric
-            label="This window"
+            label={t("cost.thisWindow")}
             value={formatUsd(data.totals.cost_usd)}
             hero
-            foot={<Chip tone="muted" uppercase>{formatTokens(totalTokens)} tokens</Chip>}
+            foot={<Chip tone="muted" uppercase>{t("cost.tokens", { count: totalTokens, value: formatTokens(totalTokens) })}</Chip>}
           />
           <div className="grid three" style={{ gap: 10 }}>
-            <Metric label="Month to date" value={formatUsd(data.monthToDate)} />
+            <Metric label={t("cost.monthToDate")} value={formatUsd(data.monthToDate)} />
             <Metric
-              label="Projected mo-end"
+              label={t("cost.projected")}
               value={formatUsd(data.projectedMonthEnd)}
               tone={projTone === "danger" ? "danger" : undefined}
             />
-            <Metric label="Calls" value={data.totals.events.toLocaleString()} />
+            <Metric label={t("columns.calls")} value={formatNumber(data.totals.events)} />
           </div>
         </div>
       </div>
 
       <div className="grid two" style={{ marginBottom: 20 }}>
-        <Card title="Top repositories" subtitle="By spend in this window" bodyClass="flush">
+        <Card title={t("cost.topRepos")} subtitle={t("cost.topReposSubtitle")} bodyClass="flush">
           {data.byRepo.length === 0 ? (
-            <EmptyState title="No repo spend yet" hint="Cost is attributed once a review records usage." />
+            <EmptyState title={t("cost.noRepoSpend")} hint={t("cost.noRepoSpendHint")} />
           ) : (
             <CostBars
               rows={data.byRepo.map((r) => ({
                 key: r.key,
                 cost: r.cost_usd,
                 href: repoHref(r.key),
-                sub: `${formatTokens(r.input_tokens + r.output_tokens)} tok · ${r.events} calls`,
+                sub: t("cost.repoSub", { tokens: formatTokens(r.input_tokens + r.output_tokens), count: r.events }),
               }))}
             />
           )}
         </Card>
-        <Card title="Cost by kind" subtitle="Where spend goes">
+        <Card title={t("cost.byKind")} subtitle={t("cost.byKindSubtitle")}>
           {data.byKind.length === 0 ? (
-            <EmptyState title="No spend yet" />
+            <EmptyState title={t("cost.noSpend")} />
           ) : (
             <Donut
               slices={data.byKind.map((k, i) => ({
@@ -169,18 +167,18 @@ function CostBody({ data, range }: { data: CostResponse; range: string }) {
         </Card>
       </div>
 
-      <Card title="Tokens vs. cost by model" subtitle="Input/output tokens and dollars per model" bodyClass="flush">
+      <Card title={t("cost.byModel")} subtitle={t("cost.byModelSubtitle")} bodyClass="flush">
         {data.byModel.length === 0 ? (
-          <EmptyState title="No model usage yet" hint="Run a review to populate this table." />
+          <EmptyState title={t("cost.noModel")} hint={t("cost.noModelHint")} />
         ) : (
           <table className="tbl">
             <thead>
               <tr>
-                <th>Model</th>
-                <th className="num">Input tok</th>
-                <th className="num">Output tok</th>
-                <th className="num">Calls</th>
-                <th className="num">Cost</th>
+                <th>{t("columns.model")}</th>
+                <th className="num">{t("columns.inputTok")}</th>
+                <th className="num">{t("columns.outputTok")}</th>
+                <th className="num">{t("columns.calls")}</th>
+                <th className="num">{t("columns.cost")}</th>
               </tr>
             </thead>
             <tbody>
@@ -192,7 +190,7 @@ function CostBody({ data, range }: { data: CostResponse; range: string }) {
                   </td>
                   <td className="num mono">{formatTokens(m.input_tokens)}</td>
                   <td className="num mono">{formatTokens(m.output_tokens)}</td>
-                  <td className="num mono">{m.events.toLocaleString()}</td>
+                  <td className="num mono">{formatNumber(m.events)}</td>
                   <td className="num mono strong">{formatUsd(m.cost_usd)}</td>
                 </tr>
               ))}
@@ -248,6 +246,7 @@ function CostBars({ rows }: { rows: { key: string; cost: number; href?: string; 
 }
 
 function BudgetsCard({ data }: { data: CostResponse }) {
+  const { t } = useTranslation();
   const { capabilities } = useAuth();
   const canEdit = capabilities.manageConfig;
   const setBudget = useSetBudget();
@@ -274,7 +273,7 @@ function BudgetsCard({ data }: { data: CostResponse }) {
   };
 
   const clear = (s: string) => setBudget.mutate({ scope: s, monthlyUsd: null });
-  const err = setBudget.error instanceof ApiError ? setBudget.error.message : setBudget.error ? "Failed to update budget." : null;
+  const err = setBudget.error instanceof ApiError ? setBudget.error.message : setBudget.error ? t("cost.updateFailed") : null;
   const repoScopes = data.byRepo.map((r) => r.key).filter((k) => {
     // Only suggest exactly owner/repo scopes — the same shape repoHref accepts
     // and the budget API contract allows; never owner/repo/extra.
@@ -284,13 +283,13 @@ function BudgetsCard({ data }: { data: CostResponse }) {
 
   return (
     <Card
-      title="Budgets"
-      subtitle="Monthly USD ceilings per scope. Crossing one emits a live alert and is recorded in the audit log."
+      title={t("cost.budgets")}
+      subtitle={t("cost.budgetsSubtitle")}
     >
       {data.budgets.length === 0 ? (
         <EmptyState
-          title="No budgets set"
-          hint={canEdit ? "Add a monthly ceiling below to start tracking against it." : "An admin can set monthly ceilings here."}
+          title={t("cost.noBudgets")}
+          hint={t(canEdit ? "cost.noBudgetsEdit" : "cost.noBudgetsView")}
         />
       ) : (
         <div className="grid two" style={{ gap: 14, marginBottom: canEdit ? 18 : 0 }}>
@@ -306,7 +305,7 @@ function BudgetsCard({ data }: { data: CostResponse }) {
               />
               {canEdit ? (
                 <button className="btn btn-link" onClick={() => clear(b.scope)} disabled={setBudget.isPending}>
-                  Clear
+                  {t("common.clear")}
                 </button>
               ) : null}
             </div>
@@ -318,11 +317,11 @@ function BudgetsCard({ data }: { data: CostResponse }) {
         <>
           <form onSubmit={submit} className="role-form" style={{ marginTop: data.budgets.length ? 0 : 4 }}>
             <label className="field">
-              Scope
+              {t("columns.scope")}
               <input
                 value={scope}
                 onChange={(e) => setScope(e.target.value)}
-                placeholder="global or owner/repo"
+                placeholder={t("common.globalOrRepo", { scope: "global" })}
                 list="budget-scopes"
                 autoComplete="off"
               />
@@ -334,7 +333,7 @@ function BudgetsCard({ data }: { data: CostResponse }) {
               </datalist>
             </label>
             <label className="field">
-              Monthly USD
+              {t("cost.monthlyUsd")}
               <input
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
@@ -348,17 +347,19 @@ function BudgetsCard({ data }: { data: CostResponse }) {
               className="btn btn-primary"
               disabled={setBudget.isPending || !scope.trim()}
             >
-              {setBudget.isPending
-                ? "Saving…"
-                : amount.trim() === "" || amount.trim() === "0"
-                  ? "Clear budget"
-                  : "Set budget"}
+              {t(
+                setBudget.isPending
+                  ? "common.saving"
+                  : amount.trim() === "" || amount.trim() === "0"
+                    ? "cost.clearBudget"
+                    : "cost.setBudget",
+              )}
             </button>
           </form>
           {err ? <p style={{ color: "var(--sev-crit)", fontSize: 12.5, marginTop: 10 }}>{err}</p> : null}
           {data.budgets.some((b) => b.updatedAt) ? (
             <p className="muted" style={{ fontSize: 11.5, marginTop: 12 }}>
-              Last change {relativeTime(data.budgets.map((b) => b.updatedAt ?? "").sort().at(-1) || null)}.
+              {t("cost.lastChange", { when: relativeTime(data.budgets.map((b) => b.updatedAt ?? "").sort().at(-1) || null) })}
             </p>
           ) : null}
         </>

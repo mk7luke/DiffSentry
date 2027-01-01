@@ -14,6 +14,8 @@ import { ToastProvider } from "./realtime/toast";
 import { PWAProvider } from "./pwa/usePWA";
 import { PWAPrompts } from "./pwa/PWAPrompts";
 import { initPersistence } from "./lib/persist";
+import { useTranslation } from "react-i18next";
+import { initI18n } from "./i18n";
 import { ThemeProvider } from "./theme/useTheme";
 import { BrandingProvider } from "./theme/useBranding";
 import "./styles/tokens.css";
@@ -31,6 +33,12 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+/** Remounts the pages when the language changes, so memoised text and formatted values refresh. */
+function LocalizedRouter() {
+  const { i18n } = useTranslation();
+  return <RouterProvider key={i18n.language} router={router} />;
+}
 
 // Prime the persisted query cache before first paint. Restore is deferred:
 // the cached data is only hydrated once /me verifies the owner (see
@@ -54,6 +62,8 @@ async function bootstrap() {
     return;
   }
 
+  await initI18n();
+
   // The offline persisted cache is owner-scoped, real-session data — never
   // hydrate or write it in demo mode, where the only data is fixtures.
   if (!DEMO) await initPersistence(queryClient);
@@ -67,7 +77,7 @@ async function bootstrap() {
               <EventStreamProvider>
                 <BrandingProvider>
                   <ToastProvider>
-                    <RouterProvider router={router} />
+                    <LocalizedRouter />
                     <PWAPrompts />
                   </ToastProvider>
                 </BrandingProvider>

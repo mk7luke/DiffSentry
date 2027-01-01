@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { DEMO } from "./mode";
 
 // A removable "You're in demo mode" banner with install / quick-start CTAs.
@@ -55,6 +56,7 @@ const ctaGhost: CSSProperties = {
 };
 
 export function DemoBanner() {
+  const { t } = useTranslation();
   const [hidden, setHidden] = useState(wasDismissed);
   if (!DEMO || hidden) return null;
 
@@ -68,24 +70,23 @@ export function DemoBanner() {
   };
 
   return (
-    <div role="region" aria-label="Demo mode notice" style={bar}>
+    <div role="region" aria-label={t("demo.region")} style={bar}>
       <span aria-hidden="true" style={{ fontSize: 16 }}>
         🛟
       </span>
       <span style={{ flex: "1 1 280px", minWidth: 0 }}>
-        <strong>You're in demo mode.</strong> Exploring DiffSentry with sample data — it's read-only,
-        and nothing here is connected to a real repository.
+        <Trans i18nKey="demo.body" components={{ strong: <strong /> }} />
       </span>
       <a href={INSTALL_URL} target="_blank" rel="noreferrer noopener" style={ctaPrimary}>
-        Install on your repo
+        {t("demo.install")}
       </a>
       <a href={QUICKSTART_URL} target="_blank" rel="noreferrer noopener" style={ctaGhost}>
-        View Quick Start
+        {t("demo.quickStart")}
       </a>
       <button
         type="button"
         onClick={dismiss}
-        aria-label="Dismiss demo mode banner"
+        aria-label={t("demo.dismiss")}
         style={{
           marginLeft: 4,
           width: 28,

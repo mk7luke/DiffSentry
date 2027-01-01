@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
+import { Trans, useTranslation } from "react-i18next";
 import {
   useBulkDeleteLearnings,
   useCreateGlobalLearning,
@@ -21,7 +23,7 @@ import { Card, Chip, PageHeader } from "../components/primitives";
 import { EmptyState, QueryBoundary } from "../components/states";
 import { ApiError } from "../api/client";
 import type { DuplicateGroup, Learning } from "../api/types";
-import { pluralize, relativeTime } from "../lib/format";
+import { relativeTime } from "../lib/format";
 
 // A learning plus the scope it lives in — the unit the page renders, selects,
 // edits and deletes. `repoLabel` is the owner/repo string ("" for global).
@@ -37,12 +39,13 @@ function keyOf(it: Item): string {
   return it.scope === "global" ? `g:${it.learning.id}` : `r:${it.repoLabel}:${it.learning.id}`;
 }
 
-function errText(err: unknown): string | null {
+function errText(t: TFunction, err: unknown): string | null {
   if (err instanceof ApiError) return err.message;
-  return err ? "Something went wrong." : null;
+  return err ? t("common.somethingWrong") : null;
 }
 
 export function LearningsPage() {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const query = useLearnings();
 
@@ -57,12 +60,12 @@ export function LearningsPage() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Learnings" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.learnings") }]} />
       <PageHeader
-        title="Learnings"
-        subtitle="Durable instructions the reviewer applies on future PRs. Global learnings apply to every repo; per-repo ones can be scoped to a path glob."
+        title={t("nav.learnings")}
+        subtitle={t("learnings.subtitle")}
       />
-      <QueryBoundary query={query} loadingLabel="Loading learnings…">
+      <QueryBoundary query={query} loadingLabel={t("learnings.loading")}>
         {(data) => <LearningsContent data={data} />}
       </QueryBoundary>
     </>
@@ -74,6 +77,7 @@ function LearningsContent({
 }: {
   data: { global: Learning[]; repos: { owner: string; repo: string; learnings: Learning[] }[]; duplicates: DuplicateGroup[] };
 }) {
+  const { t } = useTranslation();
   const { capabilities } = useAuth();
   const canWrite = capabilities.manageLearnings;
 
@@ -124,7 +128,7 @@ function LearningsContent({
       .filter((it) => selected.has(keyOf(it)))
       .map((it) => ({ scope: it.scope, owner: it.owner, repo: it.repo, id: it.learning.id }));
     if (refs.length === 0) return;
-    if (!window.confirm(`Delete ${refs.length} selected ${pluralize(refs.length, "learning")}? This cannot be undone.`)) {
+    if (!window.confirm(t("learnings.confirmDelete", { count: refs.length }))) {
       return;
     }
     bulkDelete.mutate(refs, { onSuccess: () => setSelected(new Set()) });
@@ -152,20 +156,20 @@ function LearningsContent({
       <TestSnippetCard repoLabels={repoLabels} />
 
       <Card
-        title="All learnings"
-        subtitle={`${items.length} total · ${data.global.length} global · ${pluralize(data.repos.length, "repo")}`}
+        title={t("learnings.all")}
+        subtitle={t("learnings.summary", { count: data.repos.length, total: items.length, global: data.global.length })}
         right={
           <div className="learn-toolbar">
             <input
               type="search"
-              placeholder="Search content, path or repo…"
+              placeholder={t("learnings.search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{ width: 240 }}
             />
             <select value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value)}>
-              <option value="all">all scopes</option>
-              <option value="global">global only</option>
+              <option value="all">{t("learnings.allScopes")}</option>
+              <option value="global">{t("learnings.globalOnly")}</option>
               {repoLabels.map((r) => (
                 <option key={r} value={r}>
                   {r}
@@ -179,7 +183,11 @@ function LearningsContent({
                 aria-disabled={selectedCount === 0 || bulkDelete.isPending}
                 onClick={onBulkDelete}
               >
-                {bulkDelete.isPending ? "Deleting…" : `Delete ${selectedCount || ""} selected`.trim()}
+                {bulkDelete.isPending
+                  ? t("learnings.deleting")
+                  : selectedCount
+                    ? t("learnings.deleteCount", { count: selectedCount })
+                    : t("learnings.deleteSelected")}
               </button>
             ) : null}
           </div>
@@ -188,19 +196,17 @@ function LearningsContent({
       >
         {filtered.length === 0 ? (
           <EmptyState
-            title={items.length === 0 ? "No learnings yet" : "No matches"}
+            title={t(items.length === 0 ? "repo.noLearnings" : "learnings.noMatches")}
             hint={
-              items.length === 0
-                ? "Use @bot learn … on a PR, or add one above, to teach the reviewer."
-                : "Try a different search or scope filter."
+              t(items.length === 0 ? "learnings.emptyHint" : "learnings.noMatchesHint", { command: "@bot learn" })
             }
           />
         ) : (
           <>
             {globalItems.length > 0 ? (
               <LearningGroup
-                heading="Global"
-                subheading="Applied to every repository"
+                heading={t("learnings.global")}
+                subheading={t("learnings.globalSub")}
                 items={globalItems}
                 canWrite={canWrite}
                 selected={selected}
@@ -239,13 +245,14 @@ function LearningGroup({
   selected: Set<string>;
   onToggle: (key: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="learn-group">
       <div className="learn-group-head">
         <span className="learn-group-title mono">{heading}</span>
         {subheading ? <span className="muted" style={{ fontSize: 11 }}>{subheading}</span> : null}
         <span className="muted" style={{ fontSize: 11 }}>
-          {items.length} {pluralize(items.length, "learning")}
+          {t("learnings.count", { count: items.length })}
         </span>
       </div>
       {items.map((it) => (
@@ -272,6 +279,7 @@ function LearningRow({
   checked: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [content, setContent] = useState(item.learning.content);
   const [path, setPath] = useState(item.learning.path ?? "");
@@ -326,7 +334,7 @@ function LearningRow({
   };
 
   const err =
-    errText(updateRepo.error) ?? errText(updateGlobal.error) ?? errText(deleteRepo.error) ?? errText(deleteGlobal.error) ?? errText(promote.error);
+    errText(t, updateRepo.error) ?? errText(t, updateGlobal.error) ?? errText(t, deleteRepo.error) ?? errText(t, deleteGlobal.error) ?? errText(t, promote.error);
 
   return (
     <div className="learn-row">
@@ -335,7 +343,7 @@ function LearningRow({
           type="checkbox"
           checked={checked}
           onChange={onToggle}
-          aria-label="Select learning"
+          aria-label={t("learnings.select")}
           className="learn-check"
         />
       ) : (
@@ -349,14 +357,14 @@ function LearningRow({
               type="text"
               value={path}
               onChange={(e) => setPath(e.target.value)}
-              placeholder="path glob (optional, e.g. src/**/*.ts) — blank = repo-wide"
+              placeholder={t("learnings.pathPlaceholder", { glob: "src/**/*.ts" })}
             />
             <div className="learn-edit-actions">
               <button className="btn btn-primary" onClick={save} disabled={pending || !content.trim()}>
-                {pending ? "Saving…" : "Save"}
+                {t(pending ? "common.saving" : "common.save")}
               </button>
               <button className="btn btn-ghost" onClick={() => setEditing(false)} disabled={pending}>
-                Cancel
+                {t("common.cancel")}
               </button>
             </div>
           </div>
@@ -365,11 +373,11 @@ function LearningRow({
             <div className="learn-content">{item.learning.content}</div>
             <div className="learn-badges">
               {item.learning.path ? (
-                <Chip tone="accent" title="Path glob this learning is scoped to">
+                <Chip tone="accent" title={t("learnings.pathTitle")}>
                   {item.learning.path}
                 </Chip>
               ) : (
-                <Chip tone="muted">repo-wide</Chip>
+                <Chip tone="muted">{t("learnings.repoWide")}</Chip>
               )}
               <span className="mono muted" style={{ fontSize: 10.5 }}>
                 {relativeTime(item.learning.createdAt)}
@@ -382,15 +390,15 @@ function LearningRow({
       {canWrite && !editing ? (
         <div className="learn-actions">
           <button className="btn btn-link" onClick={startEdit} disabled={pending}>
-            Edit
+            {t("common.edit")}
           </button>
           {item.scope === "repo" ? (
-            <button className="btn btn-link" onClick={onPromote} disabled={pending} title="Move to global (applies to all repos)">
-              Promote
+            <button className="btn btn-link" onClick={onPromote} disabled={pending} title={t("learnings.promoteTitle")}>
+              {t("learnings.promote")}
             </button>
           ) : null}
           <button className="btn btn-link danger" onClick={remove} disabled={pending}>
-            Delete
+            {t("common.delete")}
           </button>
         </div>
       ) : null}
@@ -399,6 +407,7 @@ function LearningRow({
 }
 
 function NewLearningCard({ repoLabels }: { repoLabels: string[] }) {
+  const { t } = useTranslation();
   // On a fresh store with no repos, default to global so a learning can be
   // added immediately (the repo target would otherwise be empty + required).
   const [scope, setScope] = useState<"global" | "repo">(repoLabels.length === 0 ? "global" : "repo");
@@ -443,27 +452,27 @@ function NewLearningCard({ repoLabels }: { repoLabels: string[] }) {
     }
   };
 
-  const err = errText(createRepo.error) ?? errText(createGlobal.error);
+  const err = errText(t, createRepo.error) ?? errText(t, createGlobal.error);
 
   return (
-    <Card title="Add a learning" subtitle="Stored in the same files the reviewer reads — applied on the next review.">
+    <Card title={t("learnings.add")} subtitle={t("learnings.addSubtitle")}>
       <form onSubmit={submit} className="learn-form">
         <label className="field">
-          Scope
+          {t("columns.scope")}
           <select value={scope} onChange={(e) => setScope(e.target.value as "global" | "repo")}>
-            <option value="repo">Repo</option>
-            <option value="global">Global (all repos)</option>
+            <option value="repo">{t("columns.repo")}</option>
+            <option value="global">{t("learnings.globalAll")}</option>
           </select>
         </label>
         {scope === "repo" ? (
           <label className="field">
-            Repo (owner/name)
+            {t("learnings.repoField")}
             <input
               type="text"
               list="learn-repo-options"
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              placeholder="owner/repo"
+              placeholder={t("common.ownerRepo")}
               autoComplete="off"
             />
             <datalist id="learn-repo-options">
@@ -474,20 +483,20 @@ function NewLearningCard({ repoLabels }: { repoLabels: string[] }) {
           </label>
         ) : null}
         <label className="field" style={{ flex: "1 1 320px" }}>
-          Content
+          {t("learnings.content")}
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
             rows={2}
-            placeholder="e.g. Prefer async/await over .then() chains in this service."
+            placeholder={t("learnings.contentPlaceholder")}
           />
         </label>
         <label className="field">
-          Path glob (optional)
+          {t("common.pathGlobOptional")}
           <input type="text" value={path} onChange={(e) => setPath(e.target.value)} placeholder="src/**/*.ts" autoComplete="off" />
         </label>
         <button type="submit" className="btn btn-primary" disabled={pending || !content.trim() || (scope === "repo" && !target.trim())}>
-          {pending ? "Adding…" : "Add learning"}
+          {t(pending ? "common.adding" : "learnings.addButton")}
         </button>
       </form>
       {err ? <p className="learn-err">{err}</p> : null}
@@ -496,11 +505,12 @@ function NewLearningCard({ repoLabels }: { repoLabels: string[] }) {
 }
 
 function DuplicatesCard({ groups, canWrite }: { groups: DuplicateGroup[]; canWrite: boolean }) {
+  const { t } = useTranslation();
   const bulkDelete = useBulkDeleteLearnings();
   return (
     <Card
-      title={`Possible duplicates (${groups.length})`}
-      subtitle="Learnings with near-identical wording. Review and remove the redundant ones."
+      title={t("learnings.duplicates", { total: groups.length })}
+      subtitle={t("learnings.duplicatesSubtitle")}
       tone="accent"
       bodyClass="flush"
     >
@@ -509,7 +519,7 @@ function DuplicatesCard({ groups, canWrite }: { groups: DuplicateGroup[]; canWri
           {g.members.map((m) => (
             <div className="learn-dup-row" key={`${m.scope}:${m.owner ?? ""}/${m.repo ?? ""}:${m.id}`}>
               <Chip tone={m.scope === "global" ? "accent" : "neutral"} uppercase>
-                {m.scope === "global" ? "global" : `${m.owner}/${m.repo}`}
+                {m.scope === "global" ? t("common.global") : `${m.owner}/${m.repo}`}
               </Chip>
               <span className="learn-dup-content">{m.content}</span>
               {canWrite ? (
@@ -518,7 +528,7 @@ function DuplicatesCard({ groups, canWrite }: { groups: DuplicateGroup[]; canWri
                   disabled={bulkDelete.isPending}
                   onClick={() => bulkDelete.mutate([{ scope: m.scope, owner: m.owner, repo: m.repo, id: m.id }])}
                 >
-                  Delete
+                  {t("common.delete")}
                 </button>
               ) : null}
             </div>
@@ -530,6 +540,7 @@ function DuplicatesCard({ groups, canWrite }: { groups: DuplicateGroup[]; canWri
 }
 
 function TestSnippetCard({ repoLabels }: { repoLabels: string[] }) {
+  const { t } = useTranslation();
   const [file, setFile] = useState("");
   const [target, setTarget] = useState("");
   const [targetErr, setTargetErr] = useState<string | null>(null);
@@ -539,43 +550,43 @@ function TestSnippetCard({ repoLabels }: { repoLabels: string[] }) {
     e.preventDefault();
     const f = file.trim();
     if (!f) return;
-    const t = target.trim();
+    const slug = target.trim();
     let owner: string | undefined;
     let repo: string | undefined;
     // Empty target = global-only preview. A non-empty target must be owner/repo.
-    if (t) {
-      const slash = t.indexOf("/");
-      if (slash <= 0 || slash === t.length - 1) {
-        setTargetErr("Repo must be in owner/repo form, or leave it blank to test global learnings only.");
+    if (slug) {
+      const slash = slug.indexOf("/");
+      if (slash <= 0 || slash === slug.length - 1) {
+        setTargetErr(t("learnings.repoFormError"));
         return;
       }
-      owner = t.slice(0, slash);
-      repo = t.slice(slash + 1);
+      owner = slug.slice(0, slash);
+      repo = slug.slice(slash + 1);
     }
     setTargetErr(null);
     test.mutate({ path: f, owner, repo });
   };
 
-  const err = targetErr ?? errText(test.error);
+  const err = targetErr ?? errText(t, test.error);
 
   return (
     <Card
-      title="Test against a file path"
-      subtitle="Enter a file path to see which learnings the reviewer would apply (global + repo, matched by path glob)."
+      title={t("learnings.testTitle")}
+      subtitle={t("learnings.testSubtitle")}
     >
       <form onSubmit={run} className="learn-form">
         <label className="field" style={{ flex: "1 1 280px" }}>
-          File path
+          {t("learnings.filePath")}
           <input type="text" value={file} onChange={(e) => setFile(e.target.value)} placeholder="src/api/server.ts" autoComplete="off" />
         </label>
         <label className="field">
-          Repo (optional)
+          {t("learnings.repoOptional")}
           <input
             type="text"
             list="learn-test-repo-options"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            placeholder="owner/repo"
+            placeholder={t("common.ownerRepo")}
             autoComplete="off"
           />
           <datalist id="learn-test-repo-options">
@@ -585,23 +596,23 @@ function TestSnippetCard({ repoLabels }: { repoLabels: string[] }) {
           </datalist>
         </label>
         <button type="submit" className="btn btn-primary" disabled={test.isPending || !file.trim()}>
-          {test.isPending ? "Testing…" : "Test"}
+          {t(test.isPending ? "common.testing" : "learnings.test")}
         </button>
       </form>
       {err ? <p className="learn-err">{err}</p> : null}
       {test.data ? (
         test.data.matched.length === 0 ? (
           <p className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>
-            No learnings would apply to <span className="mono">{test.data.path}</span>.
+            <Trans i18nKey="learnings.noneApply" components={{ path: <span className="mono">{test.data.path}</span> }} />
           </p>
         ) : (
           <ul className="learn-test-results">
             {test.data.matched.map((l) => (
               <li key={`${l.scope}:${l.owner ?? ""}/${l.repo ?? ""}:${l.id}`}>
                 <Chip tone={l.scope === "global" ? "accent" : "neutral"} uppercase>
-                  {l.scope === "global" ? "global" : `${l.owner}/${l.repo}`}
+                  {l.scope === "global" ? t("common.global") : `${l.owner}/${l.repo}`}
                 </Chip>
-                {l.path ? <Chip tone="accent">{l.path}</Chip> : <Chip tone="muted">repo-wide</Chip>}
+                {l.path ? <Chip tone="accent">{l.path}</Chip> : <Chip tone="muted">{t("learnings.repoWide")}</Chip>}
                 <span>{l.content}</span>
               </li>
             ))}

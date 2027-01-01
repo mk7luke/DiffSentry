@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import {
   useDiagnostics,
   useGithubDiagnostics,
@@ -23,13 +24,14 @@ import { formatBytes, relativeTime } from "../lib/format";
 // ─────────────────────────────────────────────────────────────────────────────
 
 function AiTestCard({ provider, model }: { provider: string; model: string }) {
+  const { t } = useTranslation();
   const { capabilities } = useAuth();
   const test = useTestAi();
   const result = test.data as TestAiResult | undefined;
   const allowed = capabilities.triggerReview;
   return (
     <Card
-      title="AI provider"
+      title={t("diagnosticCheck.category.ai")}
       subtitle={
         <>
           <span className="mono">{provider}</span> · <span className="mono">{model}</span>
@@ -37,40 +39,40 @@ function AiTestCard({ provider, model }: { provider: string; model: string }) {
       }
     >
       <p className="muted" style={{ fontSize: 12.5, marginTop: 0 }}>
-        Send a tiny prompt to confirm the provider is reachable and the credentials work.
+        {t("diagnostics.aiHint")}
       </p>
       <button
         type="button"
         className="btn btn-primary"
         onClick={() => test.mutate()}
         disabled={!allowed || test.isPending}
-        title={allowed ? undefined : "Requires the author role"}
+        title={allowed ? undefined : t("diagnostics.needsAuthor")}
       >
         {test.isPending ? <span className="spinner btn-spinner" /> : null}
-        {test.isPending ? "Testing…" : "Run test AI call"}
+        {t(test.isPending ? "common.testing" : "diagnostics.runAi")}
       </button>
       {result ? (
         <div className={`diag-result ${result.ok ? "ok" : "fail"}`} style={{ marginTop: 12 }}>
           {result.ok ? (
             <>
-              <strong>Reachable</strong> in {result.latencyMs}ms.
+              <Trans i18nKey="diagnostics.reachable" values={{ ms: result.latencyMs }} />
               {result.reply ? (
                 <>
                   {" "}
-                  Replied: <span className="mono">{result.reply}</span>
+                  <Trans i18nKey="diagnostics.replied" components={{ reply: <span className="mono">{result.reply}</span> }} />
                 </>
               ) : null}
             </>
           ) : (
             <>
-              <strong>Failed:</strong> {result.error}
+              <Trans i18nKey="diagnostics.failed" components={{ error: <>{result.error}</> }} />
             </>
           )}
         </div>
       ) : null}
       {test.isError ? (
         <div className="diag-result fail" style={{ marginTop: 12 }}>
-          <strong>Request failed.</strong> You may lack permission, or the server errored.
+          <Trans i18nKey="diagnostics.requestFailed" />
         </div>
       ) : null}
     </Card>
@@ -78,33 +80,33 @@ function AiTestCard({ provider, model }: { provider: string; model: string }) {
 }
 
 function WebhookTestCard() {
+  const { t } = useTranslation();
   const { capabilities } = useAuth();
   const test = useTestWebhook();
   const result = test.data as TestWebhookResult | undefined;
   const allowed = capabilities.triggerReview;
   return (
-    <Card title="Webhook signature" subtitle="Local self-test — does not contact GitHub">
+    <Card title={t("diagnostics.signature")} subtitle={t("diagnostics.signatureSubtitle")}>
       <p className="muted" style={{ fontSize: 12.5, marginTop: 0 }}>
-        Signs a synthetic payload and verifies it through the same pipeline{" "}
-        <span className="mono">/webhook</span> uses, proving the webhook secret is wired correctly.
+        <Trans i18nKey="diagnostics.signatureHint" components={{ mono: <span className="mono" /> }} />
       </p>
       <button
         type="button"
         className="btn btn-ghost"
         onClick={() => test.mutate()}
         disabled={!allowed || test.isPending}
-        title={allowed ? undefined : "Requires the author role"}
+        title={allowed ? undefined : t("diagnostics.needsAuthor")}
       >
         {test.isPending ? <span className="spinner btn-spinner" /> : null}
-        {test.isPending ? "Testing…" : "Test webhook secret"}
+        {t(test.isPending ? "common.testing" : "diagnostics.testSecret")}
       </button>
       {result ? (
         <div className={`diag-result ${result.ok ? "ok" : "fail"}`} style={{ marginTop: 12 }}>
           {result.ok ? (
-            <strong>Signature round-trip verified.</strong>
+            <strong>{t("diagnostics.verified")}</strong>
           ) : (
             <>
-              <strong>Failed:</strong> {result.error}
+              <Trans i18nKey="diagnostics.failed" components={{ error: <>{result.error}</> }} />
             </>
           )}
         </div>
@@ -120,6 +122,7 @@ function deliveryStatus(code: number): "ok" | "warn" | "fail" {
 }
 
 function GithubProbeCard() {
+  const { t } = useTranslation();
   const [enabled, setEnabled] = useState(false);
   const query = useGithubDiagnostics(enabled);
   const gh = query.data as GithubDiagnosticsResponse | undefined;
@@ -128,10 +131,10 @@ function GithubProbeCard() {
     <Card
       title={
         <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-          <GithubIcon style={{ width: 16, height: 16 }} /> GitHub App
+          <GithubIcon style={{ width: 16, height: 16 }} /> {t("diagnosticCheck.category.github")}
         </span>
       }
-      subtitle="Installations, connected repos, webhook delivery health & rate limit"
+      subtitle={t("diagnostics.githubSubtitle")}
       right={
         <button
           type="button"
@@ -142,22 +145,22 @@ function GithubProbeCard() {
           }}
           disabled={query.isFetching}
         >
-          {query.isFetching ? "Probing…" : enabled ? "Re-probe" : "Probe GitHub"}
+          {t(query.isFetching ? "diagnostics.probing" : enabled ? "diagnostics.reprobe" : "diagnostics.probe")}
         </button>
       }
     >
       {!enabled ? (
         <EmptyState
-          title="Not probed yet"
-          hint="Probing calls the GitHub API to list installations and recent webhook deliveries."
+          title={t("diagnostics.notProbed")}
+          hint={t("diagnostics.notProbedHint")}
         />
       ) : query.isPending ? (
         <div className="center-pad">
           <span className="spinner" />
-          <span>Contacting GitHub…</span>
+          <span>{t("diagnostics.contacting")}</span>
         </div>
       ) : query.isError ? (
-        <div className="diag-result fail">Could not reach GitHub. Check the App ID and private key.</div>
+        <div className="diag-result fail">{t("diagnostics.unreachable")}</div>
       ) : gh ? (
         <GithubProbeResult gh={gh} />
       ) : null}
@@ -166,29 +169,30 @@ function GithubProbeCard() {
 }
 
 function GithubProbeResult({ gh }: { gh: GithubDiagnosticsResponse }) {
+  const { t } = useTranslation();
   return (
     <>
       {gh.error ? (
         <div className="diag-result fail" style={{ marginBottom: 12 }}>
-          <strong>App auth failed:</strong> {gh.error}
+          <Trans i18nKey="diagnostics.authFailed" components={{ error: <>{gh.error}</> }} />
         </div>
       ) : null}
 
       <div className="grid three" style={{ marginBottom: 14 }}>
-        <Metric label="App" value={gh.app?.slug ?? gh.app?.name ?? "—"} />
-        <Metric label="Installations" value={gh.installationCount} tone={gh.installationCount > 0 ? "good" : "danger"} />
-        <Metric label="Connected repos" value={gh.connectedRepos} tone={gh.connectedRepos > 0 ? "good" : "danger"} />
+        <Metric label={t("diagnostics.app")} value={gh.app?.slug ?? gh.app?.name ?? "—"} />
+        <Metric label={t("diagnostics.installations")} value={gh.installationCount} tone={gh.installationCount > 0 ? "good" : "danger"} />
+        <Metric label={t("diagnostics.connectedRepos")} value={gh.connectedRepos} tone={gh.connectedRepos > 0 ? "good" : "danger"} />
       </div>
 
       {gh.installationCount === 0 ? (
         <div className="diag-result warn" style={{ marginBottom: 14 }}>
-          <strong>The App isn't installed anywhere yet.</strong>{" "}
+          <Trans i18nKey="diagnostics.notInstalled" />{" "}
           {gh.app?.htmlUrl ? (
             <a href={`${gh.app.htmlUrl}/installations/new`} target="_blank" rel="noreferrer">
-              Install it on a repository →
+              {t("diagnostics.install")}
             </a>
           ) : (
-            "Install it on a repository from your GitHub App's public page."
+            t("diagnostics.installHint")
           )}
         </div>
       ) : (
@@ -196,10 +200,9 @@ function GithubProbeResult({ gh }: { gh: GithubDiagnosticsResponse }) {
           {gh.installations.map((inst) => (
             <div key={inst.id} className="diag-install">
               <div className="diag-install-head">
-                <span className="mono">{inst.account ?? `installation #${inst.id}`}</span>
+                <span className="mono">{inst.account ?? t("diagnostics.installation", { id: inst.id })}</span>
                 <span className="muted">
-                  {inst.repoCount} {inst.repoCount === 1 ? "repo" : "repos"}
-                  {inst.repositorySelection === "all" ? " (all)" : ""}
+                  {t(inst.repositorySelection === "all" ? "diagnostics.reposAll" : "counts.repos", { count: inst.repoCount })}
                 </span>
               </div>
               {inst.repos.length > 0 ? (
@@ -209,7 +212,7 @@ function GithubProbeResult({ gh }: { gh: GithubDiagnosticsResponse }) {
                       {r}
                     </span>
                   ))}
-                  {inst.truncated ? <span className="muted">+{inst.repoCount - inst.repos.length} more</span> : null}
+                  {inst.truncated ? <span className="muted">{t("diagnostics.more", { count: inst.repoCount - inst.repos.length })}</span> : null}
                 </div>
               ) : null}
             </div>
@@ -217,20 +220,20 @@ function GithubProbeResult({ gh }: { gh: GithubDiagnosticsResponse }) {
         </div>
       )}
 
-      <div className="diag-subhead">Webhook deliveries</div>
+      <div className="diag-subhead">{t("webhooks.title")}</div>
       {gh.webhook.error ? (
         <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>
-          Couldn't read deliveries: {gh.webhook.error}
+          {t("diagnostics.readError", { error: gh.webhook.error })}
         </div>
       ) : gh.webhook.deliveries.length === 0 ? (
         <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>
-          No recent deliveries.{" "}
+          {t("diagnostics.noDeliveries")}{" "}
           {gh.webhook.configuredUrl ? (
             <>
-              Endpoint: <span className="mono">{gh.webhook.configuredUrl}</span>.
+              <Trans i18nKey="diagnostics.endpoint" components={{ url: <span className="mono">{gh.webhook.configuredUrl}</span> }} />
             </>
           ) : (
-            "No webhook URL configured on the App."
+            t("diagnostics.noUrl")
           )}
         </div>
       ) : (
@@ -250,8 +253,11 @@ function GithubProbeResult({ gh }: { gh: GithubDiagnosticsResponse }) {
 
       {gh.rateLimit ? (
         <p className="muted" style={{ fontSize: 11.5, marginTop: 12 }}>
-          Rate limit: {gh.rateLimit.remaining}/{gh.rateLimit.limit} remaining · resets{" "}
-          {relativeTime(gh.rateLimit.reset)}.
+          {t("diagnostics.rateLimit", {
+            remaining: gh.rateLimit.remaining,
+            limit: gh.rateLimit.limit,
+            when: relativeTime(gh.rateLimit.reset),
+          })}
         </p>
       ) : null}
     </>
@@ -259,24 +265,25 @@ function GithubProbeResult({ gh }: { gh: GithubDiagnosticsResponse }) {
 }
 
 export function DiagnosticsPage() {
+  const { t } = useTranslation();
   const query = useDiagnostics();
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Settings", to: "/settings" }, { label: "Diagnostics" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.settings"), to: "/settings" }, { label: t("diagnostics.title") }]} />
       <PageHeader
-        title="Diagnostics"
-        subtitle="What's configured, what's missing, and whether the moving parts can actually reach each other."
+        title={t("diagnostics.title")}
+        subtitle={t("diagnostics.subtitle")}
       />
-      <QueryBoundary query={query} loadingLabel="Running diagnostics…">
+      <QueryBoundary query={query} loadingLabel={t("diagnostics.loading")}>
         {(data) => (
           <>
             <div className="grid three" style={{ marginBottom: 16 }}>
-              <Metric label="Healthy" value={data.summary.ok} tone="good" />
-              <Metric label="Warnings" value={data.summary.warn} tone={data.summary.warn > 0 ? "neutral" : "good"} />
-              <Metric label="Action needed" value={data.summary.fail} tone={data.summary.fail > 0 ? "danger" : "good"} />
+              <Metric label={t("diagnostics.healthy")} value={data.summary.ok} tone="good" />
+              <Metric label={t("diagnostics.warnings")} value={data.summary.warn} tone={data.summary.warn > 0 ? "neutral" : "good"} />
+              <Metric label={t("diagnosticCheck.status.fail")} value={data.summary.fail} tone={data.summary.fail > 0 ? "danger" : "good"} />
             </div>
 
-            <Card title="Configuration checks" bodyClass="tight" subtitle="Read from the environment and the database">
+            <Card title={t("diagnostics.checks")} bodyClass="tight" subtitle={t("diagnostics.checksSubtitle")}>
               <CheckList checks={data.checks} />
             </Card>
 
@@ -289,11 +296,11 @@ export function DiagnosticsPage() {
               <GithubProbeCard />
             </div>
 
-            <Card title="Persistence" subtitle="SQLite-backed history" right={null}>
+            <Card title={t("diagnosticCheck.category.persistence")} subtitle={t("diagnostics.persistenceSubtitle")} right={null}>
               <div className="grid three">
-                <Metric label="Status" value={data.db.enabled ? "On" : "Off"} tone={data.db.enabled ? "good" : "danger"} />
-                <Metric label="DB size" value={formatBytes(data.db.sizeBytes)} />
-                <Metric label="Last review" value={data.db.lastReviewAt ? relativeTime(data.db.lastReviewAt) : "—"} />
+                <Metric label={t("columns.status")} value={t(data.db.enabled ? "diagnostics.on" : "diagnostics.off")} tone={data.db.enabled ? "good" : "danger"} />
+                <Metric label={t("settings.dbSize")} value={formatBytes(data.db.sizeBytes)} />
+                <Metric label={t("columns.lastReview")} value={data.db.lastReviewAt ? relativeTime(data.db.lastReviewAt) : "—"} />
               </div>
             </Card>
           </>

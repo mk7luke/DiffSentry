@@ -14,6 +14,7 @@ import {
   type StreamStatus,
 } from "../realtime/useEventStream";
 import type { FindingExplorerRow } from "../api/types";
+import { useTranslation } from "react-i18next";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Feed — a human-friendly, reverse-chronological stream of findings across the
@@ -29,7 +30,7 @@ import type { FindingExplorerRow } from "../api/types";
 const MAX_LIVE = 200; // ring cap so an always-open tab can't grow unbounded
 const PAGE = 50;
 
-const SEVERITIES = ["critical", "major", "minor", "nit"];
+const SEVERITIES = ["critical", "major", "minor", "nit"] as const;
 
 interface FeedItem {
   key: string;
@@ -45,6 +46,8 @@ interface FeedItem {
   sortTs: number;
   /** True for rows that arrived live this session — drives the entry animation. */
   isLive: boolean;
+  /** Live rows only: the review's finding count, for the headline when there is no sample title. */
+  total?: number;
 }
 
 function rowToItem(r: FindingExplorerRow): FeedItem {
@@ -75,7 +78,8 @@ function envToItem(env: StreamEnvelope): FeedItem | null {
     owner: p.owner,
     repo: p.repo,
     number: p.number,
-    title: p.sample ?? (p.total > 1 ? `${p.total} findings` : "New finding"),
+    title: p.sample ?? null,
+    total: p.total,
     severity: p.worst,
     author: null,
     path: null,
@@ -87,6 +91,7 @@ function envToItem(env: StreamEnvelope): FeedItem | null {
 }
 
 export function FeedPage() {
+  const { t } = useTranslation();
   const [severity, setSeverity] = useState("");
   const [repo, setRepo] = useState("");
   const [author, setAuthor] = useState("");
@@ -169,30 +174,30 @@ export function FeedPage() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Feed" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.feed") }]} />
       <PageHeader
-        title="Feed"
-        subtitle="A live, reverse-chronological stream of every finding across the org."
+        title={t("nav.feed")}
+        subtitle={t("feed.subtitle")}
         right={<ConnIndicator status={status} />}
       />
 
       <Card bodyClass="tight">
         <div className="filterbar">
           <label className="field">
-            Severity
+            {t("columns.severity")}
             <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
-              <option value="">Any severity</option>
+              <option value="">{t("filters.anySeverity")}</option>
               {SEVERITIES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {t(`severity.${s}`)}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            Repo
+            {t("columns.repo")}
             <select value={repo} onChange={(e) => setRepo(e.target.value)}>
-              <option value="">All repos</option>
+              <option value="">{t("filters.allRepos")}</option>
               {repoOptions.map((r) => (
                 <option key={r} value={r}>
                   {r}
@@ -201,8 +206,8 @@ export function FeedPage() {
             </select>
           </label>
           <label className="field">
-            Author
-            <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="github login" />
+            {t("columns.author")}
+            <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={t("feed.authorPlaceholder")} />
           </label>
           {hasFilters ? (
             <div className="feed-filter-actions">
@@ -215,7 +220,7 @@ export function FeedPage() {
                   setAuthor("");
                 }}
               >
-                Clear
+                {t("common.clear")}
               </button>
             </div>
           ) : null}
@@ -224,26 +229,26 @@ export function FeedPage() {
 
       <div style={{ marginTop: 16 }}>
         <Card
-          title="Recent findings"
-          subtitle={total > 0 ? `${total.toLocaleString()} total` : undefined}
+          title={t("feed.recent")}
+          subtitle={total > 0 ? t("feed.total", { total }) : undefined}
           right={
             <Link className="link" to={repo ? `/findings?repo=${encodeURIComponent(repo)}` : "/findings"}>
-              Open in Findings explorer →
+              {t("feed.explorer")}
             </Link>
           }
           bodyClass="flush"
         >
           {backfill.isPending ? (
-            <LoadingState label="Loading findings…" />
+            <LoadingState label={t("common.loadingFindings")} />
           ) : backfill.isError ? (
             <ErrorState error={backfill.error} />
           ) : merged.length === 0 ? (
             <EmptyState
-              title={hasFilters ? "No findings match these filters" : "No findings yet"}
+              title={hasFilters ? t("feed.noMatches") : t("feed.empty")}
               hint={
                 hasFilters
-                  ? "Clear the filters to see the whole feed."
-                  : "Once a review surfaces findings they'll stream in here live."
+                  ? t("feed.noMatchesHint")
+                  : t("feed.emptyHint")
               }
             />
           ) : (
@@ -256,7 +261,7 @@ export function FeedPage() {
               {baseItems.length >= limit && limit < total ? (
                 <div className="feed-foot">
                   <button className="btn btn-ghost" onClick={() => setLimit((n) => n + PAGE)} disabled={backfill.isFetching}>
-                    {backfill.isFetching ? "Loading…" : "Load more"}
+                    {backfill.isFetching ? t("common.loading") : t("feed.loadMore")}
                   </button>
                 </div>
               ) : null}
@@ -269,14 +274,17 @@ export function FeedPage() {
 }
 
 function FeedRow({ item }: { item: FeedItem }) {
+  const { t } = useTranslation();
   const repoSlug = `${item.owner}/${item.repo}`;
+  const liveHeadline =
+    item.total === undefined ? null : item.total > 1 ? t("chart.findings", { count: item.total }) : t("feed.newFinding");
   return (
     <li className={`feed-row${item.isLive ? " is-new" : ""}`} data-sev={(item.severity ?? "").toLowerCase()}>
       <span className="feed-sev">
         <SeverityBadge severity={item.severity} />
       </span>
       <div className="feed-main">
-        <div className="feed-title">{item.title ?? "—"}</div>
+        <div className="feed-title">{item.title ?? liveHeadline ?? "—"}</div>
         <div className="feed-meta">
           <Link className="link mono" to={`/repos/${encodeURIComponent(item.owner)}/${encodeURIComponent(item.repo)}`}>
             {repoSlug}
@@ -306,18 +314,18 @@ function FeedRow({ item }: { item: FeedItem }) {
         </div>
       </div>
       <time className="feed-when muted" dateTime={item.ts} title={item.ts}>
-        {relativeTime(item.ts) || "now"}
+        {relativeTime(item.ts) || t("common.now")}
       </time>
     </li>
   );
 }
 
 function ConnIndicator({ status }: { status: StreamStatus }) {
-  const label = status === "live" ? "LIVE" : status === "reconnecting" ? "RECONNECTING" : "CONNECTING";
+  const { t } = useTranslation();
   return (
-    <span className={`ops-conn ${status}`} title={`SSE stream ${status}`}>
+    <span className={`ops-conn ${status}`} title={t(`stream.title.${status}`)}>
       <span className="dot" />
-      {label}
+      {t(`stream.${status}`)}
     </span>
   );
 }

@@ -5,28 +5,30 @@ import { Card, Chip, PageHeader } from "../components/primitives";
 import { SeverityBadge } from "../components/badges";
 import { TriageMenu } from "../components/TriageControls";
 import { EmptyState, QueryBoundary } from "../components/states";
-import { pluralize, relativeTime } from "../lib/format";
+import { relativeTime } from "../lib/format";
 import type { RecurringFindingRow } from "../api/types";
+import { useTranslation } from "react-i18next";
 
 // Recurring findings — fingerprints ranked by how often they reappear, with a
 // per-class triage rollup so a whole class can be accepted or dismissed at once.
 
-type RollupBit = { tone: "good" | "danger" | "warn" | "muted"; n: number; label: string };
+type RollupBit = { tone: "good" | "danger" | "warn" | "muted"; n: number; state: "accepted" | "dismissed" | "snoozed" | "untriaged" };
 
 function TriageRollup({ row }: { row: RecurringFindingRow }) {
+  const { t } = useTranslation();
   const all: RollupBit[] = [
-    { tone: "good", n: row.accepted_count, label: "accepted" },
-    { tone: "danger", n: row.dismissed_count, label: "dismissed" },
-    { tone: "warn", n: row.snoozed_count, label: "snoozed" },
-    { tone: "muted", n: row.untriaged_count, label: "untriaged" },
+    { tone: "good", n: row.accepted_count, state: "accepted" },
+    { tone: "danger", n: row.dismissed_count, state: "dismissed" },
+    { tone: "warn", n: row.snoozed_count, state: "snoozed" },
+    { tone: "muted", n: row.untriaged_count, state: "untriaged" },
   ];
   const bits = all.filter((b) => b.n > 0);
   if (bits.length === 0) return <span className="muted">—</span>;
   return (
     <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
       {bits.map((b) => (
-        <Chip key={b.label} tone={b.tone} title={`${b.n} ${b.label}`}>
-          {b.n} {b.label}
+        <Chip key={b.state} tone={b.tone} title={t(`recurring.${b.state}`, { count: b.n })}>
+          {t(`recurring.${b.state}`, { count: b.n })}
         </Chip>
       ))}
     </span>
@@ -34,6 +36,7 @@ function TriageRollup({ row }: { row: RecurringFindingRow }) {
 }
 
 export function RecurringPage() {
+  const { t } = useTranslation();
   const [params] = useSearchParams();
   const query = useRecurring({
     severity: params.get("severity") ?? undefined,
@@ -45,29 +48,29 @@ export function RecurringPage() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Findings", to: "/findings" }, { label: "Recurring" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.findings"), to: "/findings" }, { label: t("nav.recurring") }]} />
       <PageHeader
-        title="Recurring findings"
-        subtitle="Fingerprints ranked by how often they reappear. Dismiss or accept a whole class in one click — class triage applies to every finding sharing the fingerprint."
+        title={t("findings.recurring")}
+        subtitle={t("recurring.subtitle")}
       />
 
-      <QueryBoundary query={query} loadingLabel="Loading recurring findings…">
+      <QueryBoundary query={query} loadingLabel={t("recurring.loading")}>
         {(data) => (
-          <Card title="Classes" subtitle={`${data.rows.length} ${pluralize(data.rows.length, "fingerprint", "fingerprints")} · seen 2+ times`} bodyClass="flush">
+          <Card title={t("recurring.classes")} subtitle={t("recurring.fingerprints", { count: data.rows.length })} bodyClass="flush">
             {data.rows.length === 0 ? (
-              <EmptyState title="No recurring findings" hint="A fingerprint needs to appear on 2+ findings to show here." />
+              <EmptyState title={t("recurring.empty")} hint={t("recurring.emptyHint")} />
             ) : (
               <table className="tbl rail">
                 <thead>
                   <tr>
-                    <th>Severity</th>
-                    <th>Title</th>
-                    <th className="num">Occurrences</th>
-                    <th className="num">PRs</th>
-                    <th className="num">Repos</th>
-                    <th>Triage</th>
-                    <th className="right">First → last</th>
-                    <th className="right">Class action</th>
+                    <th>{t("columns.severity")}</th>
+                    <th>{t("columns.title")}</th>
+                    <th className="num">{t("columns.occurrences")}</th>
+                    <th className="num">{t("columns.prs")}</th>
+                    <th className="num">{t("columns.repos")}</th>
+                    <th>{t("columns.triage")}</th>
+                    <th className="right">{t("recurring.firstLast")}</th>
+                    <th className="right">{t("recurring.classAction")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -78,7 +81,7 @@ export function RecurringPage() {
                       </td>
                       <td>
                         <Link className="link" to={`/findings?fingerprint=${encodeURIComponent(g.fingerprint)}`}>
-                          {g.title ?? "(untitled)"}
+                          {g.title ?? t("findings.untitled")}
                         </Link>
                         <div className="mono" style={{ fontSize: 10.5, color: "var(--text-4)" }}>
                           {g.fingerprint.slice(0, 16)}…
@@ -94,7 +97,7 @@ export function RecurringPage() {
                         {relativeTime(g.first_seen)} → {relativeTime(g.last_seen)}
                       </td>
                       <td className="right">
-                        <TriageMenu target={{ kind: "class", fingerprint: g.fingerprint }} label="Triage class" />
+                        <TriageMenu target={{ kind: "class", fingerprint: g.fingerprint }} label={t("recurring.triageClass")} />
                       </td>
                     </tr>
                   ))}

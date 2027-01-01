@@ -24,6 +24,11 @@ describe("catalogProblems", () => {
     expect(catalogProblems(en, { a: { hi: "Hola {{ name }}" } }, "es")).toEqual([]);
   });
 
+  it("reports a file name that i18next would not find", () => {
+    expect(catalogProblems(en, {}, "pt-BR")).toEqual([]);
+    expect(catalogProblems(en, {}, "pt-br")).toEqual(["file name should be pt-BR.json"]);
+  });
+
   it("reports an unknown key", () => {
     expect(catalogProblems(en, { a: { bye: "Bye" } }, "es")).toEqual(["unknown key a.bye"]);
   });

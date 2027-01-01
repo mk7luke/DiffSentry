@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { apiSend, ApiError } from "../api/client";
 import { useAuth } from "../auth/useAuth";
 import { useToast } from "../realtime/toast";
@@ -62,6 +63,7 @@ interface ActionResult {
 }
 
 export function ActionButton(props: ActionButtonProps) {
+  const { t } = useTranslation();
   const { capabilities } = useAuth();
   const { push } = useToast();
   const qc = useQueryClient();
@@ -87,7 +89,7 @@ export function ActionButton(props: ActionButtonProps) {
     // success/error toast below replaces it in place when the request settles.
     const optimisticId = props.optimistic ? `opt-${(optimisticCounter += 1)}` : undefined;
     if (optimisticId) {
-      push({ id: optimisticId, tone: "pending", title: props.pendingLabel ? String(props.pendingLabel) : "Working…", ttl: 0 });
+      push({ id: optimisticId, tone: "pending", title: props.pendingLabel ? String(props.pendingLabel) : t("actions.working"), ttl: 0 });
     }
     try {
       const data = await apiSend<ActionResult>(props.path, { method: props.method ?? "POST", body: props.body });
@@ -96,7 +98,7 @@ export function ActionButton(props: ActionButtonProps) {
       push({
         id: optimisticId,
         tone: data?.result === "accepted" ? "info" : "success",
-        title: props.successTitle ?? "Done",
+        title: props.successTitle ?? t("actions.done"),
         body: detail,
       });
       for (const key of props.invalidateKeys ?? []) {
@@ -110,10 +112,10 @@ export function ActionButton(props: ActionButtonProps) {
       const message =
         err instanceof ApiError
           ? err.code === "forbidden"
-            ? "You don't have permission for this action."
+            ? t("actions.forbidden")
             : err.message
-          : "Action failed.";
-      push({ id: optimisticId, tone: "danger", title: "Action failed", body: message });
+          : t("actions.failed");
+      push({ id: optimisticId, tone: "danger", title: t("common.actionFailed"), body: message });
     } finally {
       setPending(false);
     }
@@ -129,7 +131,7 @@ export function ActionButton(props: ActionButtonProps) {
       disabled={pending || !allowed}
       aria-disabled={pending || !allowed}
       aria-busy={pending}
-      title={!allowed ? "Requires a higher role" : props.title}
+      title={!allowed ? t("actions.needsRole") : props.title}
     >
       {pending ? (
         <span className="spinner btn-spinner" />
@@ -138,7 +140,7 @@ export function ActionButton(props: ActionButtonProps) {
       ) : (
         props.icon
       )}
-      {pending ? props.pendingLabel ?? "Working…" : props.children}
+      {pending ? props.pendingLabel ?? t("actions.working") : props.children}
     </button>
   );
 }

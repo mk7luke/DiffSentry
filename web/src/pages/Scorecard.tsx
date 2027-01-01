@@ -4,7 +4,9 @@ import type { ScorecardRow } from "../api/types";
 import { Breadcrumbs } from "../components/Shell";
 import { Card, Metric, PageHeader } from "../components/primitives";
 import { EmptyState, QueryBoundary } from "../components/states";
-import { relativeTime } from "../lib/format";
+import { formatNumber, relativeTime } from "../lib/format";
+import { useTranslation } from "react-i18next";
+import { valueLabel } from "../lib/labels";
 
 const DAYS = 90;
 
@@ -21,15 +23,16 @@ function confirmedRate(r: ScorecardRow): string {
 }
 
 export function ScorecardPage() {
+  const { t } = useTranslation();
   const query = useScorecard(DAYS);
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Scorecard" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.scorecard") }]} />
       <PageHeader
-        title="Scorecard"
-        subtitle={`Were the findings right? What humans did about everything raised in the last ${DAYS} days — plus what the review cache saved.`}
+        title={t("nav.scorecard")}
+        subtitle={t("scorecard.subtitle", { count: DAYS })}
       />
-      <QueryBoundary query={query} loadingLabel="Loading scorecard…">
+      <QueryBoundary query={query} loadingLabel={t("scorecard.loading")}>
         {(data) => {
           const rows = data.rows;
           const sum = (pick: (r: ScorecardRow) => number) => rows.reduce((n, r) => n + pick(r), 0);
@@ -40,56 +43,56 @@ export function ScorecardPage() {
           return (
             <>
               <div className="grid four" style={{ marginBottom: 16 }}>
-                <Metric label={`Findings · ${DAYS}D`} value={total.toLocaleString()} />
-                <Metric label="Judged by a human" value={judged.toLocaleString()} />
+                <Metric label={t("scorecard.findingsDays", { days: DAYS })} value={formatNumber(total)} />
+                <Metric label={t("scorecard.judged")} value={formatNumber(judged)} />
                 <Metric
-                  label="Confirmed"
+                  label={t("scorecard.confirmed")}
                   value={judged >= MIN_JUDGED_FOR_RATE ? `${Math.round((accepted / judged) * 100)}%` : "—"}
                 />
-                <Metric label="Cache hits" value={data.cache.hits.toLocaleString()} />
+                <Metric label={t("scorecard.cacheHits")} value={formatNumber(data.cache.hits)} />
               </div>
 
               <Card
-                title="Outcomes by source"
-                subtitle={`${rows.length} source/severity buckets · 👍 and 👎 on a finding count here too`}
+                title={t("scorecard.outcomes")}
+                subtitle={t("scorecard.buckets", { count: rows.length })}
                 bodyClass="flush"
               >
                 {rows.length === 0 ? (
                   <EmptyState
-                    title="Nothing to score yet"
-                    hint="This fills in as reviews run and findings get accepted, dismissed or thumbed up/down."
+                    title={t("scorecard.empty")}
+                    hint={t("scorecard.emptyHint")}
                   />
                 ) : (
                   <table className="tbl">
                     <thead>
                       <tr>
-                        <th>Repo</th>
-                        <th>Source</th>
-                        <th>Severity</th>
-                        <th className="num">Raised</th>
-                        <th className="num">Confirmed</th>
-                        <th className="num">Dismissed</th>
-                        <th className="num">Snoozed</th>
-                        <th className="num">Unjudged</th>
-                        <th className="right">Confirmed rate</th>
+                        <th>{t("columns.repo")}</th>
+                        <th>{t("columns.source")}</th>
+                        <th>{t("columns.severity")}</th>
+                        <th className="num">{t("scorecard.raised")}</th>
+                        <th className="num">{t("scorecard.confirmed")}</th>
+                        <th className="num">{t("columns.dismissed")}</th>
+                        <th className="num">{t("columns.snoozed")}</th>
+                        <th className="num">{t("scorecard.unjudged")}</th>
+                        <th className="right">{t("scorecard.rate")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {rows.map((r, i) => (
                         <tr key={i}>
-                          <td className="mono cell-primary" data-label="Repo">
+                          <td className="mono cell-primary" data-label={t("columns.repo")}>
                             <Link className="link" to={`/repos/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.repo)}`}>
                               {r.owner}/{r.repo}
                             </Link>
                           </td>
-                          <td className="muted" data-label="Source">{r.source}</td>
-                          <td data-label="Severity">{r.severity}</td>
-                          <td className="num strong" data-label="Raised">{r.total}</td>
-                          <td className={`num ${r.accepted > 0 ? "strong" : "zero"}`} data-label="Confirmed">{r.accepted}</td>
-                          <td className={`num ${r.dismissed > 0 ? "strong" : "zero"}`} data-label="Dismissed">{r.dismissed}</td>
-                          <td className={`num ${r.snoozed > 0 ? "" : "zero"}`} data-label="Snoozed">{r.snoozed}</td>
-                          <td className="num muted" data-label="Unjudged">{r.untriaged}</td>
-                          <td className="right" data-label="Confirmed rate">{confirmedRate(r)}</td>
+                          <td className="muted" data-label={t("columns.source")}>{valueLabel(t, "source", r.source)}</td>
+                          <td data-label={t("columns.severity")}>{valueLabel(t, "severity", r.severity)}</td>
+                          <td className="num strong" data-label={t("scorecard.raised")}>{r.total}</td>
+                          <td className={`num ${r.accepted > 0 ? "strong" : "zero"}`} data-label={t("scorecard.confirmed")}>{r.accepted}</td>
+                          <td className={`num ${r.dismissed > 0 ? "strong" : "zero"}`} data-label={t("columns.dismissed")}>{r.dismissed}</td>
+                          <td className={`num ${r.snoozed > 0 ? "" : "zero"}`} data-label={t("columns.snoozed")}>{r.snoozed}</td>
+                          <td className="num muted" data-label={t("scorecard.unjudged")}>{r.untriaged}</td>
+                          <td className="right" data-label={t("scorecard.rate")}>{confirmedRate(r)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -98,13 +101,13 @@ export function ScorecardPage() {
               </Card>
 
               <Card
-                title="Review cache"
-                subtitle="A diff reviewed twice — a rebase, a force-push back to a reviewed tree, a retried pass — costs one model call."
+                title={t("scorecard.cache")}
+                subtitle={t("scorecard.cacheSubtitle")}
               >
                 <div className="grid three">
-                  <Metric label="Cached reviews" value={data.cache.rows.toLocaleString()} />
-                  <Metric label="Model calls skipped" value={data.cache.hits.toLocaleString()} />
-                  <Metric label="Oldest entry" value={data.cache.oldest ? relativeTime(data.cache.oldest) : "—"} />
+                  <Metric label={t("scorecard.cached")} value={formatNumber(data.cache.rows)} />
+                  <Metric label={t("scorecard.skipped")} value={formatNumber(data.cache.hits)} />
+                  <Metric label={t("scorecard.oldest")} value={data.cache.oldest ? relativeTime(data.cache.oldest) : "—"} />
                 </div>
               </Card>
             </>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { useRepoSettings, useSettings, useUpdateRepoSettings, useUpdateSettings } from "../api/hooks";
 import { ApiError } from "../api/client";
 import { useToast } from "../realtime/toast";
@@ -18,8 +19,8 @@ import type {
 const LOG_LEVELS: LogLevel[] = ["trace", "debug", "info", "warn", "error", "fatal"];
 const PROFILES: Profile[] = ["chill", "assertive", "quiet"];
 
-function errMessage(e: unknown): string {
-  return e instanceof ApiError ? e.message : "Something went wrong.";
+function errMessage(e: unknown, fallback: string): string {
+  return e instanceof ApiError ? e.message : fallback;
 }
 
 /** A labelled control row: title + description on the left, control on the right. */
@@ -41,6 +42,7 @@ function Row(props: { title: ReactNode; desc?: ReactNode; children: ReactNode })
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function GlobalSettingsControls() {
+  const { t } = useTranslation();
   const query = useSettings(true);
   const qc = useQueryClient();
 
@@ -55,28 +57,29 @@ export function GlobalSettingsControls() {
   );
 
   return (
-    <QueryBoundary query={query} loadingLabel="Loading settings…">
+    <QueryBoundary query={query} loadingLabel={t("controls.loading")}>
       {(data) => <GlobalSettingsForm settings={data.settings} />}
     </QueryBoundary>
   );
 }
 
 function GlobalSettingsForm({ settings }: { settings: GlobalSettings }) {
+  const { t } = useTranslation();
   const update = useUpdateSettings();
   const { push } = useToast();
 
   const save = (patch: GlobalSettingsPatch, label: string) =>
     update.mutate(patch, {
-      onSuccess: () => push({ tone: "success", title: "Settings updated", body: label }),
-      onError: (e) => push({ tone: "danger", title: "Update failed", body: errMessage(e) }),
+      onSuccess: () => push({ tone: "success", title: t("controls.updated"), body: label }),
+      onError: (e) => push({ tone: "danger", title: t("controls.updateFailed"), body: errMessage(e, t("common.somethingWrong")) }),
     });
 
   const togglePause = () => {
     const next = !settings.pauseAll;
-    if (next && !window.confirm("Pause ALL reviews? New PRs and pushes will not be reviewed until you resume.")) {
+    if (next && !window.confirm(t("controls.pauseConfirm"))) {
       return;
     }
-    save({ pauseAll: next }, next ? "All reviews paused" : "Reviews resumed");
+    save({ pauseAll: next }, next ? t("controls.allPaused") : t("actions.resumed"));
   };
 
   return (
@@ -85,11 +88,11 @@ function GlobalSettingsForm({ settings }: { settings: GlobalSettings }) {
         <div className="pause-info">
           <div className="pause-dot" aria-hidden="true" />
           <div>
-            <div className="pause-status">{settings.pauseAll ? "Reviews are PAUSED globally" : "Reviews are active"}</div>
+            <div className="pause-status">{settings.pauseAll ? t("controls.statusPaused") : t("controls.statusActive")}</div>
             <p className="muted" style={{ margin: "3px 0 0", fontSize: 12 }}>
               {settings.pauseAll
-                ? "The webhook is not queuing any new reviews. Auto-resolve on push still runs."
-                : "New PRs, pushes, and ready-for-review events queue reviews normally."}
+                ? t("controls.pausedBody")
+                : t("controls.activeBody")}
             </p>
           </div>
         </div>
@@ -100,33 +103,33 @@ function GlobalSettingsForm({ settings }: { settings: GlobalSettings }) {
           disabled={update.isPending}
           aria-busy={update.isPending}
         >
-          {settings.pauseAll ? "Resume all reviews" : "Pause all reviews"}
+          {settings.pauseAll ? t("controls.resumeAll") : t("controls.pauseAll")}
         </button>
       </section>
 
       <div style={{ marginTop: 16 }}>
-        <Card title="Review defaults" subtitle="Apply to every repo unless a per-repo override is set.">
+        <Card title={t("controls.defaults")} subtitle={t("controls.defaultsSubtitle")}>
           <div className="setting-list">
             <Row
-              title="Auto-review on new PRs"
-              desc="When off, the webhook won't queue reviews for any repo (per-repo overrides still apply)."
+              title={t("controls.autoReviewNew")}
+              desc={t("controls.autoReviewNewDesc")}
             >
               <Switch
-                aria-label="Auto-review default"
+                aria-label={t("controls.autoReviewDefault")}
                 checked={settings.autoReview}
                 disabled={update.isPending}
-                onChange={(next) => save({ autoReview: next }, `Auto-review ${next ? "enabled" : "disabled"} by default`)}
+                onChange={(next) => save({ autoReview: next }, next ? t("controls.autoReviewEnabled") : t("controls.autoReviewDisabled"))}
               />
             </Row>
 
             <Row
-              title="Default profile"
-              desc="“chill” keeps comments light; “assertive” is stricter; “quiet” posts only critical and major findings inline and groups the rest in the review body."
+              title={t("controls.defaultProfile")}
+              desc={t("controls.defaultProfileDesc", { chill: "chill", assertive: "assertive", quiet: "quiet" })}
             >
               <select
                 value={settings.defaultProfile}
                 disabled={update.isPending}
-                onChange={(e) => save({ defaultProfile: e.target.value as Profile }, `Default profile → ${e.target.value}`)}
+                onChange={(e) => save({ defaultProfile: e.target.value as Profile }, t("controls.defaultProfileSet", { value: e.target.value }))}
                 style={{ width: 160 }}
               >
                 {PROFILES.map((p) => (
@@ -137,11 +140,11 @@ function GlobalSettingsForm({ settings }: { settings: GlobalSettings }) {
               </select>
             </Row>
 
-            <Row title="Log level" desc="Applied to the running process immediately and on restart.">
+            <Row title={t("controls.logLevel")} desc={t("controls.logLevelDesc")}>
               <select
                 value={settings.logLevel}
                 disabled={update.isPending}
-                onChange={(e) => save({ logLevel: e.target.value as LogLevel }, `Log level → ${e.target.value}`)}
+                onChange={(e) => save({ logLevel: e.target.value as LogLevel }, t("controls.logLevelSet", { value: e.target.value }))}
                 style={{ width: 160 }}
               >
                 {LOG_LEVELS.map((l) => (
@@ -152,11 +155,11 @@ function GlobalSettingsForm({ settings }: { settings: GlobalSettings }) {
               </select>
             </Row>
 
-            <Row title="Max files per review" desc="Cap on changed files sent to the model. Blank = env default.">
+            <Row title={t("controls.maxFiles")} desc={t("controls.maxFilesDesc")}>
               <MaxFilesControl
                 value={settings.maxFiles}
                 pending={update.isPending}
-                onSave={(v) => save({ maxFiles: v }, v == null ? "Max files → env default" : `Max files → ${v}`)}
+                onSave={(v) => save({ maxFiles: v }, v == null ? t("controls.maxFilesEnv") : t("controls.maxFilesSet", { value: v }))}
               />
             </Row>
           </div>
@@ -168,6 +171,7 @@ function GlobalSettingsForm({ settings }: { settings: GlobalSettings }) {
 
 /** Number input with Save + Reset (null clears to the env default). */
 function MaxFilesControl(props: { value: number | null; pending: boolean; onSave: (v: number | null) => void }) {
+  const { t } = useTranslation();
   const [raw, setRaw] = useState(props.value == null ? "" : String(props.value));
   useEffect(() => {
     setRaw(props.value == null ? "" : String(props.value));
@@ -188,10 +192,10 @@ function MaxFilesControl(props: { value: number | null; pending: boolean; onSave
         type="text"
         inputMode="numeric"
         value={raw}
-        placeholder="default"
+        placeholder={t("configForm.unset")}
         onChange={(e) => setRaw(e.target.value)}
         disabled={props.pending}
-        aria-label="Max files per review"
+        aria-label={t("controls.maxFiles")}
         aria-invalid={invalid}
         style={{ width: 90 }}
       />
@@ -201,7 +205,7 @@ function MaxFilesControl(props: { value: number | null; pending: boolean; onSave
         disabled={props.pending || invalid || !dirty}
         onClick={() => props.onSave(parsed)}
       >
-        Save
+        {t("common.save")}
       </button>
     </div>
   );
@@ -213,6 +217,7 @@ function MaxFilesControl(props: { value: number | null; pending: boolean; onSave
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function RepoSettingsCard({ owner, repo }: { owner: string; repo: string }) {
+  const { t } = useTranslation();
   const query = useRepoSettings(owner, repo, true);
   const qc = useQueryClient();
 
@@ -232,8 +237,8 @@ export function RepoSettingsCard({ owner, repo }: { owner: string; repo: string 
   );
 
   return (
-    <Card title="Operator overrides" subtitle="Per-repo settings that win over the global defaults. Admin only.">
-      <QueryBoundary query={query} loadingLabel="Loading overrides…">
+    <Card title={t("controls.overrides")} subtitle={t("controls.overridesSubtitle")}>
+      <QueryBoundary query={query} loadingLabel={t("controls.loadingOverrides")}>
         {(data) => <RepoSettingsForm owner={owner} repo={repo} settings={data.settings} />}
       </QueryBoundary>
     </Card>
@@ -246,46 +251,47 @@ function triState(v: boolean | null): "inherit" | "on" | "off" {
 }
 
 function RepoSettingsForm({ owner, repo, settings }: { owner: string; repo: string; settings: RepoSettings }) {
+  const { t } = useTranslation();
   const update = useUpdateRepoSettings(owner, repo);
   const { push } = useToast();
 
   const save = (patch: RepoSettingsPatch, label: string) =>
     update.mutate(patch, {
-      onSuccess: () => push({ tone: "success", title: `${owner}/${repo} updated`, body: label }),
-      onError: (e) => push({ tone: "danger", title: "Update failed", body: errMessage(e) }),
+      onSuccess: () => push({ tone: "success", title: t("controls.repoUpdated", { repo: `${owner}/${repo}` }), body: label }),
+      onError: (e) => push({ tone: "danger", title: t("controls.updateFailed"), body: errMessage(e, t("common.somethingWrong")) }),
     });
 
   return (
     <div className="setting-list">
-      <Row title="Auto-review" desc="Override the global auto-review default for this repo.">
+      <Row title={t("controls.autoReview")} desc={t("controls.autoReviewDesc")}>
         <select
           value={triState(settings.autoReview)}
           disabled={update.isPending}
           onChange={(e) => {
             const v = e.target.value;
             const next = v === "inherit" ? null : v === "on";
-            save({ autoReview: next }, v === "inherit" ? "Auto-review → inherit" : `Auto-review → ${v}`);
+            save({ autoReview: next }, t(v === "inherit" ? "controls.autoInherit" : v === "on" ? "controls.autoOn" : "controls.autoOff"));
           }}
           style={{ width: 160 }}
         >
-          <option value="inherit">inherit global</option>
-          <option value="on">on</option>
-          <option value="off">off</option>
+          <option value="inherit">{t("controls.inheritGlobal")}</option>
+          <option value="on">{t("common.on")}</option>
+          <option value="off">{t("common.off")}</option>
         </select>
       </Row>
 
-      <Row title="Profile" desc="Pin a review profile for this repo.">
+      <Row title={t("columns.profile")} desc={t("controls.profileDesc")}>
         <select
           value={settings.profile ?? "inherit"}
           disabled={update.isPending}
           onChange={(e) => {
             const v = e.target.value;
             const next = v === "inherit" ? null : (v as Profile);
-            save({ profile: next }, v === "inherit" ? "Profile → inherit" : `Profile → ${v}`);
+            save({ profile: next }, v === "inherit" ? t("controls.profileInherit") : t("controls.profileSet", { value: v }));
           }}
           style={{ width: 160 }}
         >
-          <option value="inherit">inherit default</option>
+          <option value="inherit">{t("controls.inheritDefault")}</option>
           {PROFILES.map((p) => (
             <option key={p} value={p}>
               {p}
@@ -294,11 +300,11 @@ function RepoSettingsForm({ owner, repo, settings }: { owner: string; repo: stri
         </select>
       </Row>
 
-      <Row title="Max files per review" desc="Blank inherits the global / env value.">
+      <Row title={t("controls.maxFiles")} desc={t("controls.repoMaxFilesDesc")}>
         <MaxFilesControl
           value={settings.maxFiles}
           pending={update.isPending}
-          onSave={(v) => save({ maxFiles: v }, v == null ? "Max files → inherit" : `Max files → ${v}`)}
+          onSave={(v) => save({ maxFiles: v }, v == null ? t("controls.maxFilesInherit") : t("controls.maxFilesSet", { value: v }))}
         />
       </Row>
     </div>

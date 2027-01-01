@@ -3,6 +3,9 @@
 
 import { useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { useTranslation } from "react-i18next";
+import type { TKey } from "../i18n";
+import { formatDate, formatFixed, formatMonthDay } from "../lib/format";
 import type { DayBin } from "../lib/format";
 import type { Severity, SparklinePoint } from "../api/types";
 import { EmptyState } from "./states";
@@ -10,11 +13,11 @@ import { ChartTooltip, useChartTooltip } from "./ChartTooltip";
 
 // Severity rows in stacking order (bottom → top) with their legend metadata.
 // `cls` matches the existing .seg / .chart-legend color classes in base.css.
-const SEVERITIES: Array<{ key: Severity; cls: string; label: string }> = [
-  { key: "nit", cls: "nit", label: "Nit" },
-  { key: "minor", cls: "minor", label: "Minor" },
-  { key: "major", cls: "major", label: "Major" },
-  { key: "critical", cls: "crit", label: "Critical" },
+const SEVERITIES: Array<{ key: Severity; cls: string; labelKey: TKey }> = [
+  { key: "nit", cls: "nit", labelKey: "severityName.nit" },
+  { key: "minor", cls: "minor", labelKey: "severityName.minor" },
+  { key: "major", cls: "major", labelKey: "severityName.major" },
+  { key: "critical", cls: "crit", labelKey: "severityName.critical" },
 ];
 
 /**
@@ -32,6 +35,7 @@ export function StackedSeverityBar({
   series: DayBin[];
   hrefForSeverity?: (severity: Severity) => string;
 }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const max = Math.max(1, ...series.map((d) => d.critical + d.major + d.minor + d.nit));
   const totals = series.reduce(
@@ -58,23 +62,23 @@ export function StackedSeverityBar({
           const total = d.critical + d.major + d.minor + d.nit;
           const summary =
             total === 0
-              ? `${d.day} · no reviews`
-              : `${d.day} · ${total} finding${total === 1 ? "" : "s"} (crit ${d.critical} · maj ${d.major} · min ${d.minor} · nit ${d.nit})`;
+              ? t("chart.dayNoReviews", { day: formatDate(d.day) })
+              : t("chart.daySummary", { count: total, day: formatDate(d.day), critical: d.critical, major: d.major, minor: d.minor, nit: d.nit });
           const tip = (
             <>
-              <div className="tip-title">{d.day}</div>
+              <div className="tip-title">{formatDate(d.day)}</div>
               {total === 0 ? (
-                <div className="tip-sub">no reviews</div>
+                <div className="tip-sub">{t("chart.noReviews")}</div>
               ) : (
                 <>
                   <div className="tip-sub">
-                    {total} finding{total === 1 ? "" : "s"}
+                    {t("chart.findings", { count: total })}
                   </div>
                   {legend.map((s) => (
                     <div className="tip-row" key={s.key}>
                       <span className="k">
                         <span className={`sw ${s.cls}`} />
-                        {s.label}
+                        {t(s.labelKey)}
                       </span>
                       <span className="v">{d[s.key]}</span>
                     </div>
@@ -120,7 +124,7 @@ export function StackedSeverityBar({
       <div className="chart-xaxis">
         {series.map((d, i) => {
           const show = i === 0 || i === midIdx || i === series.length - 1;
-          return <span key={i}>{show ? d.day.slice(5) : ""}</span>;
+          return <span key={i}>{show ? formatMonthDay(d.day) : ""}</span>;
         })}
       </div>
       <div className="chart-legend">
@@ -128,7 +132,7 @@ export function StackedSeverityBar({
           const inner = (
             <>
               <span className="sw" />
-              {s.label}
+              {t(s.labelKey)}
               <span className="count">{totals[s.key]}</span>
             </>
           );
@@ -137,7 +141,7 @@ export function StackedSeverityBar({
               key={s.key}
               className={`it ${s.cls}`}
               to={hrefForSeverity(s.key)}
-              aria-label={`View ${totals[s.key]} ${s.label.toLowerCase()} ${totals[s.key] === 1 ? "finding" : "findings"} in Findings`}
+              aria-label={t(`chart.viewSeverity.${s.key}`, { count: totals[s.key] })}
             >
               {inner}
             </Link>
@@ -153,6 +157,7 @@ export function StackedSeverityBar({
 }
 
 export function MiniSparkbar({ series }: { series: DayBin[] }) {
+  const { t } = useTranslation();
   const max = Math.max(1, ...series.map((d) => d.critical + d.major + d.minor + d.nit));
   // Decorative inside the repo-card link (the card itself is the labelled
   // target), so it stays aria-hidden — but each bar keeps a native title with
@@ -161,13 +166,13 @@ export function MiniSparkbar({ series }: { series: DayBin[] }) {
     <div className="spark-14" aria-hidden="true">
       {series.map((d, i) => {
         const total = d.critical + d.major + d.minor + d.nit;
-        if (total === 0) return <div className="col" key={i} title={`${d.day} · no findings`} />;
+        if (total === 0) return <div className="col" key={i} title={t("chart.dayNoFindings", { day: formatDate(d.day) })} />;
         const h = Math.max(4, (total / max) * 100);
         let cls = "has";
         if (d.critical > 0) cls = "has-crit";
         else if (d.major > 0) cls = "has-major";
         else if (d.minor > 0) cls = "has-minor";
-        const title = `${d.day} · ${total} finding${total === 1 ? "" : "s"} (crit ${d.critical} · maj ${d.major} · min ${d.minor} · nit ${d.nit})`;
+        const title = t("chart.daySummary", { count: total, day: formatDate(d.day), critical: d.critical, major: d.major, minor: d.minor, nit: d.nit });
         return <div className={`col ${cls}`} key={i} style={{ height: `${h.toFixed(0)}%` }} title={title} />;
       })}
     </div>
@@ -187,8 +192,9 @@ export function RiskLine({
   points: SparklinePoint[];
   hrefForPoint?: (point: SparklinePoint) => string;
 }) {
+  const { t } = useTranslation();
   if (points.length < 2) {
-    return <EmptyState title="Not enough data yet" hint="Need at least two reviews to trace risk over time." />;
+    return <EmptyState title={t("chart.riskEmpty")} hint={t("chart.riskEmptyHint")} />;
   }
   const w = 720;
   const h = 140;
@@ -256,13 +262,14 @@ export function RiskLine({
                       : "var(--good)";
             const leftPct = n === 1 ? 0 : (c.x / w) * 100;
             const topPct = (c.y / h) * 100;
-            const date = c.p.created_at.slice(0, 10);
-            const label = `PR #${c.p.number} · risk ${c.score} · ${date}`;
+            const date = formatDate(c.p.created_at);
+            const point = { number: c.p.number, score: c.score, date };
+            const label = t("chart.point", point);
             const tip = (
               <>
-                <div className="tip-title">PR #{c.p.number}</div>
+                <div className="tip-title">{t("chart.pr", { number: c.p.number })}</div>
                 <div className="tip-row">
-                  <span className="k">Risk</span>
+                  <span className="k">{t("columns.risk")}</span>
                   <span className="v">{c.score}</span>
                 </div>
                 <div className="tip-sub">{date}</div>
@@ -275,7 +282,7 @@ export function RiskLine({
                 className="dot-marker"
                 style={style}
                 to={hrefForPoint(c.p)}
-                aria-label={`${label} — open PR`}
+                aria-label={t("chart.pointOpen", point)}
                 {...tooltip.bind(tip)}
               />
             ) : (
@@ -287,7 +294,7 @@ export function RiskLine({
       <div className="risk-xaxis" aria-hidden="true">
         {ticks.map((idx, j) => (
           <span key={idx} className={ticks.length === 3 && j === 1 ? "mid" : undefined}>
-            {points[idx].created_at.slice(5, 10)}
+            {formatMonthDay(points[idx].created_at)}
           </span>
         ))}
       </div>
@@ -364,12 +371,13 @@ export function StackedBar({
   colors: Map<string, string>;
   formatValue: (n: number) => string;
 }) {
+  const { t } = useTranslation();
   const totals = days.map((d) => order.reduce((s, k) => s + (d.parts[k] ?? 0), 0));
   const max = Math.max(1e-9, ...totals);
   const grandTotal = totals.reduce((s, n) => s + n, 0);
   const midIdx = Math.floor(days.length / 2);
   if (grandTotal <= 0) {
-    return <EmptyState title="No spend in this window" hint="Run a review to start recording cost events." />;
+    return <EmptyState title={t("chart.noSpend")} hint={t("chart.noSpendHint")} />;
   }
   return (
     <>
@@ -378,12 +386,12 @@ export function StackedBar({
           const total = totals[i];
           if (total <= 0) {
             return (
-              <div className="col" key={i} title={`${d.day} · no spend`}>
+              <div className="col" key={i} title={t("chart.dayNoSpend", { day: formatDate(d.day) })}>
                 <div className="empty-dot" />
               </div>
             );
           }
-          const title = `${d.day} · ${formatValue(total)}`;
+          const title = `${formatDate(d.day)} · ${formatValue(total)}`;
           return (
             <div className="col" key={i} title={title}>
               {order.map((k) => {
@@ -405,7 +413,7 @@ export function StackedBar({
       <div className="chart-xaxis">
         {days.map((d, i) => {
           const show = i === 0 || i === midIdx || i === days.length - 1;
-          return <span key={i}>{show ? d.day.slice(5) : ""}</span>;
+          return <span key={i}>{show ? formatMonthDay(d.day) : ""}</span>;
         })}
       </div>
       <div className="chart-legend">
@@ -436,6 +444,7 @@ export function BudgetGauge({
   exceeded: boolean;
   formatValue: (n: number) => string;
 }) {
+  const { t } = useTranslation();
   const tone = exceeded ? "crit" : pct >= 80 ? "warn" : "good";
   const fillPct = Math.min(100, Math.max(0, pct));
   return (
@@ -451,8 +460,8 @@ export function BudgetGauge({
       </div>
       <div className="gauge-foot">
         <span className="mono">{formatValue(spentUsd)}</span>
-        <span className="muted"> / {formatValue(monthlyUsd)} mo</span>
-        {exceeded ? <span className="gauge-flag">over budget</span> : null}
+        <span className="muted"> {t("chart.perMonth", { amount: formatValue(monthlyUsd) })}</span>
+        {exceeded ? <span className="gauge-flag">{t("chart.overBudget")}</span> : null}
       </div>
     </div>
   );
@@ -517,6 +526,7 @@ export interface DonutSlice {
 }
 
 export function Donut({ slices, size = 120 }: { slices: DonutSlice[]; size?: number }) {
+  const { t } = useTranslation();
   const total = slices.reduce((n, s) => n + s.value, 0);
   const r = size / 2 - 6;
   const c = 2 * Math.PI * r;
@@ -535,12 +545,12 @@ export function Donut({ slices, size = 120 }: { slices: DonutSlice[]; size?: num
           {s.label}
         </div>
         <div className="tip-row">
-          <span className="k">Count</span>
+          <span className="k">{t("chart.count")}</span>
           <span className="v">{s.value}</span>
         </div>
         <div className="tip-row">
-          <span className="k">Share</span>
-          <span className="v">{pct.toFixed(pct >= 10 ? 0 : 1)}%</span>
+          <span className="k">{t("chart.share")}</span>
+          <span className="v">{formatFixed(pct, pct >= 10 ? 0 : 1)}%</span>
         </div>
       </>
     );
@@ -580,7 +590,7 @@ export function Donut({ slices, size = 120 }: { slices: DonutSlice[]; size?: num
                   tooltip.hide();
                 }}
               >
-                <title>{`${s.label}: ${s.value} (${pct.toFixed(pct >= 10 ? 0 : 1)}%)`}</title>
+                <title>{`${s.label}: ${s.value} (${formatFixed(pct, pct >= 10 ? 0 : 1)}%)`}</title>
               </circle>
             );
             offset += dash;
@@ -602,7 +612,7 @@ export function Donut({ slices, size = 120 }: { slices: DonutSlice[]; size?: num
               <div className="bar">
                 <div className="fill" style={{ width: `${pct.toFixed(1)}%`, background: s.color }} />
               </div>
-              <div className="pct">{pct.toFixed(pct >= 10 ? 0 : 1)}%</div>
+              <div className="pct">{formatFixed(pct, pct >= 10 ? 0 : 1)}%</div>
             </div>
           );
         })}

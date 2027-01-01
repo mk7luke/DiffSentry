@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { useTranslation } from "react-i18next";
 import { useReplayWebhook, useWebhookDelivery, useWebhooks } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
 import { useToast } from "../realtime/toast";
@@ -10,7 +11,7 @@ import { Card, Chip, PageHeader } from "../components/primitives";
 import { JsonView } from "../components/JsonView";
 import { EmptyState, LoadingState, QueryBoundary } from "../components/states";
 import { ApiError } from "../api/client";
-import { formatBytes, pluralize, relativeTime } from "../lib/format";
+import { formatBytes, relativeTime } from "../lib/format";
 import type { WebhookDeliveryRow } from "../api/types";
 
 const PAGE = 100;
@@ -19,14 +20,15 @@ const PAGE = 100;
  * hidden for non-admins; this guard covers a direct visit (server returns 403
  * regardless). */
 export function WebhooksPage() {
+  const { t } = useTranslation();
   const { capabilities, isLoading } = useAuth();
 
   if (isLoading) {
     return (
       <>
-        <Breadcrumbs crumbs={[{ label: "Webhooks" }]} />
-        <PageHeader title="Webhook deliveries" subtitle="Admin only." />
-        <LoadingState label="Loading…" />
+        <Breadcrumbs crumbs={[{ label: t("nav.webhooks") }]} />
+        <PageHeader title={t("webhooks.title")} subtitle={t("common.adminOnly")} />
+        <LoadingState />
       </>
     );
   }
@@ -35,14 +37,14 @@ export function WebhooksPage() {
   if (!capabilities.viewAudit) {
     return (
       <>
-        <Breadcrumbs crumbs={[{ label: "Webhooks" }]} />
-        <PageHeader title="Webhook deliveries" subtitle="Admin only." />
+        <Breadcrumbs crumbs={[{ label: t("nav.webhooks") }]} />
+        <PageHeader title={t("webhooks.title")} subtitle={t("common.adminOnly")} />
         <section className="card tone-danger">
           <div className="empty">
             <div className="mono" style={{ color: "var(--sev-crit)", fontSize: 11, letterSpacing: "0.12em", marginBottom: 8 }}>
-              403 · FORBIDDEN
+              {t("common.forbiddenCode")}
             </div>
-            <div className="title">You need the admin role to inspect webhook deliveries.</div>
+            <div className="title">{t("webhooks.forbidden")}</div>
           </div>
         </section>
       </>
@@ -53,6 +55,7 @@ export function WebhooksPage() {
 }
 
 function WebhooksContent() {
+  const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const offset = Math.max(Number.parseInt(params.get("offset") ?? "0", 10) || 0, 0);
   const event = params.get("event") ?? undefined;
@@ -87,23 +90,23 @@ function WebhooksContent() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Webhooks" }]} />
+      <Breadcrumbs crumbs={[{ label: t("nav.webhooks") }]} />
       <PageHeader
-        title="Webhook deliveries"
-        subtitle="Every raw delivery GitHub sent — inspect the payload and replay it through the engine. Admin only."
+        title={t("webhooks.title")}
+        subtitle={t("webhooks.subtitle")}
       />
 
-      <QueryBoundary query={query} loadingLabel="Loading deliveries…">
+      <QueryBoundary query={query} loadingLabel={t("webhooks.loading")}>
         {(data) => (
           <Card
-            title="Deliveries"
-            subtitle={`${data.total.toLocaleString()} ${pluralize(data.total, "delivery", "deliveries")}`}
+            title={t("webhooks.deliveries")}
+            subtitle={t("webhooks.count", { count: data.total })}
             right={
               <span style={{ display: "inline-flex", gap: 8 }}>
                 {data.events.length > 0 ? (
                   <label className="field" style={{ marginBottom: 0 }}>
                     <select value={event ?? ""} onChange={(e) => setFilter("event", e.target.value)}>
-                      <option value="">all events</option>
+                      <option value="">{t("webhooks.allEvents")}</option>
                       {data.events.map((ev) => (
                         <option key={ev} value={ev}>
                           {ev}
@@ -115,7 +118,7 @@ function WebhooksContent() {
                 {data.repos.length > 0 ? (
                   <label className="field" style={{ marginBottom: 0 }}>
                     <select value={repo ?? ""} onChange={(e) => setFilter("repo", e.target.value)}>
-                      <option value="">all repos</option>
+                      <option value="">{t("webhooks.allRepos")}</option>
                       {data.repos.map((r) => (
                         <option key={r} value={r}>
                           {r}
@@ -130,8 +133,8 @@ function WebhooksContent() {
           >
             {data.rows.length === 0 ? (
               <EmptyState
-                title="No deliveries captured"
-                hint="Deliveries are recorded as GitHub sends webhooks. Once persistence is on and a hook fires, it shows up here."
+                title={t("webhooks.empty")}
+                hint={t("webhooks.emptyHint")}
               />
             ) : (
               <>
@@ -139,12 +142,12 @@ function WebhooksContent() {
                   <thead>
                     <tr>
                       <th />
-                      <th>When</th>
-                      <th>Event</th>
-                      <th>Repo</th>
-                      <th>Signature</th>
-                      <th className="num">Size</th>
-                      <th className="right">Replay</th>
+                      <th>{t("columns.when")}</th>
+                      <th>{t("columns.event")}</th>
+                      <th>{t("columns.repo")}</th>
+                      <th>{t("columns.signature")}</th>
+                      <th className="num">{t("columns.size")}</th>
+                      <th className="right">{t("columns.replay")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -155,7 +158,7 @@ function WebhooksContent() {
                 </table>
                 <div className="filter-foot">
                   <span className="hint">
-                    Showing {offset + 1}–{offset + data.rows.length} of {data.total.toLocaleString()}
+                    {t("common.showing", { from: offset + 1, to: offset + data.rows.length, total: data.total })}
                   </span>
                   <div style={{ display: "flex", gap: 8 }}>
                     <button
@@ -164,7 +167,7 @@ function WebhooksContent() {
                       aria-disabled={offset <= 0}
                       onClick={() => setOffset(Math.max(0, offset - PAGE))}
                     >
-                      ← Prev
+                      {t("common.prev")}
                     </button>
                     <button
                       className="btn btn-ghost"
@@ -172,7 +175,7 @@ function WebhooksContent() {
                       aria-disabled={offset + data.rows.length >= data.total}
                       onClick={() => setOffset(offset + PAGE)}
                     >
-                      Next →
+                      {t("common.next")}
                     </button>
                   </div>
                 </div>
@@ -186,6 +189,7 @@ function WebhooksContent() {
 }
 
 function DeliveryRow({ row }: { row: WebhookDeliveryRow }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { push } = useToast();
   const replay = useReplayWebhook();
@@ -195,14 +199,14 @@ function DeliveryRow({ row }: { row: WebhookDeliveryRow }) {
   const sig =
     row.signature_ok === 1 ? (
       <Chip tone="good" dot>
-        verified
+        {t("webhooks.verified")}
       </Chip>
     ) : row.signature_ok === 0 ? (
-      <Chip tone="danger" dot title="Signature verification failed — not dispatched">
-        rejected
+      <Chip tone="danger" dot title={t("webhooks.rejectedTitle")}>
+        {t("webhooks.rejected")}
       </Chip>
     ) : (
-      <Chip tone="muted">n/a</Chip>
+      <Chip tone="muted">{t("webhooks.na")}</Chip>
     );
 
   // Only signature-verified deliveries can be replayed — mirrors the server
@@ -211,18 +215,20 @@ function DeliveryRow({ row }: { row: WebhookDeliveryRow }) {
 
   const doReplay = () => {
     if (!replayable) return;
-    if (!window.confirm(`Replay delivery #${row.id} (${eventLabel}) through the engine?`)) return;
+    if (!window.confirm(t("webhooks.replayConfirm", { id: row.id, event: eventLabel }))) return;
     replay.mutate(row.id, {
       onSuccess: (data) => {
         push({
           tone: "info",
-          title: `Replayed #${row.id}`,
-          body: data.newDeliveryId ? `New delivery #${data.newDeliveryId} dispatched (HTTP ${data.dispatchStatus}).` : `Dispatched (HTTP ${data.dispatchStatus}).`,
+          title: t("webhooks.replayedTitle", { id: row.id }),
+          body: data.newDeliveryId
+            ? t("webhooks.dispatchedNew", { id: data.newDeliveryId, status: data.dispatchStatus })
+            : t("webhooks.dispatched", { status: data.dispatchStatus }),
         });
       },
       onError: (err) => {
-        const message = err instanceof ApiError ? err.message : "Replay failed.";
-        push({ tone: "danger", title: "Replay failed", body: message });
+        const message = err instanceof ApiError ? err.message : t("webhooks.replayFailedBody");
+        push({ tone: "danger", title: t("webhooks.replayFailed"), body: message });
       },
     });
   };
@@ -235,7 +241,7 @@ function DeliveryRow({ row }: { row: WebhookDeliveryRow }) {
             type="button"
             className="btn-disclose"
             aria-expanded={open}
-            aria-label={open ? "Collapse payload" : "Expand payload"}
+            aria-label={t(open ? "webhooks.collapse" : "webhooks.expand")}
             onClick={() => setOpen((v) => !v)}
           >
             {open ? "▾" : "▸"}
@@ -249,8 +255,8 @@ function DeliveryRow({ row }: { row: WebhookDeliveryRow }) {
           {row.replayed_from != null ? (
             <>
               {" "}
-              <Chip tone="accent" title={`Replay of delivery #${row.replayed_from}`}>
-                replay of #{row.replayed_from}
+              <Chip tone="accent" title={t("webhooks.replayOfTitle", { id: row.replayed_from })}>
+                {t("webhooks.replayOf", { id: row.replayed_from })}
               </Chip>
             </>
           ) : null}
@@ -276,14 +282,10 @@ function DeliveryRow({ row }: { row: WebhookDeliveryRow }) {
             disabled={replay.isPending || !replayable}
             aria-disabled={replay.isPending || !replayable}
             aria-busy={replay.isPending}
-            title={
-              !replayable
-                ? "Rejected deliveries cannot be replayed"
-                : "Re-dispatch this payload through the engine"
-            }
+            title={t(replayable ? "webhooks.replayTitle" : "webhooks.cantReplay")}
           >
             {replay.isPending ? <span className="spinner btn-spinner" /> : null}
-            {replay.isPending ? "Replaying…" : "Replay"}
+            {t(replay.isPending ? "webhooks.replaying" : "webhooks.replay")}
           </button>
         </td>
       </tr>
@@ -299,10 +301,11 @@ function DeliveryRow({ row }: { row: WebhookDeliveryRow }) {
 }
 
 function DeliveryPayload({ id, deliveryId }: { id: number; deliveryId: string | null }) {
+  const { t } = useTranslation();
   const query = useWebhookDelivery(id);
-  if (query.isPending) return <LoadingState label="Loading payload…" />;
+  if (query.isPending) return <LoadingState label={t("webhooks.loadingPayload")} />;
   if (query.isError) {
-    const message = query.error instanceof ApiError ? query.error.message : "Failed to load payload.";
+    const message = query.error instanceof ApiError ? query.error.message : t("webhooks.payloadFailed");
     return <p style={{ color: "var(--sev-crit)", fontSize: 12.5, padding: "4px 2px" }}>{message}</p>;
   }
   const row = query.data;
@@ -316,7 +319,7 @@ function DeliveryPayload({ id, deliveryId }: { id: number; deliveryId: string | 
           </span>
         ) : null}
         <span className="kvi">
-          <span className="kvi-k">Captured</span>
+          <span className="kvi-k">{t("webhooks.captured")}</span>
           <span className="kvi-v">{row.ts}</span>
         </span>
       </div>
@@ -324,7 +327,7 @@ function DeliveryPayload({ id, deliveryId }: { id: number; deliveryId: string | 
         <JsonView json={row.payload_json} />
       ) : (
         <p className="muted" style={{ fontSize: 12.5 }}>
-          No payload was stored for this delivery.
+          {t("webhooks.noPayload")}
         </p>
       )}
     </div>

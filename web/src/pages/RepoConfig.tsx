@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
+import type { TFunction } from "i18next";
+import { Trans, useTranslation } from "react-i18next";
 import yaml from "js-yaml";
 import { useRepoConfig, useUpdateRepoConfig } from "../api/hooks";
 import { useAuth } from "../auth/useAuth";
@@ -27,13 +29,13 @@ interface ParseState {
   error: string | null;
 }
 
-function parseYaml(text: string): ParseState {
+function parseYaml(t: TFunction, text: string): ParseState {
   if (text.trim() === "") return { obj: {}, error: null };
   try {
     const parsed = yaml.load(text);
     if (parsed === null || parsed === undefined) return { obj: {}, error: null };
     if (typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { obj: null, error: "Top-level YAML must be a mapping of options." };
+      return { obj: null, error: t("repoConfig.mapping") };
     }
     return { obj: parsed as Obj, error: null };
   } catch (err) {
@@ -42,17 +44,18 @@ function parseYaml(text: string): ParseState {
 }
 
 function ValidationPanel({ errors }: { errors: ConfigValidationError[] }) {
+  const { t } = useTranslation();
   if (errors.length === 0) {
     return (
       <div className="cfg-valid ok">
-        <span className="dot" /> Valid · matches the schema
+        <span className="dot" /> {t("repoConfig.valid")}
       </div>
     );
   }
   return (
     <div className="cfg-valid bad">
       <div className="cfg-valid-head">
-        {errors.length} validation {errors.length === 1 ? "error" : "errors"}
+        {t("repoConfig.errors", { count: errors.length })}
       </div>
       <ul>
         {errors.map((e, i) => (
@@ -66,10 +69,11 @@ function ValidationPanel({ errors }: { errors: ConfigValidationError[] }) {
 }
 
 function DiffPreview({ before, after }: { before: string; after: string }) {
+  const { t } = useTranslation();
   const rows = useMemo(() => diffLines(before, after), [before, after]);
   const stats = diffStats(rows);
   if (stats.added === 0 && stats.removed === 0) {
-    return <EmptyState title="No changes" hint="The edited config is identical to what's committed." />;
+    return <EmptyState title={t("repoConfig.noChanges")} hint={t("repoConfig.noChangesHint")} />;
   }
   return (
     <>
@@ -92,6 +96,7 @@ function DiffPreview({ before, after }: { before: string; after: string }) {
 }
 
 function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string; repo: string }) {
+  const { t } = useTranslation();
   const { capabilities } = useAuth();
   const { push } = useToast();
   const update = useUpdateRepoConfig(owner, repo);
@@ -108,7 +113,7 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
     setYamlText(baseline);
   }, [baseline]);
 
-  const parse = useMemo(() => parseYaml(yamlText), [yamlText]);
+  const parse = useMemo(() => parseYaml(t, yamlText), [t, yamlText]);
   const schema = data.schema as JsonSchema;
   const errors = useMemo(
     () => (parse.obj ? validateAgainstSchema(parse.obj, schema) : []),
@@ -136,15 +141,15 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
         // itself rather than implying a clickable title.
         push({
           tone: "success",
-          title: `Opened PR #${result.prNumber}`,
+          title: t("toast.openedPr", { number: result.prNumber }),
           body: result.prUrl ?? undefined,
         });
       } else {
-        push({ tone: "success", title: "Config committed", body: `${owner}/${repo} · ${result.branch}` });
+        push({ tone: "success", title: t("repoConfig.committed"), body: `${owner}/${repo} · ${result.branch}` });
         setMessage("");
       }
     } catch (err) {
-      let body = "Failed to update config.";
+      let body = t("repoConfig.commitFailed");
       if (err instanceof ApiError) {
         body = err.message;
         const details = err.details as ConfigValidationError[] | undefined;
@@ -152,7 +157,7 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
           body = details.map((d) => `${d.path}: ${d.message}`).join("; ");
         }
       }
-      push({ tone: "danger", title: "Config rejected", body });
+      push({ tone: "danger", title: t("repoConfig.rejected"), body });
     }
   }
 
@@ -160,31 +165,33 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
     <>
       {!data.editable ? (
         <div className="cfg-banner warn">
-          Editing is unavailable — no GitHub App installation is on record for this repo (or no app credentials are
-          configured). You can still review the effective config below.
+          {t("repoConfig.unavailable")}
         </div>
       ) : !canManage ? (
         <div className="cfg-banner">
-          You have read-only access. Editing <span className="mono">.diffsentry.yaml</span> requires the{" "}
-          <span className="mono">admin</span> role.
+          <Trans i18nKey="repoConfig.readOnly" components={{ mono: <span className="mono" /> }} />
         </div>
       ) : null}
 
       {data.parseError ? (
         <div className="cfg-banner warn">
-          The committed <span className="mono">.diffsentry.yaml</span> currently fails to parse:{" "}
-          <span className="mono">{data.parseError}</span>
+          <Trans
+            i18nKey="repoConfig.parseError"
+            components={{ mono: <span className="mono" />, error: <span className="mono">{data.parseError}</span> }}
+          />
         </div>
       ) : null}
 
       <div className="grid two cfg-grid">
         <Card
-          title="Edit configuration"
-          subtitle={data.defaultBranch ? `Default branch · ${data.defaultBranch}` : "Default branch"}
+          title={t("repoConfig.edit")}
+          subtitle={
+            data.defaultBranch ? t("repoConfig.defaultBranchNamed", { branch: data.defaultBranch }) : t("repoConfig.defaultBranch")
+          }
           right={
             <div className="cfg-tabs">
               <button type="button" className={`btn btn-link ${tab === "form" ? "active" : ""}`} onClick={() => setTab("form")}>
-                Form
+                {t("repoConfig.form")}
               </button>
               <button type="button" className={`btn btn-link ${tab === "yaml" ? "active" : ""}`} onClick={() => setTab("yaml")}>
                 YAML
@@ -194,7 +201,7 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
         >
           {tab === "form" ? (
             parse.error ? (
-              <EmptyState title="Fix the YAML first" hint="The raw YAML has a syntax error, so the form can't render. Switch to the YAML tab." />
+              <EmptyState title={t("repoConfig.fixYaml")} hint={t("repoConfig.fixYamlHint")} />
             ) : (
               <div className="cfg-form-scroll">
                 <ConfigForm schema={schema} value={parse.obj ?? {}} onChange={onFormChange} disabled={editingDisabled} />
@@ -205,7 +212,7 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
           )}
           {parse.error ? (
             <div className="cfg-valid bad" style={{ marginTop: 12 }}>
-              <div className="cfg-valid-head">YAML syntax error</div>
+              <div className="cfg-valid-head">{t("repoConfig.yamlError")}</div>
               <div className="mono">{parse.error}</div>
             </div>
           ) : (
@@ -216,7 +223,7 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
         </Card>
 
         <div className="grid stack">
-          <Card title="Commit" subtitle="Review the diff, then apply">
+          <Card title={t("repoConfig.commitTitle")} subtitle={t("repoConfig.commitSubtitle")}>
             <div className="cfg-commit">
               <fieldset className="cfg-mode">
                 <label>
@@ -227,7 +234,10 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
                     disabled={editingDisabled}
                     onChange={() => setMode("commit")}
                   />
-                  Commit directly to <span className="mono">{data.defaultBranch ?? "default"}</span>
+                  <Trans
+                    i18nKey="repoConfig.commitDirect"
+                    components={{ branch: <span className="mono">{data.defaultBranch ?? t("repoConfig.branchFallback")}</span> }}
+                  />
                 </label>
                 <label>
                   <input
@@ -237,14 +247,15 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
                     disabled={editingDisabled}
                     onChange={() => setMode("pr")}
                   />
-                  Open a pull request
+                  {t("repoConfig.openPr")}
                 </label>
               </fieldset>
               <label className="cfg-row">
-                <span className="cfg-label">Commit message</span>
+                <span className="cfg-label">{t("repoConfig.message")}</span>
                 <input
                   className="cfg-input"
                   value={message}
+                  // The message the server commits when this is blank, so not translated.
                   placeholder="Update .diffsentry.yaml via DiffSentry command center"
                   onChange={(e) => setMessage(e.target.value)}
                   disabled={editingDisabled}
@@ -252,20 +263,20 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
               </label>
               <div className="cfg-commit-actions">
                 <button type="button" className="btn btn-ghost" disabled={!dirty} onClick={() => setYamlText(baseline)}>
-                  Reset
+                  {t("common.reset")}
                 </button>
                 <button type="button" className="btn btn-primary" disabled={blocked || update.isPending} onClick={commit}>
                   {update.isPending ? (
                     <span className="spinner btn-spinner" />
                   ) : null}
-                  {mode === "pr" ? "Open PR" : "Commit"}
+                  {t(mode === "pr" ? "repoConfig.openPrButton" : "repoConfig.commit")}
                 </button>
               </div>
-              {!dirty ? <p className="cfg-hint">No changes to commit yet.</p> : null}
+              {!dirty ? <p className="cfg-hint">{t("repoConfig.nothing")}</p> : null}
             </div>
           </Card>
 
-          <Card title="Diff preview" subtitle="Committed → edited" bodyClass="flush">
+          <Card title={t("repoConfig.diff")} subtitle={t("repoConfig.diffSubtitle")} bodyClass="flush">
             <div className="cfg-diff-wrap">
               <DiffPreview before={baseline} after={yamlText} />
             </div>
@@ -277,6 +288,7 @@ function Editor({ data, owner, repo }: { data: RepoConfigResponse; owner: string
 }
 
 export function RepoConfigPage() {
+  const { t } = useTranslation();
   const params = useParams();
   const owner = params.owner ?? "";
   const repo = params.repo ?? "";
@@ -286,13 +298,13 @@ export function RepoConfigPage() {
     <>
       <Breadcrumbs
         crumbs={[
-          { label: "Repos", to: "/overview" },
+          { label: t("nav.repos"), to: "/overview" },
           { label: `${owner}/${repo}`, to: `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}` },
-          { label: "Config" },
+          { label: t("repoConfig.crumb") },
         ]}
       />
       <PageHeader
-        title="Repository configuration"
+        title={t("repoConfig.title")}
         subtitle={
           <>
             <span className="mono">{owner}/{repo}</span> · <span className="mono">.diffsentry.yaml</span>
@@ -300,11 +312,11 @@ export function RepoConfigPage() {
         }
         right={
           <Link className="btn btn-ghost" to={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`}>
-            ← Back to repo
+            {t("repoConfig.back")}
           </Link>
         }
       />
-      <QueryBoundary query={query} loadingLabel="Loading config…">
+      <QueryBoundary query={query} loadingLabel={t("repoConfig.loading")}>
         {(data) => <Editor data={data} owner={owner} repo={repo} />}
       </QueryBoundary>
     </>

@@ -187,10 +187,11 @@ reviews:
     - path: "web/**"
       instructions: |
         The React/Vite dashboard SPA — the only JSX/TSX in the repo.
-          - This SPA has NO i18n / translation pipeline. Every user-facing
-            string across the app is intentionally hardcoded English. Do NOT
-            flag "hardcoded user-facing string" / suggest wrapping text in a
-            `t()` / i18n helper — there is no such helper and never will be.
+          - User-facing strings (including aria-label, title, placeholder,
+            alt, toasts and confirm prompts) go through `t()` or `<Trans>`,
+            with a key in web/src/locales/en.json. DO flag new hardcoded ones.
+            Exempt: text that comes from the API (error messages, diagnostics
+            details, schema descriptions) and the fixtures in web/src/demo/.
           - Accessibility DOES matter here — keep flagging real a11y gaps
             (missing labels/roles, focus traps, keyboard-only reachability).
           - Optional bot-authored text (finding bodies, summaries) is rendered

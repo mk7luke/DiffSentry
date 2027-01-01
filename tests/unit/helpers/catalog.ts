@@ -12,13 +12,15 @@ const matches = (s: string, pattern: RegExp) =>
   [...new Set(Array.from(s.matchAll(pattern), (m) => m[1]))].sort().join("\n");
 
 const placeholders = (s: string) => matches(s, /\{\{\s*(.*?)\s*\}\}/g);
-const withoutCount = (names: string) => names.split("\n").filter((n) => n !== "count").join("\n");
+const withoutCount = (names: string) => names.split("\n").filter((n) => n.split(",")[0] !== "count").join("\n");
 
 // Markup and code that is literal in every language.
 const LITERALS = {
   "code spans": /(`[^`\n]*`)/g,
+  "code tags": /(<(code|kbd|mono)>[^<]*<\/\2>)/g,
   "alert markers": /(\[!\w+\])/g,
-  "HTML tags": /(<\/?[a-z][^<>]*>)/gi,
+  // Includes the dashboard's <Trans> tags, which may be numbered.
+  "HTML tags": /(<\/?[a-z\d][^<>]*>)/gi,
   "table separators": /^(\|[ :|-]*-[ :|-]*)$/gm,
 };
 
@@ -33,6 +35,9 @@ function singleNumberForms(rules: Intl.PluralRules): Set<string> {
 }
 
 export function catalogProblems(en: Catalog, other: Catalog, locale: string): string[] {
+  // i18next looks a language up by its canonical tag, so pt-br.json would never be used.
+  const canonical = Intl.getCanonicalLocales(locale)[0];
+  const misnamed = locale === canonical ? [] : [`file name should be ${canonical}.json`];
   const english = new Map(flatten(en));
   const byBase = new Map<string, string>();
   for (const [key, value] of english) {
@@ -60,5 +65,5 @@ export function catalogProblems(en: Catalog, other: Catalog, locale: string): st
         .map(([what]) => `${what} differ in ${key}`),
     ];
   });
-  return [...missing, ...differing];
+  return [...misnamed, ...missing, ...differing];
 }

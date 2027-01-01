@@ -3,15 +3,18 @@ import { usePatterns } from "../api/hooks";
 import { Breadcrumbs } from "../components/Shell";
 import { Card, Metric, PageHeader } from "../components/primitives";
 import { EmptyState, QueryBoundary } from "../components/states";
-import { relativeTime } from "../lib/format";
+import { formatNumber, relativeTime } from "../lib/format";
+import { useTranslation } from "react-i18next";
+import { valueLabel } from "../lib/labels";
 
 export function PatternsPage() {
+  const { t } = useTranslation();
   const query = usePatterns();
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Patterns" }]} />
-      <PageHeader title="Patterns" subtitle="Built-in and custom rule hits across every repo — what's firing, and how often." />
-      <QueryBoundary query={query} loadingLabel="Loading patterns…">
+      <Breadcrumbs crumbs={[{ label: t("nav.patterns") }]} />
+      <PageHeader title={t("nav.patterns")} subtitle={t("patterns.subtitle")} />
+      <QueryBoundary query={query} loadingLabel={t("patterns.loading")}>
         {(data) => {
           const rules = data.rules;
           const total = rules.reduce((n, r) => n + r.hits_total, 0);
@@ -20,38 +23,38 @@ export function PatternsPage() {
           return (
             <>
               <div className="grid three" style={{ marginBottom: 16 }}>
-                <Metric label="Total hits" value={total.toLocaleString()} />
-                <Metric label="Hits · 30D" value={last30.toLocaleString()} />
-                <Metric label="Distinct rules" value={distinct} />
+                <Metric label={t("patterns.totalHits")} value={formatNumber(total)} />
+                <Metric label={t("patterns.hits30")} value={formatNumber(last30)} />
+                <Metric label={t("patterns.distinct")} value={distinct} />
               </div>
-              <Card title="Rule hits" subtitle={`${rules.length} rule/repo combinations · ranked by recent activity`} bodyClass="flush">
+              <Card title={t("patterns.ruleHits")} subtitle={t("patterns.combinations", { count: rules.length })} bodyClass="flush">
                 {rules.length === 0 ? (
-                  <EmptyState title="No pattern hits yet" hint="Built-in and custom rules populate this once reviews run." />
+                  <EmptyState title={t("patterns.empty")} hint={t("patterns.emptyHint")} />
                 ) : (
                   <table className="tbl">
                     <thead>
                       <tr>
-                        <th>Rule</th>
-                        <th>Source</th>
-                        <th>Repo</th>
-                        <th className="num">Hits · 30d</th>
-                        <th className="num">Hits · total</th>
-                        <th className="right">Last hit</th>
+                        <th>{t("columns.rule")}</th>
+                        <th>{t("columns.source")}</th>
+                        <th>{t("columns.repo")}</th>
+                        <th className="num">{t("patterns.col30")}</th>
+                        <th className="num">{t("patterns.colTotal")}</th>
+                        <th className="right">{t("patterns.lastHit")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {rules.map((r, i) => (
                         <tr key={i}>
-                          <td className="mono strong cell-primary" data-label="Rule">{r.rule_name}</td>
-                          <td className="muted" data-label="Source">{r.source}</td>
-                          <td className="mono" data-label="Repo">
+                          <td className="mono strong cell-primary" data-label={t("columns.rule")}>{r.rule_name}</td>
+                          <td className="muted" data-label={t("columns.source")}>{valueLabel(t, "source", r.source)}</td>
+                          <td className="mono" data-label={t("columns.repo")}>
                             <Link className="link" to={`/repos/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.repo)}`}>
                               {r.owner}/{r.repo}
                             </Link>
                           </td>
-                          <td className={`num ${r.hits_30d > 0 ? "strong" : "zero"}`} data-label="Hits · 30d">{r.hits_30d}</td>
-                          <td className="num" data-label="Hits · total">{r.hits_total}</td>
-                          <td className="right muted" data-label="Last hit">{r.last_hit ? relativeTime(r.last_hit) : "—"}</td>
+                          <td className={`num ${r.hits_30d > 0 ? "strong" : "zero"}`} data-label={t("patterns.col30")}>{r.hits_30d}</td>
+                          <td className="num" data-label={t("patterns.colTotal")}>{r.hits_total}</td>
+                          <td className="right muted" data-label={t("patterns.lastHit")}>{r.last_hit ? relativeTime(r.last_hit) : "—"}</td>
                         </tr>
                       ))}
                     </tbody>

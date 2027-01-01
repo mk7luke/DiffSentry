@@ -9,13 +9,16 @@ import { ApprovalBadge, GradeBadge, RiskBadge } from "../components/badges";
 import { Donut, Hbar, RiskLine, StackedSeverityBar } from "../components/charts";
 import { EmptyState, QueryBoundary } from "../components/states";
 import { GithubIcon } from "../components/icons";
-import { buildDaySeries, pluralize, relativeTime, toDayBins } from "../lib/format";
+import { buildDaySeries, relativeTime, toDayBins } from "../lib/format";
 import { computeHealth, riskTrend } from "../lib/health";
 import type { IssueRow, RecentPRRow } from "../api/types";
+import { useTranslation } from "react-i18next";
+import { valueLabel } from "../lib/labels";
 
 function RecentPRs({ owner, repo, prs }: { owner: string; repo: string; prs: RecentPRRow[] }) {
+  const { t } = useTranslation();
   if (prs.length === 0) {
-    return <EmptyState title="No reviews recorded yet" hint="Open a PR to get one." />;
+    return <EmptyState title={t("repo.noReviews")} hint={t("repo.noReviewsHint")} />;
   }
   return (
     <div className="tl">
@@ -47,14 +50,14 @@ function RecentPRs({ owner, repo, prs }: { owner: string; repo: string; prs: Rec
                 <ApprovalBadge approval={pr.latest_approval} />
                 {pr.total_findings > 0 ? (
                   <span className="chip neutral tnum">
-                    {pr.total_findings} {pluralize(pr.total_findings, "finding")}
+                    {t("chart.findings", { count: pr.total_findings })}
                   </span>
                 ) : (
-                  <span className="chip muted uppercase">clean</span>
+                  <span className="chip muted uppercase">{t("overview.clean")}</span>
                 )}
                 {pr.review_count > 1 ? (
-                  <span className="chip muted uppercase" title={`${pr.review_count} review iterations`}>
-                    {pr.review_count}× reviews
+                  <span className="chip muted uppercase" title={t("repo.iterations", { count: pr.review_count })}>
+                    {t("repo.reviewTimes", { count: pr.review_count })}
                   </span>
                 ) : null}
                 {pr.author ? <span className="mono author">@{pr.author}</span> : null}
@@ -68,8 +71,9 @@ function RecentPRs({ owner, repo, prs }: { owner: string; repo: string; prs: Rec
 }
 
 function RecentIssues({ issues }: { issues: IssueRow[] }) {
+  const { t } = useTranslation();
   if (issues.length === 0) {
-    return <EmptyState title="No issue activity yet" hint="The bot hasn't triaged or replied on an issue in this repo." />;
+    return <EmptyState title={t("repo.noIssues")} hint={t("repo.noIssuesHint")} />;
   }
   return (
     <div className="tl">
@@ -85,15 +89,15 @@ function RecentIssues({ issues }: { issues: IssueRow[] }) {
                 <span className="mono muted">#{iss.number}</span>
               </div>
               <div className="row2">
-                {iss.state ? <span className={`chip ${iss.state === "open" ? "good" : "muted"} uppercase`}>{iss.state}</span> : null}
+                {iss.state ? <span className={`chip ${iss.state === "open" ? "good" : "muted"} uppercase`}>{valueLabel(t, "prState", iss.state)}</span> : null}
                 {iss.last_action_kind ? (
                   <span className="chip neutral uppercase">{iss.last_action_kind.replace(/_/g, " ")}</span>
                 ) : (
-                  <span className="chip muted uppercase">no action</span>
+                  <span className="chip muted uppercase">{t("repo.noAction")}</span>
                 )}
                 {iss.comment_count > 0 ? (
                   <span className="chip muted tnum">
-                    {iss.comment_count} {pluralize(iss.comment_count, "comment")}
+                    {t("counts.comments", { count: iss.comment_count })}
                   </span>
                 ) : null}
                 {iss.author ? <span className="mono author">@{iss.author}</span> : null}
@@ -107,6 +111,7 @@ function RecentIssues({ issues }: { issues: IssueRow[] }) {
 }
 
 export function RepoDetailPage() {
+  const { t } = useTranslation();
   const params = useParams();
   const owner = params.owner ?? "";
   const repo = params.repo ?? "";
@@ -115,8 +120,8 @@ export function RepoDetailPage() {
 
   return (
     <>
-      <Breadcrumbs crumbs={[{ label: "Repos", to: "/overview" }, { label: `${owner}/${repo}` }]} />
-      <QueryBoundary query={query} loadingLabel="Loading repo…">
+      <Breadcrumbs crumbs={[{ label: t("nav.repos"), to: "/overview" }, { label: `${owner}/${repo}` }]} />
+      <QueryBoundary query={query} loadingLabel={t("repo.loading")}>
         {(a) => {
           const activity = buildDaySeries(toDayBins(a.activity), 30);
           const findingsTotal = activity.reduce((n, d) => n + d.critical + d.major + d.minor + d.nit, 0);
@@ -146,8 +151,8 @@ export function RepoDetailPage() {
                 title={`${owner}/${repo}`}
                 subtitle={
                   latestPR
-                    ? `Last review ${relativeTime(latestPR.latest_at)} · ${latestPR.total_findings} ${pluralize(latestPR.total_findings, "finding")}`
-                    : "No reviews yet"
+                    ? t("repo.lastReview", { when: relativeTime(latestPR.latest_at), count: latestPR.total_findings })
+                    : t("health.noReviews")
                 }
                 right={
                   <>
@@ -160,7 +165,7 @@ export function RepoDetailPage() {
                       rel="noopener noreferrer"
                     >
                       <GithubIcon />
-                      Open in GitHub
+                      {t("actions.openInGithub")}
                     </a>
                   </>
                 }
@@ -170,8 +175,8 @@ export function RepoDetailPage() {
 
               <div className="grid hero" style={{ marginBottom: 16 }}>
                 <Card
-                  title="Findings · last 30 days"
-                  subtitle={`${findingsTotal} across ${activeDays} active days`}
+                  title={t("repo.findings30")}
+                  subtitle={t("repo.acrossDays", { findings: findingsTotal, count: activeDays })}
                   bodyClass="chart"
                 >
                   <StackedSeverityBar
@@ -180,21 +185,21 @@ export function RepoDetailPage() {
                   />
                 </Card>
                 <div className="grid stack">
-                  <Card title="Risk score · 90d" subtitle={`${a.sparkline.length} ${pluralize(a.sparkline.length, "review")}`} bodyClass="chart">
+                  <Card title={t("repo.risk90")} subtitle={t("counts.reviews", { count: a.sparkline.length })} bodyClass="chart">
                     <RiskLine
                       points={a.sparkline}
                       hrefForPoint={(p) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pr/${p.number}`}
                     />
                   </Card>
-                  <Card title="Approval mix · 30d">
+                  <Card title={t("repo.approvalMix")}>
                     {approvalTotal === 0 ? (
-                      <EmptyState title="No reviews yet" hint="Approval ratio will appear after the first review." />
+                      <EmptyState title={t("health.noReviews")} hint={t("repo.approvalEmpty")} />
                     ) : (
                       <Donut
                         slices={[
-                          { label: "Changes requested", value: changesN, color: "var(--sev-crit)" },
-                          { label: "Commented", value: commentN, color: "var(--neutral-swatch)" },
-                          { label: "Approved", value: approveN, color: "var(--good)" },
+                          { label: t("health.changesRequested"), value: changesN, color: "var(--sev-crit)" },
+                          { label: t("repo.commented"), value: commentN, color: "var(--neutral-swatch)" },
+                          { label: t("health.approved"), value: approveN, color: "var(--good)" },
                         ]}
                       />
                     )}
@@ -203,35 +208,35 @@ export function RepoDetailPage() {
               </div>
 
               <div className="grid two" style={{ marginBottom: 16 }}>
-                <Card title="Hot paths" subtitle="Critical + major · last 90 days" bodyClass="flush">
+                <Card title={t("repo.hotPaths")} subtitle={t("repo.hotPathsSubtitle")} bodyClass="flush">
                   {a.hotPaths.length === 0 ? (
-                    <EmptyState title="No hot paths" hint="No critical or major findings in the last 90 days." />
+                    <EmptyState title={t("common.noHotPaths")} hint={t("repo.noHotPathsHint")} />
                   ) : (
                     a.hotPaths.map((p) => (
                       <Hbar key={p.path} label={p.path} critical={p.critical} major={p.major} total={p.total} max={hotPathsMax} />
                     ))
                   )}
                 </Card>
-                <Card title="Top firing rules" subtitle="All time" bodyClass="flush">
+                <Card title={t("repo.topRules")} subtitle={t("repo.allTime")} bodyClass="flush">
                   {a.topRules.length === 0 ? (
-                    <EmptyState title="No rule hits" hint="Pattern rules haven't matched anything here yet." />
+                    <EmptyState title={t("repo.noRules")} hint={t("repo.noRulesHint")} />
                   ) : (
                     <table className="tbl">
                       <thead>
                         <tr>
-                          <th>Rule</th>
-                          <th>Source</th>
-                          <th className="num">Hits</th>
-                          <th className="right">Example</th>
+                          <th>{t("columns.rule")}</th>
+                          <th>{t("columns.source")}</th>
+                          <th className="num">{t("columns.hits")}</th>
+                          <th className="right">{t("repo.example")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {a.topRules.map((r, i) => (
                           <tr key={i}>
-                            <td className="mono cell-primary" data-label="Rule">{r.rule_name}</td>
-                            <td className="muted" data-label="Source">{r.source}</td>
-                            <td className="num strong" data-label="Hits">{r.hits}</td>
-                            <td className="right" data-label="Example">
+                            <td className="mono cell-primary" data-label={t("columns.rule")}>{r.rule_name}</td>
+                            <td className="muted" data-label={t("columns.source")}>{valueLabel(t, "source", r.source)}</td>
+                            <td className="num strong" data-label={t("columns.hits")}>{r.hits}</td>
+                            <td className="right" data-label={t("repo.example")}>
                               {r.example_pr ? (
                                 <Link
                                   className="link mono"
@@ -251,14 +256,14 @@ export function RepoDetailPage() {
                 </Card>
               </div>
 
-              <Card title="Recent PRs" subtitle={`Latest ${a.prs.length} · grouped by PR`} bodyClass="flush">
+              <Card title={t("common.recentPrs")} subtitle={t("repo.latest", { total: a.prs.length })} bodyClass="flush">
                 <RecentPRs owner={owner} repo={repo} prs={a.prs} />
               </Card>
 
               <div style={{ marginTop: 16 }}>
                 <Card
-                  title="Recent issues"
-                  subtitle={a.issues.length > 0 ? `${a.issues.length} tracked · DiffSentry actions across each thread` : "Issue activity will appear once the bot triages or replies on one"}
+                  title={t("repo.recentIssues")}
+                  subtitle={a.issues.length > 0 ? t("repo.tracked", { count: a.issues.length }) : t("repo.issuesEmpty")}
                   bodyClass="flush"
                 >
                   <RecentIssues issues={a.issues} />
@@ -266,9 +271,9 @@ export function RepoDetailPage() {
               </div>
 
               <div className="grid two" style={{ marginTop: 16 }}>
-                <Card title={`Learnings (${a.learnings.length})`} subtitle="From @bot learn" bodyClass="flush">
+                <Card title={t("repo.learnings", { total: a.learnings.length })} subtitle={t("repo.learningsSubtitle", { command: "@bot learn" })} bodyClass="flush">
                   {a.learnings.length === 0 ? (
-                    <EmptyState title="No learnings yet" hint="Use @bot learn … on a PR to teach the reviewer." />
+                    <EmptyState title={t("repo.noLearnings")} hint={t("repo.noLearningsHint", { command: "@bot learn" })} />
                   ) : (
                     <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: 420, overflow: "auto" }}>
                       {a.learnings.map((l) => (
@@ -302,18 +307,18 @@ export function RepoDetailPage() {
                 </Card>
                 <Card
                   title=".diffsentry.yaml"
-                  subtitle={a.config === null ? "Default branch · repo defaults" : "Default branch · enforced for all PRs"}
+                  subtitle={a.config === null ? t("repo.configDefaults") : t("repo.configEnforced")}
                   right={
                     <Link
                       className="btn btn-ghost"
                       to={`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/config`}
                     >
-                      Edit
+                      {t("common.edit")}
                     </Link>
                   }
                 >
                   {a.config === null ? (
-                    <EmptyState title="Using defaults" hint="No .diffsentry.yaml on the default branch." />
+                    <EmptyState title={t("repo.usingDefaults")} hint={t("repo.noConfig", { file: ".diffsentry.yaml" })} />
                   ) : (
                     <pre
                       className="mono"

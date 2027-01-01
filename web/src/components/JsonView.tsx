@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // <JsonView> — a tiny, dependency-free syntax-highlighted JSON renderer.
@@ -58,6 +59,7 @@ function highlight(pretty: string): ReactNode[] {
 }
 
 export function JsonView({ json }: { json: string }) {
+  const { t } = useTranslation();
   const content = useMemo<ReactNode[]>(() => {
     try {
       const pretty = JSON.stringify(JSON.parse(json), null, 2);
@@ -69,7 +71,7 @@ export function JsonView({ json }: { json: string }) {
   }, [json]);
 
   return (
-    <pre className="jsonview" aria-label="Payload JSON">
+    <pre className="jsonview" aria-label={t("diff.payload")}>
       <code>{content}</code>
     </pre>
   );
