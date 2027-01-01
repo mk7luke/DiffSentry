@@ -167,9 +167,17 @@ Not part of the gate, by design:
 
 ## Add a language
 
-The fixed text DiffSentry posts (headings, tables, replies) lives in
-`src/locales/`. `en.json` is the source. The steps below use `zh-CN`; use your
-own language tag.
+DiffSentry has two translation files for each language:
+
+| File | Text |
+|---|---|
+| `src/locales/<tag>.json` | What DiffSentry posts on pull requests and issues |
+| `web/src/locales/<tag>.json` | The dashboard |
+
+They are separate. You can do either one first, or only one. In both folders,
+`en.json` is the source. The steps below use `zh-CN`; use your own language tag.
+
+### Pull request and issue text
 
 1. Copy the English catalog:
 
@@ -179,8 +187,9 @@ own language tag.
 
 2. Translate the values. Do not rename the keys. Step 3 covers plural keys.
    - Keep every `{{placeholder}}` exactly as it is.
-   - Keep every `` `code span` `` exactly as it is. Commands and config keys are
-     the same in all languages.
+   - Keep every `` `code span` `` exactly as it is.
+   - Commands and values that people type are in placeholders or code spans.
+     They are the same in all languages.
    - Keep alert markers such as `[!NOTE]`, HTML tags and table separator rows
      such as `|---|---|` exactly as they are.
 3. Use your language's plural suffixes. English has two (`_one` and `_other`).
@@ -225,6 +234,40 @@ own language tag.
      that differ from English
 
 To use it, set `language: "zh-CN"` in a repo's `.diffsentry.yaml`.
+
+### Dashboard
+
+1. Copy the English file:
+
+   ```bash
+   cp web/src/locales/en.json web/src/locales/zh-CN.json
+   ```
+
+   You do not need to register it. The dashboard finds it by its file name.
+
+2. Translate the values, as in steps 2 to 4 above. Also:
+   - Keep tags such as `<pr>` and `</pr>`. Translate the text between them, and
+     move them to where your sentence needs them.
+   - Do not translate the text inside `<code>`, `<mono>` and `<kbd>`. These are
+     code spans: names, commands and keys that people type.
+   - Keep the format in placeholders such as `{{count, number}}`.
+3. See it in the browser. This uses sample data and needs no server:
+
+   ```bash
+   npm --prefix web ci     # the first time only
+   npm run dev:web
+   ```
+
+   Open <http://localhost:5174/?demo=true>. Then go to **Settings → Appearance →
+   Language** and choose your language.
+4. Check your file:
+
+   ```bash
+   npx vitest run tests/unit/web-locales.test.ts
+   ```
+
+   It reports the same problems as the test above, and changed text inside code
+   tags.
 
 ## Branch & PR conventions
 

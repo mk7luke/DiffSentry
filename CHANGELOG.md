@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CONTRIBUTING.md`). Commands, config keys, commit messages, stored rule names
   and the titles of pull requests DiffSentry opens stay English.
 
+- **The dashboard can be translated.** It follows the browser's language, and
+  Settings, Appearance has a new Language picker to choose another one. Only
+  English ships today. To add a language, add one file to `web/src/locales/`
+  (see "Add a language" in `CONTRIBUTING.md`). Text that comes from the API,
+  such as error messages, stays English.
+
 - **A 👎 reaction now retires a finding.** React 👎 to one of DiffSentry's
   inline comments and the next review stops raising it — across every PR that
   finding class fires on, not just this one; 👍 confirms it. Replying to a

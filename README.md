@@ -467,6 +467,19 @@ These stay in English: commands, config keys, commit messages, stored rule
 names, the titles of pull requests that DiffSentry opens, and the fixed text of
 the prompts for AI agents.
 
+#### Dashboard language
+
+The dashboard does not use the `language` setting. It follows the language of
+your browser. To choose another one, open **Settings → Appearance → Language**.
+The choice is stored in that browser. **System** follows the browser again.
+
+The dashboard has its own translation files, and **only English ships today**,
+so the picker lists only System and English. You can
+[add a language](CONTRIBUTING.md#dashboard).
+
+Text that comes from the API stays in English, such as error messages and
+diagnostics details. AI-written text is shown in the language it was written in.
+
 ### Automatic release notes on a green PR
 
 Off by default. Turn it on and DiffSentry posts release notes without being
